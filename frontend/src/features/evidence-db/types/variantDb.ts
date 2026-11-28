@@ -84,6 +84,8 @@ export interface VariantDetailData {
   allItems: EvidenceGroupItem[];
   /** Only reconciled-track items (primary display) */
   reconciledItems: EvidenceGroupItem[];
+  /** Items shown in category panels: reconciled when available, else extracted */
+  displayItems: EvidenceGroupItem[];
   /** Original + translated items keyed by canonical_evidence_id for bilingual display */
   bilingualItems: Map<string, { original?: EvidenceGroupItem; translated?: EvidenceGroupItem }>;
   /** Derived evidence-quality metrics for this variant. */

@@ -202,19 +202,25 @@ def evidence_search_result_from_dict(row: dict[str, Any]) -> EvidenceSearchResul
 
 def pivot_group_summaries(
     detail_rows: list[Any],
-    page_summary: dict[str, dict[str, Any]],
-) -> dict[str, dict[str, Any]]:
-    """Pivot field-level rows into per-group summary rows for the current page."""
-    groups: dict[str, dict[str, Any]] = {}
+    page_summary: dict[tuple[str, Any], dict[str, Any]],
+) -> dict[tuple[str, Any], dict[str, Any]]:
+    """Pivot field-level rows into per-group summary rows for the current page.
+
+    The same group id can occur in several source documents (for example the
+    same variant re-extracted from two papers), so the pivot key includes the
+    document id. Keying by group id alone silently drops all but one document.
+    """
+    groups: dict[tuple[str, Any], dict[str, Any]] = {}
     for row in detail_rows:
         payload = row.active_payload or {}
         gid = payload.get("group_id", "")
         if not gid:
             continue
 
-        if gid not in groups:
-            summary = page_summary.get(gid, {})
-            groups[gid] = {
+        key = (gid, row.source_document_id)
+        if key not in groups:
+            summary = page_summary.get(key, {})
+            groups[key] = {
                 "group_id": gid,
                 "source_document_id": summary.get("source_document_id", row.source_document_id),
                 "canonical_evidence_id": summary.get("canonical_evidence_id", row.canonical_evidence_id),
@@ -228,7 +234,7 @@ def pivot_group_summaries(
                 "classification": None,
             }
 
-        extract_summary_field(row.field_id, payload.get("value"), groups[gid])
+        extract_summary_field(row.field_id, payload.get("value"), groups[key])
 
     # Fallback: parse gene/variant from group_id
     for group in groups.values():

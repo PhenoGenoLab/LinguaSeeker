@@ -108,9 +108,9 @@ class SearchService:
         if not page_groups.rows:
             return EvidenceSearchResponse(items=[], total=page_groups.total, page=page, page_size=page_size)
 
-        page_group_ids = [row.group_id for row in page_groups.rows]
-        page_summary: dict[str, dict[str, Any]] = {
-            row.group_id: {
+        page_keys = [(row.group_id, row.source_document_id) for row in page_groups.rows]
+        page_summary: dict[tuple[str, Any], dict[str, Any]] = {
+            (row.group_id, row.source_document_id): {
                 "field_count": row.field_count,
                 "avg_confidence": row.avg_confidence,
                 "canonical_evidence_id": row.canonical_evidence_id,
@@ -121,7 +121,10 @@ class SearchService:
             for row in page_groups.rows
         }
 
-        detail_rows = await self._repository.detail_rows(owner_id=owner_id, group_ids=page_group_ids)
+        detail_rows = await self._repository.detail_rows(
+            owner_id=owner_id,
+            group_ids=sorted({group_id for group_id, _ in page_keys}),
+        )
         groups = pivot_group_summaries(detail_rows, page_summary)
 
         metadata = await self._repository.document_metadata(
@@ -132,8 +135,8 @@ class SearchService:
         # Build results (apply PMID/DOI post-filters)
         items: list[EvidenceSearchResult] = []
         filtered_total = page_groups.total
-        for group_id in page_group_ids:
-            group = groups.get(group_id)
+        for key in page_keys:
+            group = groups.get(key)
             if not group:
                 continue
 

@@ -13,6 +13,10 @@ import pytest
 from src.dao.postgresql.review.search_service import (
     SearchService,
 )
+from src.dao.postgresql.review.evidence_search_repository import (
+    EvidenceSearchRepository,
+    _group_id_matches_gene,
+)
 from src.core.tools.review.search_blocks import (
     coerce_str as _coerce_str,
     filter_body_blocks as _filter_body_blocks,
@@ -1031,3 +1035,144 @@ async def test_get_group_detail_falls_back_to_reconciled_track():
     # Reconciled row's highlight should be used as fallback
     assert trace.original is not None
     assert trace.original.text == "BRCA1 was detected in the proband."
+
+
+class _GroupIdResult:
+    """Result shim returning group-id tuples for repository tests."""
+
+    def __init__(self, group_ids: list[str]):
+        self._group_ids = group_ids
+
+    def all(self):
+        """Return one-column rows."""
+        return [(group_id,) for group_id in self._group_ids]
+
+
+class _GroupIdSession:
+    """Queue-backed session for matching_group_ids query tests."""
+
+    def __init__(self, batches: list[list[str]]):
+        self._batches = list(batches)
+
+    async def execute(self, _stmt):
+        """Return the next queued batch."""
+        return _GroupIdResult(self._batches.pop(0))
+
+
+@pytest.mark.asyncio
+async def test_matching_group_ids_combines_gene_and_variant_across_split_groups():
+    """A variant-only group still matches a gene via its group id.
+
+    Extraction can split one document into group A (gene/phenotype fields) and
+    group B (variant-only fields). The combined filter must find group B, not
+    require both fields to live in the same group.
+    """
+    repository = EvidenceSearchRepository(
+        _GroupIdSession(
+            [
+                ["gene=GLA|variant=p.Ala31Glu"],  # A.gene_symbol rows
+                [  # all group ids
+                    "gene=GLA|variant=p.Ala31Glu",
+                    "gene=GLA|variant=c.92C>A",
+                    "gene=BRCA1|variant=c.1A>G",
+                ],
+                ["gene=GLA|variant=c.92C>A"],  # A.variant_hgvs_c rows
+            ]
+        )
+    )
+
+    result = await repository.matching_group_ids(
+        owner_id=None,
+        gene="GLA",
+        variant="c.92C>A",
+        disease=None,
+    )
+
+    assert result == {"gene=GLA|variant=c.92C>A"}
+
+
+def test_group_id_matches_gene_handles_legacy_bracket_ids():
+    """Legacy bracket-style group ids still expose their gene component."""
+    assert _group_id_matches_gene("gene=['BRCA1']|variant=['c.68_69delAG']", "brca")
+    assert not _group_id_matches_gene("gene=['BRCA2']|variant=[]", "BRCA1")
+
+
+@pytest.mark.asyncio
+async def test_search_evidence_keeps_same_group_from_multiple_documents():
+    """Identical group ids in different documents must remain separate rows."""
+    group_id = "gene=GLA|variant=c.92C>A"
+    doc_a = uuid4()
+    doc_b = uuid4()
+    created_at = datetime(2026, 11, 28, tzinfo=timezone.utc)
+
+    page_a = _cei(
+        group_id=group_id,
+        field_count=3,
+        avg_confidence=Decimal("0.9000"),
+        canonical_evidence_id=uuid4(),
+        source_document_id=doc_a,
+        review_status="provisional",
+        created_at=created_at,
+    )
+    page_b = _cei(
+        group_id=group_id,
+        field_count=65,
+        avg_confidence=Decimal("0.9000"),
+        canonical_evidence_id=uuid4(),
+        source_document_id=doc_b,
+        review_status="provisional",
+        created_at=created_at,
+    )
+    detail_a = _cei(
+        canonical_evidence_id=uuid4(),
+        source_document_id=doc_a,
+        field_id="A.variant_hgvs_c",
+        review_status="provisional",
+        current_best_confidence=Decimal("0.9000"),
+        active_payload={"group_id": group_id, "value": "c.92C>A"},
+        created_at=created_at,
+    )
+    detail_b = _cei(
+        canonical_evidence_id=uuid4(),
+        source_document_id=doc_b,
+        field_id="A.variant_hgvs_c",
+        review_status="provisional",
+        current_best_confidence=Decimal("0.9000"),
+        active_payload={"group_id": group_id, "value": "c.92C>A"},
+        created_at=created_at,
+    )
+    metadata = [
+        _cei(
+            source_document_id=doc_a,
+            raw_metadata={"title": "Paper A"},
+            source_language=None,
+            has_full_text=False,
+            has_translation=False,
+        ),
+        _cei(
+            source_document_id=doc_b,
+            raw_metadata={"title": "Paper B"},
+            source_language=None,
+            has_full_text=False,
+            has_translation=False,
+        ),
+    ]
+
+    service = SearchService(
+        _FakeSession(
+            [
+                _FakeResult(scalar=2),
+                _FakeResult(rows=[page_a, page_b]),
+                _FakeResult(rows=[detail_a, detail_b]),
+                _FakeResult(scalars=[]),
+                _FakeResult(rows=metadata),
+                _FakeResult(rows=[]),
+            ]
+        )
+    )
+
+    response = await service.search_evidence()
+
+    assert response.total == 2
+    assert {str(item.source_document_id) for item in response.items} == {str(doc_a), str(doc_b)}
+    assert {item.title for item in response.items} == {"Paper A", "Paper B"}

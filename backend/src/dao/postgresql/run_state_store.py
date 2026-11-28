@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path, PurePosixPath
 from typing import Optional
 from uuid import UUID
 
@@ -23,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from src.runs.contracts import (
     PipelineMode,
     RunSummary,
+    SourceType,
     derive_error_phase,
     PhaseStatus,
     PipelineGraphState,
@@ -45,30 +47,50 @@ from src.utils.text.render_quality import (
 )
 
 
+def _title_from_upload(state: PipelineGraphState) -> str | None:
+    """Derive a display title from a local upload's original filename."""
+    if state.source_type != SourceType.LOCAL or not state.upload_file_path:
+        return None
+    name = PurePosixPath(state.upload_file_path.replace("\\", "/")).name
+    prefix = f"{state.processing_run_id}_"
+    if name.startswith(prefix):
+        name = name[len(prefix):]
+    stem = Path(name).stem.strip()
+    return stem or None
+
+
 async def _build_raw_metadata(state: PipelineGraphState) -> dict[str, object]:
-    """Extract title/authors from Phase 2 metadata.json for SourceDocument.raw_metadata."""
+    """Extract title/authors from Phase 2 metadata.json for SourceDocument.raw_metadata.
+
+    Local uploads whose parsed metadata has no title fall back to the original
+    filename (without extension) so the UI and export never show "Untitled".
+    """
     meta: dict[str, object] = {}
-    if not state.parsing_output or not state.parsing_output.metadata_path:
-        return meta
-    try:
+    if state.parsing_output and state.parsing_output.metadata_path:
+        try:
 
-        def _read() -> dict:
-            with open(state.parsing_output.metadata_path, encoding="utf-8") as f:
-                return json.load(f)
+            def _read() -> dict:
+                with open(state.parsing_output.metadata_path, encoding="utf-8") as f:
+                    return json.load(f)
 
-        acquisition_meta = await asyncio.to_thread(_read)
-        if isinstance(acquisition_meta, dict):
-            title = acquisition_meta.get("title")
-            if title and isinstance(title, str):
-                meta["title"] = title
-            authors = acquisition_meta.get("authors")
-            if authors and isinstance(authors, list):
-                meta["authors"] = authors
-            journal = acquisition_meta.get("journal")
-            if journal and isinstance(journal, str):
-                meta["journal"] = journal
-    except (OSError, json.JSONDecodeError):
-        pass
+            acquisition_meta = await asyncio.to_thread(_read)
+            if isinstance(acquisition_meta, dict):
+                title = acquisition_meta.get("title")
+                if title and isinstance(title, str):
+                    meta["title"] = title
+                authors = acquisition_meta.get("authors")
+                if authors and isinstance(authors, list):
+                    meta["authors"] = authors
+                journal = acquisition_meta.get("journal")
+                if journal and isinstance(journal, str):
+                    meta["journal"] = journal
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    if not meta.get("title"):
+        fallback_title = _title_from_upload(state)
+        if fallback_title:
+            meta["title"] = fallback_title
     return meta
 
 

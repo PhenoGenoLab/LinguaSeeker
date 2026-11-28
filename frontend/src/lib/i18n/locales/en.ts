@@ -431,6 +431,8 @@ const en = {
   "evidenceDb.detail.reviewed": "Reviewed",
   "evidenceDb.detail.reconciled":
     "{fields} reconciled fields across {categories} categories",
+  "evidenceDb.detail.extracted":
+    "{fields} extracted fields across {categories} categories",
   "evidenceDb.detail.noFields": "No evidence fields found",
   "evidenceDb.detail.references": "References",
   "evidenceDb.detail.sources": "{count} source(s)",

@@ -11,7 +11,20 @@ import {
 import { computeVariantQuality } from "../utils/fieldModel";
 import { buildLiteratureReferences, buildBilingualMap } from "../utils/variantDetailHelpers";
 import type { VariantDetailData, VariantIndexEntry } from "../types/variantDb";
-import type { EvidenceGroupDetailResponse } from "@/features/evidence-search/types/evidenceSearch";
+import type {
+  EvidenceGroupDetailResponse,
+  EvidenceGroupItem,
+} from "@/features/evidence-search/types/evidenceSearch";
+
+function dedupeByFieldValue(items: EvidenceGroupItem[]): EvidenceGroupItem[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = `${item.field_id}\u0000${item.value ?? ""}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 export function useVariantDetail(variantSlug: string, seededEntry?: VariantIndexEntry) {
   const variantFilters = useMemo(() => parseVariantSlug(variantSlug), [variantSlug]);
@@ -95,6 +108,8 @@ export function useVariantDetail(variantSlug: string, seededEntry?: VariantIndex
     );
 
     const reconciledItems = allItems.filter((item) => item.track === "reconciled");
+    const displayItems =
+      reconciledItems.length > 0 ? reconciledItems : dedupeByFieldValue(allItems);
     const bilingualItems = buildBilingualMap(
       evidenceGroups.flatMap((g) => g.items),
     );
@@ -105,6 +120,7 @@ export function useVariantDetail(variantSlug: string, seededEntry?: VariantIndex
       literature,
       allItems,
       reconciledItems,
+      displayItems,
       bilingualItems,
       quality: computeVariantQuality(evidenceGroups),
     };

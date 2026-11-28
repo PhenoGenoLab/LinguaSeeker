@@ -415,6 +415,8 @@ const zh: Record<EnKeys, string> = {
   "evidenceDb.detail.reviewed": "已审核",
   "evidenceDb.detail.reconciled":
     "{categories} 个分类中共 {fields} 个已协调字段",
+  "evidenceDb.detail.extracted":
+    "{categories} 个分类中共 {fields} 个已抽取字段",
   "evidenceDb.detail.noFields": "未找到证据字段",
   "evidenceDb.detail.references": "参考文献",
   "evidenceDb.detail.sources": "{count} 个来源",

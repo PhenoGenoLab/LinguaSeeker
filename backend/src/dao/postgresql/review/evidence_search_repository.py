@@ -21,12 +21,25 @@ from src.dao.postgresql.models import (
     SourceDocument,
     SourceDocumentIdentifier,
 )
+from src.utils.text.content import parse_gene_from_group_id
 
 from src.core.tools.review.search_fields import (
     DISEASE_FIELDS,
     GENE_FIELDS,
     VARIANT_FIELDS,
 )
+
+
+def _group_id_matches_gene(group_id: str, gene: str) -> bool:
+    """Return whether a group id's gene component matches the search text.
+
+    Evidence groups can be split by variant, so a group holding only variant
+    fields may have no ``A.gene_symbol`` row while its group id still names the
+    gene. Matching the id keeps combined gene+variant filters from requiring
+    both fields to live in the same group.
+    """
+    parsed = parse_gene_from_group_id(group_id)
+    return bool(parsed and gene.casefold() in parsed.casefold())
 
 
 @dataclass(frozen=True)
@@ -95,13 +108,6 @@ class EvidenceSearchRepository:
         # so they must be queried independently — ANDing them in one WHERE clause
         # would require field_id to match multiple domains simultaneously.
         per_filter_clauses = []
-        if gene:
-            per_filter_clauses.append(
-                and_(
-                    CanonicalEvidenceItem.field_id.in_(GENE_FIELDS),
-                    CanonicalEvidenceItem.active_payload["value"].astext.ilike(f"%{gene}%"),
-                )
-            )
         if variant:
             per_filter_clauses.append(
                 and_(
@@ -117,10 +123,34 @@ class EvidenceSearchRepository:
                 )
             )
 
-        if not per_filter_clauses:
+        if not gene and not per_filter_clauses:
             return None
 
         matching: set[str] | None = None
+        if gene:
+            gene_field_stmt = (
+                select(group_id_expr)
+                .where(
+                    owner_filter,
+                    CanonicalEvidenceItem.field_id.in_(GENE_FIELDS),
+                    CanonicalEvidenceItem.active_payload["value"].astext.ilike(f"%{gene}%"),
+                )
+                .group_by(group_id_expr)
+            )
+            gene_result = await self._session.execute(gene_field_stmt)
+            gene_ids = {row[0] for row in gene_result.all() if row[0]}
+
+            # Groups split by variant may contain no gene field even though the
+            # group id names the gene; include those so combined filters work.
+            group_stmt = select(group_id_expr).where(owner_filter).group_by(group_id_expr)
+            group_result = await self._session.execute(group_stmt)
+            gene_ids |= {
+                row[0]
+                for row in group_result.all()
+                if row[0] and _group_id_matches_gene(row[0], gene)
+            }
+            matching = gene_ids
+
         for clause in per_filter_clauses:
             filter_stmt = select(group_id_expr).where(owner_filter, clause).group_by(group_id_expr)
             result = await self._session.execute(filter_stmt)

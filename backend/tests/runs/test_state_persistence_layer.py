@@ -272,6 +272,60 @@ async def test_build_raw_metadata_extracts_title(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_build_raw_metadata_falls_back_to_upload_filename(tmp_path):
+    """Local uploads without a parsed title use the original filename stem."""
+    import json
+    from src.dao.postgresql.run_state_store import _build_raw_metadata
+
+    meta_path = tmp_path / "metadata.json"
+    meta_path.write_text(json.dumps({"title": None, "authors": []}), encoding="utf-8")
+
+    run_id = str(uuid.uuid4())
+    state = PipelineGraphState(
+        processing_run_id=run_id,
+        source_document_id=str(uuid.uuid4()),
+        mode=PipelineMode.FULL,
+        source_type=SourceType.LOCAL,
+        upload_file_path=f"/tmp/{run_id}_GLA基因c.92C_A突变法布雷病家系1例.pdf",
+    )
+    state.parsing_output = ParseOutput(
+        md_path=str(tmp_path / "output.md"),
+        metadata_path=str(meta_path),
+        output_dir=str(tmp_path),
+    )
+
+    raw_meta = await _build_raw_metadata(state)
+    assert raw_meta["title"] == "GLA基因c.92C_A突变法布雷病家系1例"
+
+
+@pytest.mark.asyncio
+async def test_build_raw_metadata_prefers_parsed_title_over_filename(tmp_path):
+    """A parsed metadata title wins over the upload filename fallback."""
+    import json
+    from src.dao.postgresql.run_state_store import _build_raw_metadata
+
+    meta_path = tmp_path / "metadata.json"
+    meta_path.write_text(json.dumps({"title": "Parsed Paper Title"}), encoding="utf-8")
+
+    run_id = str(uuid.uuid4())
+    state = PipelineGraphState(
+        processing_run_id=run_id,
+        source_document_id=str(uuid.uuid4()),
+        mode=PipelineMode.FULL,
+        source_type=SourceType.LOCAL,
+        upload_file_path=f"/tmp/{run_id}_paper.pdf",
+    )
+    state.parsing_output = ParseOutput(
+        md_path=str(tmp_path / "output.md"),
+        metadata_path=str(meta_path),
+        output_dir=str(tmp_path),
+    )
+
+    raw_meta = await _build_raw_metadata(state)
+    assert raw_meta["title"] == "Parsed Paper Title"
+
+
+@pytest.mark.asyncio
 async def test_build_raw_metadata_handles_missing_file(tmp_path):
     """Missing metadata file is handled gracefully — returns empty dict."""
     from src.dao.postgresql.run_state_store import _build_raw_metadata

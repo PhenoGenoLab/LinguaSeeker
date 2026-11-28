@@ -559,11 +559,11 @@ export function VariantDetailView({
     );
   }
 
-  const { entry, literature, reconciledItems, quality } = detail;
+  const { entry, literature, reconciledItems, displayItems, quality } = detail;
 
   const categoriesWithItems = [
     ...new Set(
-      reconciledItems.map(
+      displayItems.map(
         (item) =>
           item.category ??
           (item.field_id.includes(".") ? item.field_id.split(".")[0] : null),
@@ -722,7 +722,15 @@ export function VariantDetailView({
               {t("evidenceDb.detail.evidenceFields")}
             </h2>
             <span style={{ fontSize: 14, color: "var(--color-text-secondary)" }}>
-              {t("evidenceDb.detail.reconciled", { fields: String(reconciledItems.length), categories: String(categoriesWithItems.length) })}
+              {reconciledItems.length > 0
+                ? t("evidenceDb.detail.reconciled", {
+                    fields: String(displayItems.length),
+                    categories: String(categoriesWithItems.length),
+                  })
+                : t("evidenceDb.detail.extracted", {
+                    fields: String(displayItems.length),
+                    categories: String(categoriesWithItems.length),
+                  })}
             </span>
           </div>
 
@@ -743,7 +751,7 @@ export function VariantDetailView({
               {categoriesWithItems.map((cat) => (
                 <EvidenceCategoryPanel
                   key={cat}
-                  items={reconciledItems}
+                  items={displayItems}
                   category={cat}
                   t={t}
                 />
