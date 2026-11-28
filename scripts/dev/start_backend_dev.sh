@@ -22,7 +22,17 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-COMPOSE_FILE="$PROJECT_ROOT/deploy/compose/dev-infra/docker-compose.yml"
+COMPOSE_FILE="$PROJECT_ROOT/deploy/backend/dev/docker-compose.yml"
+ENV_FILE="$PROJECT_ROOT/deploy/backend/dev/.env"
+
+require_env_file() {
+    if [[ ! -f "$ENV_FILE" ]]; then
+        echo "Error: $ENV_FILE not found." >&2
+        echo "Copy deploy/backend/dev/.env.example to .env and set" >&2
+        echo "POSTGRES_PASSWORD and NEO4J_AUTH to match deploy/backend/config/vault/development.yaml." >&2
+        exit 1
+    fi
+}
 
 WITH_INFRA=false
 INFRA_ONLY=false
@@ -49,7 +59,9 @@ start_infra() {
         exit 1
     fi
 
-    echo "Starting dev infrastructure (Postgres + Redis)..."
+    require_env_file
+
+    echo "Starting dev infrastructure (Postgres + Redis + Neo4j)..."
     $compose_cmd -f "$COMPOSE_FILE" up -d
 
     # Wait for both services to become healthy
@@ -98,6 +110,8 @@ run_infra_cmd() {
         echo "Error: neither 'docker compose' (v2) nor 'docker-compose' (v1) found." >&2
         exit 1
     fi
+
+    require_env_file
 
     case "$INFRA_ACTION" in
         up)

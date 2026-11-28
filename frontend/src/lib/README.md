@@ -42,7 +42,7 @@ lib/
 共享 Axios 实例，所有功能服务层使用。
 
 - **Base URL**: `VITE_API_BASE_URL` 或 `${BASE_URL}api/v1`（跟随 SPA 挂载点）
-- **认证**: `X-API-Key` 头（来自 `VITE_API_KEY`）
+- **认证**: 浏览器使用 `ce_session` cookie；`X-API-Key` 由 Vite 开发代理 / nginx 从非 `VITE_` 的 `API_KEY` 注入
 - **超时**: `VITE_API_TIMEOUT`（默认 30s）
 - **响应缓存**: 通过 `createResponseCacheAdapter(axios.getAdapter(...))` 包装默认网络 adapter
 - **错误拦截**: 自动将 AxiosError 标准化为 `ApiError`

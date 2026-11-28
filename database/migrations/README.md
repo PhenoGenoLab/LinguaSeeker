@@ -11,7 +11,6 @@
 ```
 migrations/
 ├── env.py              # 异步 Alembic 环境（从 src.core.config 读取 DSN）
-├── env.py.jinja        # env.py 生成的 Jinja 模板
 ├── script.py.mako      # 新迁移脚本的 Mako 模板
 └── versions/           # 迁移版本文件（23 个迁移）
     ├── 2026-05-18_4a82b5793055_init_mvp_schema.py

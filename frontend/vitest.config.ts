@@ -9,10 +9,12 @@ const pkg = JSON.parse(
 );
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, __dirname, "");
+  const envDir = path.resolve(__dirname, "../deploy/frontend/dev");
+  const env = loadEnv(mode, envDir, "");
   const appVersion = env.VITE_APP_VERSION || pkg.version;
 
   return {
+    envDir,
     plugins: [react()],
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),

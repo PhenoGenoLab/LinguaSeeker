@@ -74,9 +74,9 @@ DEFAULT_FILTER_OUTPUT_DIR: Path = BENCHMARK_ROOT / "runners" / "downloads"
 
 
 # ── Rett acquisition ─────────────────────────────────────────────────────────
-# Canonical rett_config paths — the files are Ansible-deployed into
-# benchmark/data/inputs/literature_acquisition/ by the rett_acquisition_config
-# role. The runner's --config default points here.
+# Canonical rett_config paths — copied from benchmark/config/files/literature_acquisition/
+# into benchmark/data/inputs/literature_acquisition/ (see benchmark/config/README.md).
+# The runner's --config default points here.
 RETT_CONFIG_PATH: Path = (
     BENCHMARK_ROOT / "data" / "inputs" / "literature_acquisition" / "rett_config.json"
 )

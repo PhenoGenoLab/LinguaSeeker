@@ -14,7 +14,7 @@
   - **C/C++**: `cmake`
 - 禁止直接使用系统环境安装或管理任何项目依赖。
 - 所有依赖版本必须在对应配置文件中明确声明（`pyproject.toml` / `package.json`），锁文件为 `uv.lock` / `bun.lock`。
-- **Rust 原生扩展已独立成独立项目**:本仓库不 vendor、不构建、不测试 Rust crate,只通过 PyPI 的 `rust-io` wheel 消费(`rust_io.net` / `rust_io.files`)。`backend/libs/` 下只保留纯 Python 的 `config-loader`;禁止把 crate 重新加回本仓库。
+- **Rust 原生扩展已独立成独立项目**:本仓库不 vendor、不构建、不测试 Rust crate,只通过 PyPI 的 `rust-io` wheel 消费(`rust_io.net` / `rust_io.files`)。`backend/libs/` 下只保留纯 Python 库(`config-loader`、`lit-acquisition` 源码);禁止把 crate 重新加回本仓库。
 
 ### 2. 业务代码目录
 
@@ -93,8 +93,8 @@
 ### 14. 部署与配置目录
 
 - 部署项目的容器、主机环境、服务编排文件统一放入 **`deploy/`**。
-- 当前已有配置目录保持原职责：`backend/config/` 仅放应用运行配置，`database/config/` 仅放数据库服务/迁移相关配置，`scripts/` 仅放项目级命令脚本。
-- 新增部署、运维、环境初始化或服务编排配置时，必须创建并使用 **`deploy/ansible/`**，禁止将 Ansible 角色、清单、变量或 playbook 分散到 `backend/config/`、`database/config/` 或 `scripts/`。
+- 当前已有配置目录保持原职责：`deploy/backend/config/` 仅放应用运行配置，`database/config/` 仅放数据库服务/迁移相关配置，`scripts/` 仅放项目级命令脚本。
+- 新增部署、运维、环境初始化或服务编排配置时，必须放入 **`deploy/`** 下对应环境或组件目录；禁止把编排文件混入 `deploy/backend/config/`、`database/config/` 或 `scripts/`。
 
 ---
 
@@ -107,9 +107,9 @@
 
 ### 16. 环境变量与密钥管理
 
-- 所有敏感配置（数据库密码、API Key、Token 等）必须通过环境变量或 `backend/config/vault/<env>.yaml` 文件注入。
+- 所有敏感配置（数据库密码、API Key、Token 等）必须通过环境变量或 `deploy/backend/config/vault/<env>.yaml` 文件注入。
 - **禁止**将任何密钥、凭证硬编码到源代码或提交到版本控制。
-- `backend/config/vault/*.yaml` 文件已在 `.gitignore` 中排除。
+- `deploy/backend/config/vault/*.yaml` 文件已在 `.gitignore` 中排除。
 
 ### 17. 提交信息规范
 
@@ -232,7 +232,7 @@
 | **多模态任务** | `MULTIMODAL_LLM_MODEL` | 图片识别、图表提取、PDF 视觉信息解析等需要多模态能力的场景 |
 
 - 代码中必须根据实际场景选择对应的模型配置变量，**禁止混用**。
-- 各模型的具体型号和参数在 `backend/config/` 中配置，通过 `src/core/config.py` 统一加载。
+- 各模型的具体型号和参数在 `deploy/backend/config/` 中配置，通过 `src/core/config.py` 统一加载。
 
 ### 24. 文件删除操作
 
@@ -240,20 +240,14 @@
 - **禁止**使用 `shred`、`unlink`、`find -delete`、`find -exec rm`、`perl -e unlink` 等替代方式删除文件。
 - 使用 `rm` 删除目录时必须显式确认路径，禁止对项目根目录或关键配置目录执行 `rm -rf`。
 
-### 25. 配置管理 — 采用 Ansible 架构配置文件
+### 25. 配置管理 — 统一 `deploy/` 目录
 
-- 本仓库采用 **Ansible 架构配置文件** 管理部署、运维、环境初始化和服务编排。
-- Ansible 入口目录固定为 **`deploy/ansible/`**。首次新增相关配置时创建该目录，而不是复用 `backend/config/`、`database/config/` 或 `scripts/` 承载部署编排。
-- 推荐目录结构：
-  - `deploy/ansible/ansible.cfg`
-  - `deploy/ansible/inventories/<env>/hosts.yml`
-  - `deploy/ansible/inventories/<env>/group_vars/`
-  - `deploy/ansible/inventories/<env>/host_vars/`
-  - `deploy/ansible/playbooks/`
-  - `deploy/ansible/roles/`
-  - `deploy/ansible/templates/`
-- 敏感变量不得写入 Ansible 普通变量文件；必须通过环境变量、Ansible Vault，或现有 `backend/config/vault/<env>.yaml` 注入，并确保不提交明文密钥。
-- 需要脚本辅助时，脚本仍放入 `scripts/`，但必须由 Ansible playbook 调用或在 playbook/README 中记录调用关系。
+- 部署、运维、环境初始化和服务编排配置统一放在 `deploy/`：
+  - `deploy/backend/config/` — 后端分层配置（defaults / environments / vault）
+  - `deploy/frontend/{dev,production}/` — 前端 Vite env
+  - `deploy/backend/<env>/` — 各环境 `docker-compose.yml` 与 `.env`
+- 敏感值必须通过环境变量、`deploy/backend/<env>/.env` 或 `deploy/backend/config/vault/<env>.yaml` 注入，禁止提交明文密钥。
+- 需要脚本辅助时，脚本放入 `scripts/`，并由 `Makefile` 或 compose 调用，在 README 中记录调用关系。
 
 ### 26. 代码智能 — 通过 `.codegraph/` 快速了解项目
 
@@ -300,32 +294,31 @@
 | Production | `lingua_seeker` | `lingua_seeker` | `lingua_seeker` |
 
 - Schema 在所有环境中统一为 `lingua_seeker`，**禁止**使用环境特定的 schema 名（如 `acmg_app`、`public`）。
-- 数据库密码必须通过 `.env` 文件或 `backend/config/vault/` 注入，**禁止**在 `docker-compose.yml` 中硬编码默认密码。
+- 数据库密码必须通过 `.env` 文件或 `deploy/backend/config/vault/` 注入，**禁止**在 `docker-compose.yml` 中硬编码默认密码。
 
 #### 28.2 配置文件单一来源
 
 | 配置域 | 权威来源 |
 |---|---|
-| 后端应用配置 | `backend/config/defaults/main.yaml` + `environments/<env>.yaml` + `vault/<env>.yaml` |
-| 前端环境变量 | `frontend/.env`（基础）+ `.env.<mode>`（环境覆盖）+ `.env.<mode>.local`（密钥，git-ignored） |
-| 模型服务配置 | 模型推理服务为外部独立 Docker 容器（Embedding/Rerank），通过 `backend/config/` 配置 URL 和认证 |
-| 部署编排 | Docker Compose（dev/staging）：`deploy/compose/`；Ansible（production）：`deploy/ansible/` |
-| 数据库凭证 | `backend/config/vault/<env>.yaml`（单一凭证来源） |
+| 后端应用配置 | `deploy/backend/config/defaults/main.yaml` + `environments/<env>.yaml` + `vault/<env>.yaml` |
+| 前端环境变量 | `deploy/frontend/{dev,production}/.env`（提交）+ `.env.local`（密钥，git-ignored） |
+| 模型服务配置 | 模型推理服务为外部独立 Docker 容器（Embedding/Rerank），通过 `deploy/backend/config/` 配置 URL 和认证 |
+| 部署编排 | Docker Compose（dev/staging/production）：`deploy/backend/<env>/` |
+| 数据库凭证 | `deploy/backend/config/vault/<env>.yaml`（单一凭证来源） |
 
 #### 28.3 模型标识符一致性
 
 - 所有环境中的模型名称必须保持一致：
   - Embedding：`Qwen/Qwen3-Embedding-0.6B`
   - Rerank：`BAAI/bge-reranker-v2-m3`
-- 添加或更改模型时，必须同时更新 `backend/config/defaults/main.yaml` 和 `deploy/ansible/inventories/*/group_vars/all.yml`。模型容器本身由独立项目管理。
+- 添加或更改模型时，必须同时更新 `deploy/backend/config/defaults/main.yaml`；模型容器本身由独立项目管理。
 
 #### 28.4 环境配置文件完整性
 
 - 每个环境必须具备以下文件：
-  - `backend/config/environments/<env>.yaml`
-  - `backend/config/vault/<env>.yaml.example`
-  - `frontend/.env.<mode>`
-  - `deploy/ansible/inventories/<env>/hosts.yml` + `group_vars/all.yml` + `group_vars/vault.yml.example`
+  - `deploy/backend/config/environments/<env>.yaml`
+  - `deploy/backend/config/vault/<env>.yaml.example`
+  - `deploy/frontend/<env>/.env`
 - 新增环境时，必须参照现有环境创建完整的配置文件集，**禁止**仅创建部分文件。
 
 ### 29. 认证与网络安全
@@ -393,7 +386,7 @@ src/
 
 Feature slices should expose orchestrator-facing node adapters (`api.py` when useful), keep pure business behavior in `core.py`, wrap LLM/DB/Rust/external-service calls in `providers.py`, and define typed contracts in `contracts.py` or `schema.py`. Workflow code wires nodes and edges only; it must not embed extraction, translation, standardization, feedback, or report-generation business rules.
 
-Configuration: `src/core/config.py` loads layered YAML from `backend/config/defaults`, `backend/config/environments`, and `backend/config/vault`, then lets environment variables override those values. Nested domain models (`cfg.llm`, `cfg.postgresql`, etc.) are built from flat fields by a `model_validator`. Access via `from src.core.config import get_config`.
+Configuration: `src/core/config.py` loads layered YAML from `deploy/backend/config/defaults`, `deploy/backend/config/environments`, and `deploy/backend/config/vault`, then lets environment variables override those values. Nested domain models (`cfg.llm`, `cfg.postgresql`, etc.) are built from flat fields by a `model_validator`. Access via `from src.core.config import get_config`.
 
 #### Rust Native Extensions
 
@@ -413,7 +406,7 @@ Two independent Docker containers provide model inference, built and published b
 - **Embedding** (:8002): Sentence-Transformers + FastAPI, `/v1/embeddings` (OpenAI-compatible)
 - **Rerank** (:8003): Sentence-Transformers/CrossEncoder + FastAPI, `/v1/rerank`
 
-PDF parsing uses the remote MinerU cloud API; there is no local VLM parser. URLs and auth are configured via `backend/config/` (`inference_api_key`, `embedding.base_url`, `rerank.base_url`).
+PDF parsing uses the remote MinerU cloud API; there is no local VLM parser. URLs and auth are configured via `deploy/backend/config/` (`inference_api_key`, `embedding.base_url`, `rerank.base_url`).
 
 #### Frontend (`frontend/`)
 
@@ -495,7 +488,7 @@ develop` here; upgrade the pin in `backend/pyproject.toml` to pick up a release.
 Model inference is provided by external Docker containers (not built by this repo). See the separate inference-services project for building and running:
 
 ```bash
-# Configure URLs in backend/config/ (embedding.base_url, rerank.base_url)
+# Configure URLs in deploy/backend/config/ (embedding.base_url, rerank.base_url)
 # Default ports: embedding :8002, rerank :8003
 # MinerU parsing uses the remote cloud API (mineru_api_token).
 ```
@@ -514,7 +507,7 @@ Literature acquisition is delegated to the external `lit-acquisition` SDK (local
 
 #### Configuration
 
-All config data lives in `backend/config/` or explicit environment variables. Key config domains: `FAST_LLM_*`, `REASONING_LLM_*`, `EMBEDDING_*`, `RERANK_*`, `MINERU_*`, `POSTGRES_*`, `REDIS_*`, `WEB_SEARCH_*`, `NETWORK_*`.
+All config data lives in `deploy/backend/config/` or explicit environment variables. Key config domains: `FAST_LLM_*`, `REASONING_LLM_*`, `EMBEDDING_*`, `RERANK_*`, `MINERU_*`, `POSTGRES_*`, `REDIS_*`, `WEB_SEARCH_*`, `NETWORK_*`.
 
 #### Testing
 

@@ -1,0 +1,95 @@
+# ============================================================================
+# Development Secrets Template
+# ============================================================================
+# Copy to development.yaml and fill in your actual credentials.
+# This file is git-ignored — NEVER commit real secrets.
+# ============================================================================
+
+# ── Session Signing Key (HMAC-SHA256 for ce_session cookies) ──────────────
+# MUST differ from api_key to prevent session forgery if api_key is leaked.
+# Generate with: python3 -c "import secrets; print(secrets.token_hex(32))"
+session_signing_key: "generate-a-random-64-char-hex-string"
+
+# ── Frontend↔Backend Trust Token (X-API-Key) ──────────────────────────────
+# Validated by the backend's require_api_key dependency; injected by the Vite
+# dev proxy (dev) or nginx (deployed). Must match API_KEY in
+# deploy/frontend/dev/.env.local, or the deployed nginx `API_KEY` environment.
+# Empty disables route authentication entirely — always set it.
+api_key: "generate-a-random-hex-token"
+
+# ── LLM API Keys ──────────────────────────────────────────────────────────
+# Single key (backward compatible):
+#   fast_llm:
+#     api_key: "your-fast-llm-api-key"
+#
+# Key pool (high concurrency — round-robin rotation with failover):
+#   fast_llm:
+#     api_keys:
+#       - "key-1"
+#       - "key-2"
+#       - "key-3"
+fast_llm:
+  api_key: "your-fast-llm-api-key"
+
+reasoning_llm:
+  api_key: "your-reasoning-api-key"
+
+chat_llm:
+  api_key: "your-chat-llm-api-key"
+
+translation_llm:
+  api_key: "your-translation-llm-api-key"
+  # Optional when translation_llm.remote_base_url is set.
+  remote_api_key: "your-translation-remote-api-key"
+
+# -- MinerU API Tokens -------------------------------------------------------
+# Flattens to MINERU_API_TOKEN, MINERU_API_TOKEN_BACKUP, MINERU_REMOTE_API_TOKEN
+mineru:
+  api_token: "your-mineru-api-token"
+  remote_api_token: "your-mineru-remote-api-token"
+
+# ── Embedding / Rerank Remote API Keys ──────────────────────────────────
+# API keys for remote fallback providers (e.g. SiliconFlow).
+# Only needed when embedding.remote_base_url / rerank.remote_base_url are set.
+embedding:
+  remote_api_key: "your-embedding-remote-api-key"
+
+rerank:
+  remote_api_key: "your-rerank-remote-api-key"
+
+# ── Database Credentials ─────────────────────────────────────────────────
+postgres:
+  user: "your-postgres-user"
+  password: "your-postgres-password"
+
+redis:
+  password: ""
+
+# ── Neo4j Credentials ─────────────────────────────────────────────────────
+neo4j:
+  password: "your-neo4j-password"
+
+# -- Inference Service Auth --------------------------------------------------
+inference_api_key: "your-inference-service-api-key"
+
+# -- Web Search ---------------------------------------------------------------
+web_search:
+  firecrawl_api_key: "your-firecrawl-api-key"
+  tavily_api_key: "your-tavily-api-key"
+  tavily_search_depth: "basic"
+  serpapi_api_key: "your-serpapi-api-key"
+  serpapi_engine: "google"
+
+# -- Literature Acquisition API Keys ------------------------------------------
+# Optional but recommended: raises provider rate limits and unlocks full-text.
+#   PUBMED_API_KEY  -> NCBI E-utilities (3→10 req/s); applies to pmc + pubmed_service
+#   BASE_API_KEY    -> BASE (Bielefeld Academic Search Engine)
+#   CORE_API_KEY    -> CORE (core.ac.uk)
+pubmed:
+  api_key: "your-pubmed-api-key"
+
+base:
+  api_key: "your-base-api-key"
+
+core:
+  api_key: "your-core-api-key"

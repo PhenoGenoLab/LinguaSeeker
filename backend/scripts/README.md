@@ -15,7 +15,6 @@ scripts/
 ├── e2e_extract_evidence.py        # Phase 2 证据提取端到端测试
 ├── e2e_standardize_entities.py    # Phase 3 实体标准化端到端测试
 ├── e2e_visualize_feedback.py      # Phase 4 专家审核端到端测试
-├── render_config.py               # 分层 YAML 配置渲染
 ├── backfill_metadata.py           # 源文献元数据回填
 └── build_terminology_embeddings.py # pgvector 术语嵌入构建
 ```
@@ -49,17 +48,6 @@ uv run python scripts/e2e_extract_evidence.py
 uv run python scripts/e2e_standardize_entities.py
 uv run python scripts/e2e_visualize_feedback.py --document-id <id>
 ```
-
-### `render_config.py`
-
-从分层 YAML 文件渲染配置模板，用于调试和导出：
-
-```bash
-uv run python scripts/render_config.py --env development
-uv run python scripts/render_config.py --env production --output /tmp/config.yaml
-```
-
-加载顺序：`defaults/main.yaml` → `environments/<env>.yaml` → `vault/<env>.yaml`，通过 Jinja2 模板渲染为最终配置。
 
 ### `backfill_metadata.py`
 

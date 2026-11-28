@@ -25,7 +25,7 @@ Freeze the current `dev` branch state, publish the first stable `v1.0.0` release
 
 - Only release-blocking fixes may land after this checklist starts.
 - Do not change public API routes except for release-blocking defects.
-- Do not modify real `backend/config/vault/*.yaml` secrets in release commits.
+- Do not modify real `deploy/backend/config/vault/*.yaml` secrets in release commits.
 - Keep frontend and backend image tags identical for release rollout.
 
 ## Pre-Tag Verification
@@ -56,17 +56,17 @@ git tag -a v1.0.0 -m "release: v1.0.0"
 git push origin v1.0.0
 ```
 
-Build both images on a local machine and push to Docker Hub (no cloud image build):
+Build the backend image on a local machine and push to Docker Hub (no cloud image build):
 
 ```bash
-./scripts/deploy/build_push_backend_image.sh --tag v1.0.0
-./scripts/deploy/build_push_frontend_image.sh --tag v1.0.0
+./deploy/scripts/build_push_backend_image.sh --tag v1.0.0
 ```
 
-Confirm both images exist on Docker Hub:
+The frontend is not imaged: `make frontend-build` produces `frontend/dist/`, `make frontend-deploy` uploads it.
+
+Confirm the backend image exists on Docker Hub:
 
 - `docker.io/lanshi47/lingua-seeker-backend:v1.0.0`
-- `docker.io/lanshi47/lingua-seeker-frontend:v1.0.0`
 
 ## Staging Rollout
 
@@ -109,7 +109,7 @@ curl -fsS https://furong.genemed.tech/api/v1/health
 Check backend logs and database migration status:
 
 ```bash
-cd /opt/lingua-seeker/deploy/compose/backend-host
+cd /opt/lingua-seeker/deploy/backend/production
 docker compose --env-file .env ps
 docker compose --env-file .env logs --tail=120 backend
 docker compose --env-file .env exec -T backend uv run alembic current

@@ -11,7 +11,7 @@
 ```
 benchmark/
 ├── core/              共享原语：contracts、matching、aggregate、paths、pdf、pipeline_client、evidence_metrics、field_normalize、mondo_hierarchy
-├── config/            集中配置：Ansible 管理的文件配置 + 运行时默认值
+├── config/            集中配置：静态文件配置 + 运行时默认值
 ├── datasets/          数据集特定组装器和评估器
 │   ├── clingen/       ClinGen 条目 + Rett 审查
 │   ├── clinvar_fused/ ClinVar 融合变异（数据集 2）
@@ -106,9 +106,9 @@ PYTHONPATH=. uv --project backend run python -m benchmark.layer3.evaluate --shar
 
 ## 配置
 
-`benchmark/config/` 中的两种互补机制：
+`benchmark/config/` 中的两种机制：
 
-- **Ansible** 渲染可调/密钥配置文件到消费者位置
+- **`files/`** 静态配置，复制到消费者位置（无模板引擎）
 - **`defaults.py`** 是运行时代码常量的规范来源
 
 详见 `benchmark/config/README.md`。

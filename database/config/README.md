@@ -11,7 +11,6 @@
 | 文件 | 状态 | 描述 |
 |------|------|------|
 | `.env.example` | 已跟踪 | 包含所有必需环境变量和内联文档的模板 |
-| `.env.example.jinja` | 已跟踪 | 生成 `.env.example` 的 Jinja2 模板 |
 | `.env` | **git 忽略** | 本地活跃环境配置（含密钥） |
 | `.env.neo4j` | **git 忽略** | Neo4j 认证字符串（`user/password` 格式） |
 | `containers.conf` | 已跟踪 | Podman 容器运行时配置：代理绕过、cgroup v2、保留子网 `10.89.0.0/16` |
@@ -75,5 +74,5 @@ vi .env
 ## 安全
 
 - `.env` 和 `.env.neo4j` 已 git 忽略——**绝不提交密钥**
-- 生产环境密钥应通过环境变量或 Ansible Vault 注入
-- 生产密钥模板见 `deploy/ansible/inventories/production/group_vars/vault.yml.example`
+- 生产环境密钥应通过环境变量、`deploy/backend/production/.env` 或 `deploy/backend/config/vault/production.yaml` 注入
+- 生产密钥模板见 `deploy/backend/config/vault/production.yaml.example`

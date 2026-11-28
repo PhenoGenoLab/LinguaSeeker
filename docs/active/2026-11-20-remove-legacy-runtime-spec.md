@@ -51,7 +51,7 @@ adapter → skill → agent(AgentScope) → tools(core/shared/tools 或 core/age
 ## 3. 验收场景（可执行）
 
 ### AC1 — 开关与影子机制不存在
-- `rg -c 'agent_runtime|pipeline_agent_runtime|ShadowRow|run_phase_sync|run_phase_async' backend/src backend/tests backend/config -g '!*.md'` → 无输出（0）
+- `rg -c 'agent_runtime|pipeline_agent_runtime|ShadowRow|run_phase_sync|run_phase_async' backend/src backend/tests deploy/backend/config -g '!*.md'` → 无输出（0）
 - `test -f backend/src/pipeline/skills/runtime/modes.py` → 不存在
 
 ### AC2 — 配置不再有该字段

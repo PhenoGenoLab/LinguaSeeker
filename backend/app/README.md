@@ -11,7 +11,6 @@
 ```
 app/
 ├── main.py            # FastAPI 应用创建和生命周期管理
-├── main.py.jinja      # Jinja2 模板版本（用于项目脚手架）
 ├── __init__.py
 └── README.md
 ```

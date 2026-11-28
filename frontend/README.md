@@ -67,10 +67,12 @@ src/
 
 ## 环境变量
 
+环境文件位于仓库根的 `deploy/frontend/{dev,production}/`（与后端 `deploy/backend/config/` 统一管理）。Vite 按 mode 选择目录：`development` → `dev`，`production`/`staging` → `production`。
+
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `VITE_API_BASE_URL` | API 基础 URL | `${BASE_URL}api/v1` |
-| `VITE_API_KEY` | API 密钥（`X-API-Key` 头） | — |
+| `API_KEY` | 开发代理注入的 `X-API-Key`（仅 `vite.config.ts`/nginx 读取，不进浏览器；真实值放 `.env.development.local`） | — |
 | `VITE_API_TIMEOUT` | 请求超时（ms） | `30000` |
 | `VITE_BASE_PATH` | SPA 挂载路径 | `/` |
 | `VITE_APP_VERSION` | 应用版本号 | `package.json` version |

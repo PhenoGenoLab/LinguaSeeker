@@ -10,12 +10,12 @@
 
 ## 独立配置
 
-本工具的配置**完全独立**于主项目的 `backend/config/` 系统，使用本地 `config.yaml` + `.env`：
+本工具的配置**完全独立**于主项目的 `deploy/backend/config/` 系统，使用本地 `config.yaml` + `.env`：
 
 - `config.yaml` — LLM 模型、MinerU API、路径
 - `.env` — API 密钥（`ANNOTATION_LLM_API_KEY`、`ANNOTATION_MINERU_TOKEN`），不纳入版本控制
 
-配置通过 `benchmark/config/` 的 Ansible 管理。
+配置源在 `benchmark/config/files/rett_annotation/`，复制到本目录后使用（见 `benchmark/config/README.md`）。
 
 ## 源码布局
 

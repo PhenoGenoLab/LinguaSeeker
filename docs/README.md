@@ -132,4 +132,4 @@ docs/
 - **[backend/src/api/](../backend/src/api/README.md)** — HTTP 边界、依赖注入
 - **[backend/src/core/](../backend/src/core/README.md)** — 垂直功能切片
 - **[backend/src/dao/](../backend/src/dao/README.md)** — 持久化层
-- **[backend/libs/](../backend/libs/README.md)** — Rust 原生扩展
+- **[backend/libs/](../backend/libs/README.md)** — 本地共享库（config-loader、lit-acquisition 源码）

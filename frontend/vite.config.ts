@@ -4,9 +4,11 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 
 export default defineConfig(({ mode }) => {
-  // Load all env vars (empty prefix → includes non-VITE_ secrets like API_KEY).
-  // Non-VITE_ vars are NOT exposed to the client bundle — safe to use here.
-  const env = loadEnv(mode, process.cwd(), "");
+  // Frontend env lives under deploy/frontend/<env>; production builds use the
+  // production dir, everything else (dev, test) uses dev.
+  const envName = mode === "production" || mode === "staging" ? "production" : "dev";
+  const envDir = path.resolve(__dirname, `../deploy/frontend/${envName}`);
+  const env = loadEnv(mode, envDir, "");
   const apiKey = env.API_KEY || "";
   const backendUrl = env.BACKEND_URL || "http://localhost:8000";
 
@@ -21,6 +23,7 @@ export default defineConfig(({ mode }) => {
   const appVersion = env.VITE_APP_VERSION || pkg.version;
 
   return {
+    envDir,
     base,
     plugins: [react()],
     define: {

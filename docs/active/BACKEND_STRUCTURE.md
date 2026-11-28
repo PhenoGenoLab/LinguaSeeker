@@ -140,7 +140,7 @@ cfg.postgresql.host
 cfg.mineru.api_url
 ```
 
-Environment variables are flat, for example `LLM_API_KEY`, and are mapped to nested Pydantic models by `model_validator`. YAML config is loaded via `acmg_config_loader` from layered sources: `backend/config/defaults`, `backend/config/environments`, and `backend/config/vault`.
+Environment variables are flat, for example `LLM_API_KEY`, and are mapped to nested Pydantic models by `model_validator`. YAML config is loaded via `acmg_config_loader` from layered sources: `deploy/backend/config/defaults`, `deploy/backend/config/environments`, and `deploy/backend/config/vault`.
 
 ### 3.2 Task Runtime and Lifecycle
 

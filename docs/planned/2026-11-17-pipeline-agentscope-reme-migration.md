@@ -1106,7 +1106,7 @@ mcp==2.3.0            ➕ 新增
 **仍需用户确认的点**：
 
 1. **skills 与 tools 的边界**：§3.2.1 的口径是“需要 prompt/模型调用 → `skills/`，纯确定性 → `tools/`”。灰区是 Phase 1/2 中**不使用 LLM 的 agent**：推荐仍保留为 skill（统一运行时、观测与未来扩展），但也可以降级为“graph 节点直接调 tool、不建 AgentScope agent”。需确认是否接受“无 LLM 的 skill”。
-2. **MCP 配置存放位置**：推荐非敏感拓扑（`transport`/`url`/`timeout_ms`/`workspace`）放 `backend/config/defaults/main.yaml` 的 `pipeline.mcp.reme.*`，密钥（token）放 `backend/config/vault/<env>.yaml`，部署端口/卷放 `deploy/compose` 或 `deploy/ansible`；备选是单独 `backend/config/mcp/*.yaml`。需确认采用“应用配置 + vault”模式，避免 MCP 配置分裂。
+2. **MCP 配置存放位置**：推荐非敏感拓扑（`transport`/`url`/`timeout_ms`/`workspace`）放 `deploy/backend/config/defaults/main.yaml` 的 `pipeline.mcp.reme.*`，密钥（token）放 `deploy/backend/config/vault/<env>.yaml`，部署端口/卷放 `deploy/backend/<env>/`；备选是单独 `deploy/backend/config/mcp/*.yaml`。需确认采用“应用配置 + vault”模式，避免 MCP 配置分裂。
 3. **外部知识服务是否统一收口到 `mcp/`**：本轮 `graph_rag` 不迁（它不是 MCP，且有 Phase 5/chat 调用方）；若未来 Neo4j/ReMe 都统一为 MCP 服务，再单独立项。
 4. **`AGENTS.md` 映射更新**：`src/pipeline/` 是 pipeline 专属例外，阶段 1 需同步更新 AGENTS §2.1 的后端映射（单独 docs PR，不在本次修订内）。
 5. **测试目录是否镜像源码**：本轮只改 import、不移动测试；终态是否把 `tests/core/<feature>` 迁到 `tests/pipeline/*`，可后续决定。

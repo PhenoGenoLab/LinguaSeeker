@@ -77,10 +77,6 @@ opencode.jsonc
 worktrees/
 e2e_output
 
-# ── Copier ────────────────────────────────────────────────────────────────
-.copier-answers.yml
-copier_defaults.yaml
-
 # ── Local environment config (may contain credentials) ────────────────────
 .env
 .env.*
@@ -92,9 +88,9 @@ copier_defaults.yaml
 **/*/.env.local
 **/*/.env.*.local
 !**/.env.example
-!**/.env.example.jinja
+!deploy/frontend/dev/.env
+!deploy/frontend/production/.env
 !**/.env.j2
-backend/config-dev.yaml
 database/config/.env
 database/config/.env.neo4j
 
@@ -183,11 +179,6 @@ benchmark/analysis/paper_artifacts/
 benchmark/layer3/analysis/main_paper_*.py
 benchmark/annotation/**/*.md
 benchmark/annotation/**/images
-benchmark/config/.vault_pass
-benchmark/config/vault/secrets.yaml
-benchmark/config/vault/secrets.yml
-!benchmark/config/vault/*.example
-!benchmark/config/vault/README.md
 
 # ── Archive ───────────────────────────────────────────────────────────────
 **/archive/*

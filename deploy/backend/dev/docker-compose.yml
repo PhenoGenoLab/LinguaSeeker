@@ -1,0 +1,19 @@
+# ── Dev 数据库（Postgres/pgvector + Redis + Neo4j）已统一到 06_Docker ─────────
+# 真正的定义在：
+#   /data/yangzs/Projects/06_Docker/database/docker-compose.yml   (compose 项目 database)
+# 凭据在：
+#   /data/yangzs/Projects/06_Docker/database/.env
+#
+# 这里只做 include 转发，保留既有用法不变：
+#   docker compose -f deploy/backend/dev/docker-compose.yml up -d
+#   make dev-up / make dev-down / make dev-logs / make dev-ps
+#   ./scripts/dev/start_backend_dev.sh --with-infra
+#
+# 容器名（pg18 / redis8 / neo4j5）、端口（127.0.0.1:5432/6379/7474/7687）与数据卷
+# （dev-infra_*）均未变，所以连接串和脚本都不需要改。
+# ─────────────────────────────────────────────────────────────────────────────
+name: database
+
+include:
+  - path: ../../../../../06_Docker/database/docker-compose.yml
+    env_file: ../../../../../06_Docker/database/.env

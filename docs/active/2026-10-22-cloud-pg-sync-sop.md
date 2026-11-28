@@ -21,7 +21,7 @@
 | PG 位置 | 本机 127.0.0.1:5432 | **独立容器**（pg18，发布在 docker bridge 网关 `172.17.0.1:5432`，不在 `backend-host` compose 内） |
 | 库 / schema / 角色 | `dev_lingua_seeker` / `lingua_seeker` / `lingua_seeker` | `lingua_seeker` / `lingua_seeker` / `lingua_seeker` |
 | 角色权限 | — | **非 superuser**（`rolsuper=f`），需额外授权才能跑增量 |
-| 连接参数 | `backend/config/vault/development.yaml` | `deploy/compose/backend-host/.env`（`POSTGRES_*`） |
+| 连接参数 | `deploy/backend/config/vault/development.yaml` | `deploy/backend/production/.env`（`POSTGRES_*`） |
 
 ```mermaid
 flowchart LR
@@ -49,7 +49,7 @@ flowchart LR
 
 ```bash
 cd /opt/.../lingua_seeker
-set -a; . backend-host/.env; set +a
+set -a; . deploy/backend/production/.env; set +a
 PG=$(docker ps --format '{{.Names}}' | grep -i pg18 | head -1)
 PSQL="docker exec -i -e PGPASSWORD=$POSTGRES_PASSWORD $PG psql -h 127.0.0.1 -U $POSTGRES_USER -d $POSTGRES_DB"
 ```
@@ -83,7 +83,7 @@ $PSQL -v ON_ERROR_STOP=1 -c "BEGIN; SET LOCAL session_replication_role = replica
 
 ```bash
 cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua
-PW=$(grep -A3 'postgres:' backend/config/vault/development.yaml | grep -m1 password | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')
+PW=$(grep -A3 'postgres:' deploy/backend/config/vault/development.yaml | grep -m1 password | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')
 PGPASSWORD="$PW" pg_dump -h 127.0.0.1 -U lingua_seeker -d dev_lingua_seeker \
   --format=custom --compress=zstd:3 --schema=lingua_seeker \
   --file=data/prod_bootstrap_$(date +%Y%m%d).dump
@@ -103,14 +103,14 @@ df -h /var/lib/docker | tail -1      # 需 ≥ 15 GB 余量
 ### 3.3 停后端 → 重建 schema → restore
 
 ```bash
-docker compose -f backend-host/docker-compose.yml stop backend
+docker compose -f deploy/backend/production/docker-compose.yml stop backend
 
 $PSQL -v ON_ERROR_STOP=1 -c "DROP SCHEMA lingua_seeker CASCADE;"
 docker exec -e PGPASSWORD="$POSTGRES_PASSWORD" "$PG" pg_restore \
   -h 127.0.0.1 -U $POSTGRES_USER -d $POSTGRES_DB \
   --single-transaction --no-privileges --no-comments /tmp/boot.dump
 
-docker compose -f backend-host/docker-compose.yml start backend
+docker compose -f deploy/backend/production/docker-compose.yml start backend
 ```
 
 - 恢复身份是 `lingua_seeker`（owner），**不需要 superuser**：pg_restore 先建表 → 灌数据 → 最后建索引/约束/触发器，外键不会在灌数据时触发。
@@ -139,9 +139,9 @@ owner 若不是 `lingua_seeker`，backend 会只读失败，必须
 
 ```bash
 cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua
-PW=$(grep -A3 'postgres:' backend/config/vault/development.yaml | grep -m1 password | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')
+PW=$(grep -A3 'postgres:' deploy/backend/config/vault/development.yaml | grep -m1 password | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')
 PGPASSWORD="$PW" PGHOST=127.0.0.1 PGPORT=5432 PGUSER=lingua_seeker PGDATABASE=dev_lingua_seeker \
-  bash scripts/sync_dev_to_prod.sh export \
+  bash database/migration/sync_dev_to_prod.sh export \
     --since '<上次 MANIFEST 的 next_since>' \
     --out data/sync_bundle_<LABEL>
 ```
@@ -155,7 +155,7 @@ PGPASSWORD="$PW" PGHOST=127.0.0.1 PGPORT=5432 PGUSER=lingua_seeker PGDATABASE=de
 ```bash
 tar -czf data/sync_bundle_<LABEL>.tar.gz \
   -C /data/yangzs/Projects/01_Platform/01_ACMG_Lingua data/sync_bundle_<LABEL> \
-  -C /data/yangzs/Projects/01_Platform/01_ACMG_Lingua scripts/sync_dev_to_prod.sh
+  -C /data/yangzs/Projects/01_Platform/01_ACMG_Lingua database/migration/sync_dev_to_prod.sh
 scp data/sync_bundle_<LABEL>.tar.gz root@<SERVER>:/tmp/
 
 # 云上
@@ -166,12 +166,12 @@ mkdir -p /tmp/sb && tar -xzf /tmp/sync_bundle_<LABEL>.tar.gz -C /tmp/sb
 
 ```bash
 cd /opt/.../lingua_seeker
-set -a; . backend-host/.env; set +a
+set -a; . deploy/backend/production/.env; set +a
 PG=$(docker ps --format '{{.Names}}' | grep -i pg18 | head -1)
 docker exec \
   -e PGHOST=$POSTGRES_HOST -e PGPORT=$POSTGRES_PORT -e PGUSER=$POSTGRES_USER \
   -e PGDATABASE=$POSTGRES_DB -e PGPASSWORD=$POSTGRES_PASSWORD \
-  "$PG" bash /tmp/sb/scripts/sync_dev_to_prod.sh import --in /tmp/sb/sync_bundle_<LABEL>
+  "$PG" bash /tmp/sb/database/migration/sync_dev_to_prod.sh import --in /tmp/sb/sync_bundle_<LABEL>
 ```
 
 每张表打印 `rows_written`，结尾 `Import complete.`。全程单事务，失败不留半截。
@@ -185,7 +185,7 @@ import 使用 `session_replication_role=replica`，**跳过 FK 校验与用户�
 ### 5.1 `frontend_search_index`（纯 SQL）
 
 ```bash
-bash scripts/sync_dev_to_prod.sh refresh-search-index | $PSQL
+bash database/migration/sync_dev_to_prod.sh refresh-search-index | $PSQL
 ```
 
 ### 5.2 `literature_profiles`（需 Python，从本机走隧道）
@@ -196,7 +196,7 @@ ssh -L 15432:172.17.0.1:5432 root@<SERVER>
 cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua
 POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15432 POSTGRES_DB=lingua_seeker \
 POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_seeker \
-  bash -c 'cd backend && uv run python ../scripts/refresh_business_read_models.py'
+  bash -c 'cd backend && uv run python ../database/migration/refresh_business_read_models.py'
 ```
 
 ### 5.3 Neo4j（派生自 PG，顺序必须在 PG 之后）
@@ -206,7 +206,7 @@ ssh -L 17687:127.0.0.1:7687 -L 15432:127.0.0.1:5432 root@<SERVER>
 NEO4J_URI=bolt://localhost:17687 NEO4J_PASSWORD='<prod-neo4j>' \
 POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15432 POSTGRES_DB=lingua_seeker \
 POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_seeker \
-ENVIRONMENT=production bash scripts/sync_neo4j.sh
+ENVIRONMENT=production bash database/migration/sync_neo4j.sh
 ```
 
 ## 6. 验收清单（每次同步后）
@@ -234,7 +234,7 @@ ENVIRONMENT=production bash scripts/sync_neo4j.sh
 | `duplicate key ... uq_normalized_entities_...` | 二级唯一约束 | 已在脚本内两阶段合并处理；出现即说明用了手写 COPY |
 | import 成功但前端查不到新文档 | `frontend_search_index` 陈旧 | §5.1 |
 | 详情页统计数字错 | `literature_profiles` 陈旧 | §5.2 |
-| 图谱页空/400 | Neo4j 未重建 | §5.3 + `scripts/check_neo4j_indexes.py` |
+| 图谱页空/400 | Neo4j 未重建 | §5.3 + `database/migration/check_neo4j_indexes.py` |
 | `pg_restore: error: unsupported version (1.16) in file header` | 客户端低于服务端 | 用与 prod 同版本（18.x）的 pg_restore |
 
 ## 8. 基线快照（2026-10-22 实测）

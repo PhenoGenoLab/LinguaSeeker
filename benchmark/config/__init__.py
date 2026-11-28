@@ -2,11 +2,9 @@
 
 Two complementary mechanisms live here:
 
-* **Ansible-managed file configs** (``ansible.cfg``, ``inventories/``,
-  ``playbooks/``, ``roles/``, ``vault/``) render static/tunable config files
-  (``rett_config*.json``, the Rett annotation ``config.yaml`` / ``.env``) into
-  their consumer locations. Re-render with ``ansible-playbook
-  playbooks/deploy-config.yml``.
+* **Static file configs** (``files/``): plain files copied into their consumer
+  locations (``rett_config*.json``, the Rett annotation ``config.yaml`` /
+  ``.env``). Copy commands live in ``benchmark/config/README.md``.
 
 * **Runtime code defaults** (``defaults.py``) is the single source of truth for
   benchmark operational constants previously duplicated across runners

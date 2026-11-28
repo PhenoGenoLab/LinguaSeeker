@@ -465,7 +465,7 @@ Environment variables are passed directly via docker-compose `environment` block
 
 ### 6.2 Configuration Domains
 
-Actual configuration prefixes loaded from environment variables and layered YAML (`backend/config/`):
+Actual configuration prefixes loaded from environment variables and layered YAML (`deploy/backend/config/`):
 
 ```text
 FAST_LLM_*             # General-purpose / fast LLM (API key, base URL, model, timeout)

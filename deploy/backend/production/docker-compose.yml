@@ -1,0 +1,121 @@
+# ============================================================================
+# Production — FastAPI backend only. The frontend is a static build
+# (frontend/dist/) served by the host nginx; this stack has no frontend.
+#
+# From the repo root:
+#   make prod-up
+#   docker compose -f deploy/backend/production/docker-compose.yml up -d
+#
+# `name:` keeps the pre-refactor project name (`backend-host`) so containers
+# and volumes created under deploy/compose/backend-host are reused.
+# ============================================================================
+name: backend-host
+
+services:
+  backend:
+    image: ${BACKEND_IMAGE:-docker.io/lanshi47/lingua-seeker-backend}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+
+    networks:
+      - default
+      - npd-database
+
+    ports:
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
+
+    environment:
+      ENVIRONMENT: production
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      API_KEY: ${API_KEY}
+
+      # ======================================
+      # PostgreSQL 18 + pgvector
+      # Shared: /nas/npd/database
+      # ======================================
+      POSTGRES_HOST: ${POSTGRES_HOST:-pgvector18}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-lingua_seeker}
+      POSTGRES_USER: ${POSTGRES_USER:-lingua_seeker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_SCHEMA: ${POSTGRES_SCHEMA:-lingua_seeker}
+
+      # ======================================
+      # Redis 8
+      # ======================================
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+      REDIS_DB: ${REDIS_DB:-0}
+
+      # ======================================
+      # Neo4j 5.26
+      # ======================================
+      NEO4J_URI: ${NEO4J_URI:-bolt://neo4j:7687}
+      NEO4J_USER: ${NEO4J_USER:-neo4j}
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?Set NEO4J_PASSWORD}
+      NEO4J_DATABASE: ${NEO4J_DATABASE:-neo4j}
+
+      # ======================================
+      # Inference services (Host)
+      # ======================================
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://host.docker.internal:32949}
+      EMBEDDING_API_STYLE: ${EMBEDDING_API_STYLE:-simple}
+
+      RERANK_BASE_URL: ${RERANK_BASE_URL:-http://host.docker.internal:35001}
+      RERANK_API_STYLE: ${RERANK_API_STYLE:-simple}
+
+      MINERU_LOCAL_PARSE_URL: ${MINERU_LOCAL_PARSE_URL:-http://host.docker.internal:44321}
+
+      # ======================================
+      # LLM
+      # ======================================
+      FAST_LLM_BASE_URL: ${FAST_LLM_BASE_URL}
+      REASONING_LLM_BASE_URL: ${REASONING_LLM_BASE_URL}
+      REASONING_LLM_REASONING_EFFORT: ${REASONING_LLM_REASONING_EFFORT:-high}
+
+      TRANSLATION_LLM_LOCAL_BASE_URL: ${TRANSLATION_LLM_LOCAL_BASE_URL:-http://host.docker.internal:59062/api}
+      TRANSLATION_LLM_LOCAL_TARGET_LANG: ${TRANSLATION_LLM_LOCAL_TARGET_LANG:-en}
+      TRANSLATION_LLM_LOCAL_TIMEOUT: ${TRANSLATION_LLM_LOCAL_TIMEOUT:-120}
+
+      # ======================================
+      # Runtime
+      # ======================================
+      TMPDIR: /app/data/tmp
+      TEMP: /app/data/tmp
+      TMP: /app/data/tmp
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - ./data:/data
+      - ./downloads:/app/downloads
+      - ./output:/app/output
+
+      # Unified config: deploy/backend/config is the single source for all environments.
+      - ../config/environments/production.yaml:/app/deploy/backend/config/environments/production.yaml:ro
+      - ../config/vault/production.yaml:/app/deploy/backend/config/vault/production.yaml:ro
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+
+# ============================================
+# Networks
+# ============================================
+networks:
+
+  # Project internal network
+  default:
+    driver: bridge
+
+  # Server-wide shared database infrastructure
+  npd-database:
+    external: true
+    name: npd-database

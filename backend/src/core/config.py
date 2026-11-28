@@ -34,10 +34,12 @@ from acmg_config_loader import load_backend_config_into_env
 PGVECTOR_DIMENSION: int = 1024
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_ROOT.parent
+# Backend YAML config lives under deploy/backend/config.
+CONFIG_ROOT = REPO_ROOT / "deploy" / "backend"
 
 
 # Load YAML config on module import (before Settings instantiation)
-load_backend_config_into_env(BACKEND_ROOT)
+load_backend_config_into_env(CONFIG_ROOT)
 
 
 # ── Nested domain models ────────────────────────────────────────────────

@@ -24,7 +24,7 @@ def upgrade() -> None:
     The column caches the normalized source-language code so the evidence list
     endpoint can read a scalar instead of parsing ``raw_metadata`` /
     ``pipeline_run_states.state_json`` on every request. Backfill is handled
-    by ``scripts/backfill_source_language.py``, which reuses the Python
+    by ``database/migration/backfill_source_language.py``, which reuses the Python
     normalizer to map aliases like ``"english"`` -> ``"en"`` consistently with
     the runtime extraction logic.
     """

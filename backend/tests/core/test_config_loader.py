@@ -1,11 +1,11 @@
-"""Tests for the shared backend/config loader."""
+"""Tests for the shared deploy/backend/config loader."""
 
 import os
 from pathlib import Path
 
 
 def test_loader_reads_layered_backend_config_and_ignores_legacy_file(tmp_path: Path, monkeypatch) -> None:
-    """Layered backend/config YAML is the only file-based config source."""
+    """Layered deploy/backend/config YAML is the only file-based config source."""
     from acmg_config_loader import load_backend_config_into_env
 
     config_root = tmp_path / "config"
@@ -55,7 +55,7 @@ single_source:
 
 
 def test_loader_preserves_existing_environment_variables(tmp_path: Path, monkeypatch) -> None:
-    """Environment variables keep precedence over backend/config YAML."""
+    """Environment variables keep precedence over deploy/backend/config YAML."""
     from acmg_config_loader import load_backend_config_into_env
 
     config_root = tmp_path / "config" / "defaults"

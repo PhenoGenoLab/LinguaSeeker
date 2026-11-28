@@ -15,7 +15,7 @@ def load_backend_config_into_env(
     backend_root: Path,
     environ: MutableMapping[str, str] | None = None,
 ) -> None:
-    """Load ``backend/config`` layered YAML values into environment variables.
+    """Load ``deploy/backend/config`` layered YAML values into environment variables.
 
     File loading order is ``defaults/main.yaml``, ``environments/<env>.yaml``,
     then ``vault/<env>.yaml``. Existing environment variables always win.

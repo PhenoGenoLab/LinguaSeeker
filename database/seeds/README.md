@@ -12,18 +12,18 @@
 
 ```bash
 # 导入术语数据库文件到 PostgreSQL
-uv run python scripts/data/import/import_terminology.py \
+uv run python database/scripts/import/import_terminology.py \
   --terminology-root database/terminology_database \
   --version 2026.05
 
 # 导入特定来源
-uv run python scripts/data/import/import_terminology.py \
+uv run python database/scripts/import/import_terminology.py \
   --terminology-root database/terminology_database \
   --version 2026.05 \
   --sources hgnc clinvar
 
 # 导入并生成 pgvector 嵌入
-uv run python scripts/data/import/import_terminology.py \
+uv run python database/scripts/import/import_terminology.py \
   --terminology-root database/terminology_database \
   --version 2026.05 \
   --generate-embeddings

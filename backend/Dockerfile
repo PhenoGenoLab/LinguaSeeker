@@ -152,7 +152,7 @@ RUN find /opt/venv/bin -maxdepth 1 -type f -exec \
 # container — drop the .pth stubs. The config loader is pure Python, so copy
 # its package into the venv directly; installing it through pip would require
 # hatchling/pathspec downloads at image-build time.
-COPY --chown=deploy:deploy libs/config-loader/src/acmg_config_loader \
+COPY --chown=deploy:deploy backend/libs/config-loader/src/acmg_config_loader \
     /opt/venv/lib/python3.12/site-packages/acmg_config_loader
 RUN rm -f /opt/venv/lib/python3.12/site-packages/_editable_impl_*.pth
 
@@ -174,11 +174,12 @@ RUN printf '%s\n' \
  && rm /tmp/fix_record.py
 
 WORKDIR /app
+# Layered backend config lives under deploy/ (shared with compose).
+COPY --chown=deploy:deploy deploy/backend/config /app/deploy/backend/config
 # Copy the entire project to preserve the directory structure needed by alembic
 # We need: backend/src, backend/app, database/migrations all under repo root
 COPY --chown=deploy:deploy backend/ /app/backend/
 COPY --chown=deploy:deploy database/ /app/database/
-COPY --chown=deploy:deploy libs/ /app/libs/
 # Operational scripts (ensure_neo4j_indexes, backfill_source_language, etc.)
 # so they can run inside the container via `docker compose run/exec`.
 COPY --chown=deploy:deploy scripts/ /app/scripts/

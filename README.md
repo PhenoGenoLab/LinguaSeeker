@@ -20,7 +20,7 @@
 | 原生 I/O | Rust 扩展 `rust-io`（PyPI wheel，含 `rust_io.net` / `rust_io.files`） |
 | 推理 | 外部 Docker 容器：Embedding(:8002)、Rerank(:8003)；文档解析使用远程 MinerU API |
 | 存储 | PostgreSQL 18（pgvector）、Redis 8.0、Neo4j 5.26（图检索） |
-| 基础设施 | Docker Compose、Ansible、GitHub Actions |
+| 基础设施 | Docker Compose、GitHub Actions |
 
 ## 项目结构
 
@@ -38,7 +38,7 @@
 │   │   ├── ports/                  # 外部服务端口定义
 │   │   ├── dao/                    # 数据访问（PostgreSQL、Redis、Neo4j）
 │   │   └── utils/                  # 共享工具
-│   ├── config/                     # 分层 YAML 配置（defaults + environments + vault）
+│   ├── libs/                       # 本地库（config-loader、lit-acquisition 源码）
 │   ├── tests/                      # 后端测试
 │   └── pyproject.toml              # Python 项目（uv 管理，uv.lock 锁定）
 ├── frontend/                       # Vite + React 应用
@@ -50,24 +50,19 @@
 │   │   └── stores/                 # Zustand 状态存储
 │   ├── tests/                      # 前端单元测试 + e2e
 │   └── package.json                # Node 项目（bun 管理，bun.lock 锁定）
-├── libs/
-│   ├── config-loader/              # acmg-config-loader（可编辑路径依赖，分层 YAML 加载）
-│   └── lit-acquisition/            # 文献获取 SDK 源码（运行时按 pyproject 版本安装）
 ├── database/                       # Alembic 迁移 + 术语数据
 │   ├── migrations/versions/        # SQL 迁移脚本
 │   ├── seeds/                      # 种子数据
 │   └── terminology_database/       # 参考数据（ClinVar、ClinGen、HPO 等）
-├── deploy/                         # 部署配置
-│   ├── compose/                    # Docker Compose 部署
-│   │   ├── dev-infra/              # 本地外部数据库容器：Postgres + Redis + Neo4j
-│   │   ├── backend-host/           # 后端（数据库为外部容器）
-│   │   ├── frontend-host/          # Nginx + 预构建 SPA
-│   │   └── staging/                # 预发布环境
-│   ├── archive/                    # 已归档部署变体（single-server、debug-prod）
-│   └── ansible/                    # Ansible 部署自动化
-│       ├── inventories/            # production、staging
-│       ├── playbooks/              # site.yml、healthcheck.yml
-│       └── roles/                  # common、backend、frontend、postgres、redis、nginx
+├── deploy/                         # 部署配置（后端容器 + 前端静态构建）
+│   ├── backend/
+│   │   ├── config/                 # 后端分层配置（defaults/environments/vault）
+│   │   ├── dev/                    # 本地数据库（include 06_Docker/database）
+│   │   ├── staging/                # 预发布后端
+│   │   └── production/             # 生产后端
+│   └── frontend/
+│       ├── dev/                    # dev Vite env
+│       └── production/             # 生产 Vite env
 ├── docs/                           # 文档（active、planned、archive、diagrams）
 ├── benchmark/                      # 管线基准测试 + 评估
 ├── scripts/                        # 项目级运维脚本（dev、回填、基准、同步）
@@ -120,7 +115,7 @@ bun run dev     # http://localhost:3000
 
 **推理服务（外部）：**
 
-模型推理（Embedding、Rerank）由外部 Docker 容器提供，在 `backend/config/` 中配置服务 URL。
+模型推理（Embedding、Rerank）由外部 Docker 容器提供，在 `deploy/backend/config/` 中配置服务 URL。
 
 ## 开发命令
 
@@ -147,29 +142,22 @@ CI（`.github/workflows/ci.yml`）执行后端 Ruff + Mypy + 确定性单测，�
 | Staging | `staging_lingua_seeker` | `lingua_seeker` | `lingua_seeker` |
 | Production | `lingua_seeker` | `lingua_seeker` | `lingua_seeker` |
 
-### 分离前后端（当前生产架构）
+### 后端容器 + 前端静态文件
 
-前端（nginx + SPA）和后端（FastAPI）部署在独立主机；Postgres、Redis、Neo4j 为外部容器服务。详见 [deploy/compose/README.md](deploy/compose/README.md) 和 [后端主机部署指南](docs/active/2026-06-27-backend-host-deployment-guide.md)。
+后端（FastAPI）以容器部署；前端不打镜像，`bun run build` 产出 `frontend/dist/`，由静态服务器 / nginx 托管并把 `/api/v1` 反代到后端。Postgres、Redis、Neo4j 为外部容器服务。
 
 ```bash
-# 后端主机
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-               --env-file deploy/compose/backend-host/.env up -d
+make dev-up          # 本地 Postgres/Redis/Neo4j
+make dev-backend     # 本机启动 FastAPI（热重载）
 
-# 前端主机
-docker compose -f deploy/compose/frontend-host/docker-compose.yml \
-               --env-file deploy/compose/frontend-host/.env up -d
+make staging-up      # 预发布后端
+make prod-up         # 生产后端
 
-# 预发布（仅后端，数据库为外部容器）
-docker compose -f deploy/compose/staging/docker-compose.yml \
-               --env-file deploy/compose/staging/.env up -d
+make frontend-build  # 构建 frontend/dist
+make frontend-deploy # 构建并上传 dist
 ```
 
-> 早期的一体化单机（single-server）方案已归档至 [deploy/archive/](deploy/archive/)。
-
-### Ansible
-
-裸机 / systemd 部署，覆盖 `production` 和 `staging` 两套 inventory。详见 [deploy/ansible/](deploy/ansible/)。
+统一入口见根目录 `Makefile`，部署细节见 [deploy/README.md](deploy/README.md)，后端主机步骤见 [部署指南](docs/active/2026-06-27-backend-host-deployment-guide.md)。
 
 ## 分支策略
 

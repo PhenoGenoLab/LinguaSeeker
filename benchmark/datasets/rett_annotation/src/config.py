@@ -1,6 +1,6 @@
 """Standalone config loader for the Rett annotation tool.
 
-Loads from config.yaml + .env, fully independent of backend/config/.
+Loads from config.yaml + .env, fully independent of deploy/backend/config/.
 """
 from __future__ import annotations
 

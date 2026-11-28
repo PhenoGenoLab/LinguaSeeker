@@ -11,16 +11,15 @@
 | 维度 | Development | Staging | Production |
 |---|---|---|---|
 | **用途** | 本地开发调试 | 预发布验证，镜像生产结构 | 正式服务 |
-| **部署方式** | 本地 host + Docker Compose (infra only) | Docker Compose (full stack) | Ansible bare-metal/systemd |
+| **部署方式** | 本地 host + Docker Compose (infra only) | Docker Compose (full stack) | Docker Compose (`deploy/backend/production`) |
 | **调试模式** | `true` | `false` | `false` |
 | **CORS** | `*` | staging 域名 | 生产域名 |
 | **网络代理** | `http://127.0.0.1:7890`（可配） | 无 | 无 |
 
 ### 2.1 部署路径选择
 
-- **Dev / Staging**：使用 Docker Compose（`deploy/compose/<env>/docker-compose.yml`）
-- **Production**：使用 Ansible（`deploy/ansible/`）
-- 两条路径的配置值必须保持一致，通过共享 `backend/config/` 层实现
+- **Dev / Staging / Production**：统一使用 Docker Compose（`deploy/backend/<env>/docker-compose.yml`）
+- 三条路径共享 `deploy/backend/config/` 与 `deploy/frontend/{dev,production}/` 配置层
 
 ## 3. 数据库一致性
 
@@ -30,13 +29,13 @@
 |---|---|---|---|---|
 | Development | `dev_lingua_seeker` | `lingua_seeker` | `lingua_seeker` | `.env` 文件（必须提供，无默认值） |
 | Staging | `staging_lingua_seeker` | `lingua_seeker` | `lingua_seeker` | `.env` 文件（必须提供，无默认值） |
-| Production | `lingua_seeker` | `lingua_seeker` | `lingua_seeker` | Ansible vault / `.env` 文件 |
+| Production | `lingua_seeker` | `lingua_seeker` | `lingua_seeker` | `deploy/backend/production/.env` / `deploy/backend/config/vault/production.yaml` |
 
 **关键规则**：
 - Schema 在所有环境中统一为 `lingua_seeker`
 - 数据库名仅在不同环境间区分（`dev_` / `staging_` / 无前缀）
 - **禁止**在 `docker-compose.yml` 中硬编码密码默认值
-- `database/config/.env` 不得作为凭证来源，统一使用 `backend/config/vault/`
+- `database/config/.env` 不得作为凭证来源，统一使用 `deploy/backend/config/vault/`
 
 ### 3.2 迁移策略
 
@@ -64,9 +63,9 @@ ALTER USER acmg_app RENAME TO lingua_seeker;
 ### 4.1 后端配置加载顺序
 
 ```
-1. backend/config/defaults/main.yaml       ← 基础结构默认值
-2. backend/config/environments/<env>.yaml  ← 环境覆盖
-3. backend/config/vault/<env>.yaml         ← 密钥（git-ignored）
+1. deploy/backend/config/defaults/main.yaml       ← 基础结构默认值
+2. deploy/backend/config/environments/<env>.yaml  ← 环境覆盖
+3. deploy/backend/config/vault/<env>.yaml         ← 密钥（git-ignored）
 4. 环境变量                                 ← 最高优先级
 ```
 
@@ -75,20 +74,19 @@ ALTER USER acmg_app RENAME TO lingua_seeker;
 ### 4.2 前端环境变量层级
 
 ```
-1. frontend/.env                    ← 安全默认值（committed）
-2. frontend/.env.<mode>             ← 环境覆盖（committed）
-3. frontend/.env.<mode>.local       ← 密钥（git-ignored）
+1. deploy/frontend/<env>/.env        ← 默认值（committed）
+2. deploy/frontend/<env>/.env.local  ← 密钥（git-ignored）
 ```
 
 Vite 自动按 mode 加载对应文件。非 `VITE_` 前缀变量（如 `API_KEY`）仅在 `vite.config.ts` 中可用，不会暴露给客户端。
 
 ### 4.3 模型服务配置
 
-模型服务**不维护自己的配置文件**，通过 `acmg_config_loader` 共享 `backend/config/` 层：
+模型服务**不维护自己的配置文件**，通过 `acmg_config_loader` 共享 `deploy/backend/config/` 层：
 
 ```python
-# services/model-server/app/config.py
-load_backend_config_into_env(_BACKEND_ROOT)  # 加载 backend/config/ 到 os.environ
+# backend/src/core/config.py
+load_backend_config_into_env(REPO_ROOT / "deploy")
 ```
 
 `Settings` 类从环境变量读取值，定义模型服务特有的默认值（端口、缓存路径等）。
@@ -122,22 +120,20 @@ load_backend_config_into_env(_BACKEND_ROOT)  # 加载 backend/config/ 到 os.env
 
 ### 6.1 后端
 
-- [ ] `backend/config/environments/<env>.yaml`
-- [ ] `backend/config/vault/<env>.yaml.example`
-- [ ] `backend/config/vault/<env>.yaml`（实际密钥，git-ignored）
+- [ ] `deploy/backend/config/environments/<env>.yaml`
+- [ ] `deploy/backend/config/vault/<env>.yaml.example`
+- [ ] `deploy/backend/config/vault/<env>.yaml`（实际密钥，git-ignored）
 
 ### 6.2 前端
 
-- [ ] `frontend/.env.<mode>`（非密钥覆盖）
-- [ ] `frontend/.env.<mode>.local`（密钥，git-ignored）
+- [ ] `deploy/frontend/dev/.env`（安全默认值）
+- [ ] `deploy/frontend/production/.env`
+- [ ] `deploy/frontend/<env>/.env.local`（密钥，git-ignored）
 
 ### 6.3 部署
 
-- [ ] Docker Compose（dev/staging）：`deploy/compose/<env>/docker-compose.yml`
-- [ ] Ansible inventory（staging/production）：
-  - `deploy/ansible/inventories/<env>/hosts.yml`
-  - `deploy/ansible/inventories/<env>/group_vars/all.yml`
-  - `deploy/ansible/inventories/<env>/group_vars/vault.yml.example`
+- [ ] Docker Compose（dev/staging/production）：`deploy/backend/<env>/docker-compose.yml`
+- [ ] `deploy/backend/<env>/.env.example`
 
 ### 6.4 CI/CD
 
@@ -150,9 +146,8 @@ load_backend_config_into_env(_BACKEND_ROOT)  # 加载 backend/config/ 到 os.env
 
 1. **密钥检查**：tracked 文件中不含硬编码密钥
 2. **Compose 校验**：所有 `docker-compose.yml` 文件语法正确
-3. **Ansible 语法检查**：所有 inventory 的 playbook 通过 `--syntax-check`
-4. **配置完整性**：三个环境的 config 和 vault example 文件均存在
-5. **模型名一致性**：不存在过时的模型名引用
+3. **配置完整性**：三个环境的 config、vault example 与前端 env 文件均存在
+4. **模型名一致性**：不存在过时的模型名引用
 
 ### 7.1 自动部署
 
@@ -166,8 +161,8 @@ load_backend_config_into_env(_BACKEND_ROOT)  # 加载 backend/config/ 到 os.env
 
 | 变更类型 | 需同步更新的文件 |
 |---|---|
-| 模型名称 | `defaults/main.yaml`, `config.py` Settings, `all.yml` (all inventories) |
-| 数据库 schema | `defaults/main.yaml`, `config.py` (2处), `all.yml` (all inventories), compose files, `.env.example` |
-| 新增配置字段 | `defaults/main.yaml`, 对应 `environments/*.yaml`, vault examples, `config.py` Settings |
-| GPU 内存设置 | `defaults/main.yaml`, `all.yml` (all inventories), `config.py` Settings |
-| 端口变更 | `environments/*.yaml`, compose files, Ansible `all.yml`, nginx templates |
+| 模型名称 | `deploy/backend/config/defaults/main.yaml`, `config.py` Settings, 推理服务项目 |
+| 数据库 schema | `deploy/backend/config/defaults/main.yaml`, `config.py` (2处), compose files, `.env.example` |
+| 新增配置字段 | `deploy/backend/config/defaults/main.yaml`, 对应 `environments/*.yaml`, vault examples, `config.py` Settings |
+| GPU 内存设置 | `deploy/backend/config/defaults/main.yaml`, `config.py` Settings |
+| 端口变更 | `deploy/backend/config/environments/*.yaml`, compose files, nginx templates |

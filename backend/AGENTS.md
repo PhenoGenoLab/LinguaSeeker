@@ -19,7 +19,7 @@ Modern tools only. System-level installs are prohibited.
 
 - All dependencies must be declared in config files (`pyproject.toml` / `package.json`).
 - Production dependencies must be locked (`uv.lock` / `package-lock.json`).
-- Rust crates are maintained in a separate project: consume them as the PyPI `rust-io` wheel, never vendor or build them here (`libs/` holds only the pure-Python `config-loader`).
+- Rust crates are maintained in a separate project: consume them as the PyPI `rust-io` wheel, never vendor or build them here (`backend/libs/` holds only pure-Python `config-loader` and `lit-acquisition` sources).
 
 ### 1.2 Directory Structure
 
@@ -28,10 +28,10 @@ Modern tools only. System-level installs are prohibited.
 | Backend entry | `app/main.py`, business logic in `src/` and subdirectories |
 | Frontend entry | Next.js App Router in `frontend/app/`, components in `frontend/components/` |
 | Documentation | `docs/` (archive: `docs/archive/`) |
-| Tests | `tests/` (`libs/config-loader/tests/` for the shared YAML loader) |
+| Tests | `tests/` (`backend/libs/config-loader/tests/` for the shared YAML loader) |
 | Scripts | `scripts/` |
 | Database | `database/` (migrations: `migrations/`, seeds: `seeds/`) |
-| Deployment | repository root `deploy/`; Ansible orchestration under `deploy/ansible/` |
+| Deployment | repository root `deploy/` (config: `deploy/backend/config/`, env: `deploy/frontend/{dev,production}/`) |
 | Logs | `logs/` (timestamped, e.g. `2026-05-04_143000.log`) |
 
 
@@ -60,7 +60,7 @@ New modules should prefer **Orchestrated Vertical Slice Architecture**:
 
 - Secrets (passwords, API keys, tokens) must be injected via env vars or `.env`. **No hardcoding.**
 - `.env` must be excluded in `.gitignore`.
-- Deployment, operations, environment initialization, and service orchestration config must use the repository-root `deploy/ansible/` layout. Do not place Ansible inventories, roles, variables, or playbooks under `backend/config/`, `database/config/`, or `scripts/`.
+- Deployment, operations, environment initialization, and service orchestration config must live under the repository-root `deploy/`; do not place them under `deploy/backend/config/`, `database/config/`, or `scripts/`.
 
 #### 1.5.1 Authentication Architecture
 

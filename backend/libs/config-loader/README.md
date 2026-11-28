@@ -4,7 +4,7 @@
 
 ## 概览
 
-`acmg-config-loader` 从 `backend/config` 目录按层级加载 YAML 配置文件，合并后将缺失的键注入环境变量。加载顺序为：
+`acmg-config-loader` 从 `deploy/backend/config` 目录按层级加载 YAML 配置文件，合并后将缺失的键注入环境变量。加载顺序为：
 
 1. `defaults/main.yaml` — 全局默认值
 2. `environments/<env>.yaml` — 环境特定覆盖（`env` 取自 `ENVIRONMENT` 环境变量，默认 `development`）

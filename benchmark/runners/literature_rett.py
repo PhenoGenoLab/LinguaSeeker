@@ -40,7 +40,7 @@ from lit_acquisition import (
 )
 
 MODULE_DIR = Path(__file__).resolve().parent
-CONFIG_FILE = RETT_CONFIG_PATH  # Ansible-deployed to benchmark/data/inputs/literature_acquisition/
+CONFIG_FILE = RETT_CONFIG_PATH  # copied from benchmark/config/files/literature_acquisition/
 QUERY_FILE = MODULE_DIR / "rett_syndrome_queries.txt"
 OUTPUT_FILE = MODULE_DIR / "downloads" / "rett_syndrome_candidates.jsonl"
 REPORT_FILE = MODULE_DIR / "downloads" / "rett_syndrome_report.json"

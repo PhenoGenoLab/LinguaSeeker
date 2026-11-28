@@ -115,10 +115,10 @@ The deploy script includes migration and health checks:
 
 ## Config Validation
 
-`config-validation.yml` runs on PRs and pushes that touch configuration files. It validates configuration consistency across all environments, checking that backend config, Docker Compose, and Ansible inventories are aligned.
+`config-validation.yml` runs on PRs and pushes that touch configuration files. It validates configuration consistency across all environments, checking that backend config, frontend env, and Docker Compose files are aligned.
 
-## Relationship with Ansible
+## Deployment Paths
 
-- The Ansible deployment path (`deploy/ansible/`) is unaffected and is used for source-code + systemd bare-metal deployments.
-- The GitHub Actions deployment path targets the Docker host topology using `deploy/compose/`.
-- Both paths share the `backend/config/` configuration contract and the `X-API-Key` injection point. **Use only one path per machine** -- do not mix them.
+- GitHub Actions deploys the Docker host topology using `deploy/backend/<env>/docker-compose.yml` and `deploy/backend/production/.env`.
+- Frontend ships as static `frontend/dist/`; there is no frontend container.
+- All layers share `deploy/backend/config/` and `deploy/frontend/{dev,production}/`; do not introduce a second config location.

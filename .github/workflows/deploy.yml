@@ -1,10 +1,10 @@
 # Cross-host deploy via SSH.
 #
 # Pulls a prebuilt Docker Hub image on the target server and brings up
-# the backend compose stack under deploy/compose/.
+# the backend compose stack under deploy/backend/<environment>/.
 #
 # Image build is local-only:
-#   ./scripts/deploy/build_push_backend_image.sh [--tag <tag>]
+#   ./deploy/scripts/build_push_backend_image.sh [--tag <tag>]
 #
 # Requires the following GitHub Environments + secrets (per-env):
 #
@@ -63,10 +63,36 @@ jobs:
             git fetch --depth=1 origin "$BRANCH"
             git checkout -f "origin/$BRANCH"
 
-            cd deploy/compose/backend-host
+            # One-time, idempotent migration from older layouts.
+            NEW="$DEPLOY_ROOT/deploy/backend/production"
+            if [[ "$ENV" == "production" ]]; then
+              for OLD in "$DEPLOY_ROOT/deploy/compose/backend-host" "$DEPLOY_ROOT/deploy/production"; do
+                [[ -d "$OLD" ]] || continue
+                if [[ -f "$OLD/.env" && ! -f "$NEW/.env" ]]; then
+                  mv "$OLD/.env" "$NEW/.env"
+                fi
+                for d in data logs downloads output; do
+                  if [[ -d "$OLD/$d" && ! -e "$NEW/$d" ]]; then
+                    mv "$OLD/$d" "$NEW/$d"
+                  fi
+                done
+              done
+              mkdir -p "$DEPLOY_ROOT/deploy/backend/config/vault"
+              for OLD_VAULT in \
+                "$DEPLOY_ROOT/deploy/compose/backend-host/config/vault/production.yaml" \
+                "$DEPLOY_ROOT/deploy/production/config/vault/production.yaml" \
+                "$DEPLOY_ROOT/deploy/config/vault/production.yaml"; do
+                if [[ -f "$OLD_VAULT" && ! -f "$DEPLOY_ROOT/deploy/backend/config/vault/production.yaml" ]]; then
+                  mv "$OLD_VAULT" "$DEPLOY_ROOT/deploy/backend/config/vault/production.yaml"
+                fi
+              done
+            fi
+
+            cd "$DEPLOY_ROOT/deploy/backend/$ENV"
             # The .env file lives on the host (not in the repo) — it has
             # secrets like DB password. Don't overwrite it.
-            test -f .env || { echo "missing .env on host" >&2; exit 1; }
+            test -f .env || { echo "missing .env on host: $DEPLOY_ROOT/deploy/backend/$ENV/.env" >&2; exit 1; }
+            test -f "../config/vault/${ENV}.yaml" || { echo "missing ../config/vault/${ENV}.yaml on host: $DEPLOY_ROOT/deploy/backend" >&2; exit 1; }
 
             IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env pull
             IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env up -d --remove-orphans

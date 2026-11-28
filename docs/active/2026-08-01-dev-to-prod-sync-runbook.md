@@ -17,7 +17,7 @@ dev 数据库是数据写入的**唯一来源**,prod 是只读副本(供搜索/�
 | 项 | dev 端 | prod 端 |
 |---|---|---|
 | 工具 | `psql` + `bash` | 容器 `pgvector/pgvector:pg18`(自带 psql) |
-| DB 凭证 | 从 `backend/config/vault/development.yaml` 读 | 容器内 `$POSTGRES_PASSWORD` env |
+| DB 凭证 | 从 `deploy/backend/config/vault/development.yaml` 读 | 容器内 `$POSTGRES_PASSWORD` env |
 | 网络 | 本地 `127.0.0.1:5432` 直连 | 经 `docker exec` 进入容器内操作 |
 | 用户/库 | `lingua_seeker` / `dev_lingua_seeker` | `lingua_seeker` / `lingua_seeker` |
 
@@ -64,11 +64,11 @@ dev 数据库是数据写入的**唯一来源**,prod 是只读副本(供搜索/�
 ```bash
 cd /home/yangzs/Projects/01_ACMG_Lingua
 
-PGPASSWORD="$(grep -A2 'postgres:' backend/config/vault/development.yaml \
+PGPASSWORD="$(grep -A2 'postgres:' deploy/backend/config/vault/development.yaml \
     | grep password | head -1 | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')" \
 PGHOST=127.0.0.1 PGPORT=5432 \
 PGUSER=lingua_seeker PGDATABASE=dev_lingua_seeker \
-    bash scripts/sync_dev_to_prod.sh export \
+    bash database/migration/sync_dev_to_prod.sh export \
         --since '<NEXT_SINCE>' \
         --out data/sync_bundle_<LABEL>
 ```
@@ -83,7 +83,7 @@ BUNDLE="data/sync_bundle_<LABEL>"
 TARBALL="${BUNDLE}.tar.gz"
 tar -czf "$TARBALL" \
     -C "$(pwd)/data" "$(basename "$BUNDLE")" \
-    -C "$(pwd)" "scripts/sync_dev_to_prod.sh"
+    -C "$(pwd)" "database/migration/sync_dev_to_prod.sh"
 ```
 
 ### 3.3 传输到 prod 服务器
@@ -130,13 +130,13 @@ NOTE: session_replication_role=replica also skipped user triggers.
 #### 3.5.1 `frontend_search_index`(纯 SQL,无 Python 依赖)
 
 ```bash
-bash scripts/sync_dev_to_prod.sh refresh-search-index \
+bash database/migration/sync_dev_to_prod.sh refresh-search-index \
     | docker exec -i backend-host-postgres-1 \
         env PGPASSWORD="$POSTGRES_PASSWORD" \
         psql -U lingua_seeker -d lingua_seeker
 ```
 
-> 也可以直接在服务器上 `bash scripts/sync_dev_to_prod.sh refresh-search-index` 看 SQL,再手动管道到 psql。
+> 也可以直接在服务器上 `bash database/migration/sync_dev_to_prod.sh refresh-search-index` 看 SQL,再手动管道到 psql。
 
 #### 3.5.2 `literature_profiles`(需 Python,可选)
 
@@ -155,7 +155,7 @@ export POSTGRES_USER=lingua_seeker
 export POSTGRES_PASSWORD='<prod-vault-password>'
 export POSTGRES_SCHEMA=lingua_seeker
 
-cd backend && uv run python ../scripts/refresh_business_read_models.py
+cd backend && uv run python ../database/migration/refresh_business_read_models.py
 ```
 
 **预期输出**:
@@ -279,32 +279,32 @@ import 期间为了批量插入绕过 FK 检查,设了这个 role。它的副作
 
 | 层 | 数据源 | 同步脚本 | 备注 |
 |---|---|---|---|
-| **索引** | — | `ensure_neo4j_indexes.py` | 建 `display_name_lower` 等读路径索引，幂等 |
-| **术语基线** | `terminology_entries` + `terminology_relationships` | `seed_neo4j_terminology.py` | ~90K 节点（默认跳过 4M+ variant 行），幂等 MERGE |
-| **文献证据** | `run_evidence_items` + `evidence_entity_bindings` + `normalized_entities` | `backfill_neo4j_literature.py` | 按 processing_run 逐条回填，可选 |
+| **索引** | — | `database/migration/ensure_neo4j_indexes.py` | 建 `display_name_lower` 等读路径索引，幂等 |
+| **术语基线** | `terminology_entries` + `terminology_relationships` | `database/migration/seed_neo4j_terminology.py` | ~90K 节点（默认跳过 4M+ variant 行），幂等 MERGE |
+| **文献证据** | `run_evidence_items` + `evidence_entity_bindings` + `normalized_entities` | `database/migration/backfill_neo4j_literature.py` | 按 processing_run 逐条回填，可选 |
 
 ### 8.2 一键脚本 `sync_neo4j.sh`
 
-`scripts/sync_neo4j.sh` 封装了以上三步，推荐使用。
+`database/migration/sync_neo4j.sh` 封装了以上三步，推荐使用。
 
 ```bash
 # 本地开发环境：仅术语基线（最常用）
-bash scripts/sync_neo4j.sh
+bash database/migration/sync_neo4j.sh
 
 # 全量：术语基线 + 文献证据回填
-bash scripts/sync_neo4j.sh --with-literature
+bash database/migration/sync_neo4j.sh --with-literature
 
 # 清空现有节点后重建（首次部署或 schema 变更时）
-bash scripts/sync_neo4j.sh --clear
+bash database/migration/sync_neo4j.sh --clear
 
 # 含 variant 实体（4M+ 行，很慢，通常不需要）
-bash scripts/sync_neo4j.sh --include-variants
+bash database/migration/sync_neo4j.sh --include-variants
 
 # 自定义批量大小 + 干跑
-bash scripts/sync_neo4j.sh --batch-size 2000 --dry-run
+bash database/migration/sync_neo4j.sh --batch-size 2000 --dry-run
 ```
 
-脚本使用后端的分层配置（`backend/config/` + 环境变量覆盖），
+脚本使用后端的分层配置（`deploy/backend/config/` + 环境变量覆盖），
 通过 `ENVIRONMENT` 环境变量选择目标环境。日志写入 `logs/neo4j_sync_*.log`。
 
 ### 8.3 生产环境执行步骤
@@ -331,10 +331,10 @@ POSTGRES_USER=lingua_seeker \
 POSTGRES_PASSWORD='<prod-postgres-password>' \
 POSTGRES_SCHEMA=lingua_seeker \
 ENVIRONMENT=production \
-  bash scripts/sync_neo4j.sh
+  bash database/migration/sync_neo4j.sh
 ```
 
-从 `deploy/compose/backend-host/.env` 或 `backend/config/vault/production.yaml` 取密码。
+从 `deploy/backend/production/.env` 或 `deploy/backend/config/vault/production.yaml` 取密码。
 
 #### 方式 B：在生产服务器的 backend 容器内运行
 
@@ -343,8 +343,8 @@ ENVIRONMENT=production \
 ```bash
 # 在服务器上
 cd /opt/lingua-seeker  # 或对应部署路径
-docker compose -f deploy/compose/backend-host/docker-compose.yml exec backend \
-  bash -c 'cd /app && uv run python scripts/seed_neo4j_terminology.py'
+docker compose -f deploy/backend/production/docker-compose.yml exec backend \
+  bash -c 'cd /app && uv run python database/migration/seed_neo4j_terminology.py'
 ```
 
 > 注：如果后端镜像里没有包含 `scripts/` 目录，
@@ -356,7 +356,7 @@ docker compose -f deploy/compose/backend-host/docker-compose.yml exec backend \
 
 ```bash
 # 1. 检查索引是否齐全
-cd backend && uv run python ../scripts/check_neo4j_indexes.py
+cd backend && uv run python ../database/migration/check_neo4j_indexes.py
 
 # 2. 调用 API 验证（用生产域名）
 curl -s -H "X-API-Key: <key>" \

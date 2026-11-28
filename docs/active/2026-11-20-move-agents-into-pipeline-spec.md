@@ -90,7 +90,7 @@ src/api/phase_5_factory.py         ← 原 src/runs/phase_5_factory.py
 
 ### AC7 — 配置与 CI 路径
 - `.github/workflows/ci.yml` 中 mypy/coverage 路径同步（`src/core/shared/tools/fact_chain` 仍有效；新增 `src/pipeline/graph/agents/extraction` 视覆盖率门槛决定）
-- `backend/config/**` 与 `deploy/**` 无 `core/agents` 引用（`rg` 0）
+- `deploy/backend/config/**` 与 `deploy/**` 无 `core/agents` 引用（`rg` 0）
 
 ## 3. 负向约束
 

@@ -7,16 +7,14 @@ on:
   push:
     branches: [dev, master, staging]
     paths:
-      - "backend/config/**"
-      - "deploy/compose/**"
-      - "deploy/ansible/**"
+      - "deploy/config/**"
+      - "deploy/**"
       - ".github/workflows/config-validation.yml"
   pull_request:
     branches: [dev, master]
     paths:
-      - "backend/config/**"
-      - "deploy/compose/**"
-      - "deploy/ansible/**"
+      - "deploy/config/**"
+      - "deploy/**"
 
 jobs:
   validate:
@@ -30,7 +28,8 @@ jobs:
           set -euo pipefail
           # Validate each compose file parses correctly
           # (env vars without defaults will fail if not set, so provide dummies)
-          export POSTGRES_PASSWORD=dummy REDIS_PASSWORD=dummy API_KEY=dummy
+          export POSTGRES_PASSWORD=dummy NEO4J_AUTH=neo4j/dummy REDIS_PASSWORD=dummy API_KEY=dummy
+          export POSTGRES_HOST=dummy REDIS_HOST=dummy NEO4J_URI=bolt://dummy:7687 NEO4J_PASSWORD=dummy
           export CORS_ORIGINS=http://localhost EMBEDDING_BASE_URL=http://localhost:8002/v1
           export RERANK_BASE_URL=http://localhost:8003/v1
           export FAST_LLM_BASE_URL=http://localhost REASONING_LLM_BASE_URL=http://localhost
@@ -39,35 +38,10 @@ jobs:
           export SESSION_SIGNING_KEY=dummy FAST_LLM_API_KEY=dummy CHAT_LLM_API_KEY=dummy
           export TRANSLATION_LLM_BASE_URL=http://localhost TRANSLATION_LLM_API_KEY=dummy
 
-          for f in deploy/compose/*/docker-compose.yml; do
+          for f in deploy/backend/*/docker-compose.yml; do
             [[ -f "$f" ]] || continue
             echo "--- Validating $f ---"
             docker compose -f "$f" config --quiet && echo "OK" || { echo "FAIL: $f"; exit 1; }
-          done
-
-      - name: Validate Ansible playbooks (syntax check)
-        # deploy/ansible/ansible.cfg sets roles_path and inventory relative to
-        # itself, so ansible must run from that directory; from the repo root
-        # it resolves roles against playbooks/roles and fails with
-        # "The role 'common' was not found".
-        working-directory: deploy/ansible
-        env:
-          # ansible.cfg logs to /var/log/ansible, which does not exist on the runner.
-          ANSIBLE_LOG_PATH: /tmp/ansible-syntax-check.log
-          # ansible.cfg requires deploy/ansible/.vault_pass, which is not
-          # committed. Syntax check needs the file to exist, not the real secret:
-          # nothing under group_vars/ is vault-encrypted in this repo.
-          ANSIBLE_VAULT_PASSWORD_FILE: /tmp/ansible-vault-pass
-        run: |
-          set -euo pipefail
-          printf 'ci-syntax-check\n' > /tmp/ansible-vault-pass
-          pip install ansible-core --quiet
-          ansible-galaxy collection install -r requirements.yml --force
-          for inv in inventories/*/hosts.yml; do
-            env=$(basename "$(dirname "$inv")")
-            echo "--- Checking $env inventory ---"
-            ansible-playbook --syntax-check playbooks/site.yml -i "$inv" \
-              || { echo "FAIL: $env"; exit 1; }
           done
 
       - name: Check environment config completeness
@@ -75,7 +49,7 @@ jobs:
           set -euo pipefail
           # Verify all three environment configs exist
           for env in development staging production; do
-            f="backend/config/environments/${env}.yaml"
+            f="deploy/backend/config/environments/${env}.yaml"
             if [[ ! -f "$f" ]]; then
               echo "::error::Missing environment config: $f"
               exit 1
@@ -85,7 +59,7 @@ jobs:
 
           # Verify vault examples exist for all environments
           for env in development staging production; do
-            f="backend/config/vault/${env}.yaml.example"
+            f="deploy/backend/config/vault/${env}.yaml.example"
             if [[ ! -f "$f" ]]; then
               echo "::error::Missing vault example: $f"
               exit 1
@@ -93,7 +67,28 @@ jobs:
             echo "Found: $f"
           done
 
+          # Frontend env layers: dev + production
+          for f in deploy/frontend/dev/.env deploy/frontend/dev/.env.example \
+                   deploy/frontend/production/.env deploy/frontend/production/.env.example; do
+            if [[ ! -f "$f" ]]; then
+              echo "::error::Missing frontend env: $f"
+              exit 1
+            fi
+            echo "Found: $f"
+          done
+
           echo "All environment configs present."
+
+          # Verify every compose environment keeps its compose + env template
+          for env in dev staging production; do
+            for f in "deploy/backend/${env}/docker-compose.yml" "deploy/backend/${env}/.env.example"; do
+              if [[ ! -f "$f" ]]; then
+                echo "::error::Missing deploy file: $f"
+                exit 1
+              fi
+              echo "Found: $f"
+            done
+          done
 
       - name: Check model name consistency
         run: |

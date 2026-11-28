@@ -1,6 +1,6 @@
 # Backend Host Compose Deployment Guide
 
-Standard deployment procedure for `deploy/compose/backend-host/` — runs FastAPI + PostgreSQL + Redis on a single host.
+Standard deployment procedure for `deploy/backend/production/` — runs FastAPI + PostgreSQL + Redis on a single host.
 
 ## Prerequisites
 
@@ -15,20 +15,18 @@ Standard deployment procedure for `deploy/compose/backend-host/` — runs FastAP
 ## Directory Layout
 
 ```
-deploy/compose/backend-host/
+deploy/backend/production/
 ├── docker-compose.yml
 ├── .env                          # secrets & environment vars (git-ignored)
 ├── .env.example                  # template
-├── config/
-│   ├── production.yaml           # app config overrides (git-ignored)
-│   ├── vault/
-│   │   └── production.yaml       # secrets: DB password, LLM keys (git-ignored, 0600)
-│   └── README.md
 ├── logs/                         # backend log output
 ├── data/                         # runtime data
 ├── downloads/                    # downloaded files
 └── output/                       # generated reports
 ```
+
+结构配置在 `deploy/backend/config/environments/production.yaml`，vault 在
+`deploy/backend/config/vault/production.yaml`；compose 只读挂载这两处。
 
 ## Step-by-Step Deployment
 
@@ -52,8 +50,8 @@ tar czf ../docker-artifacts/venv-bin.tar.gz -C "$tmp" .
 rm -rf "$tmp"
 cd ..
 
-./scripts/deploy/build_push_backend_image.sh --tag latest
-# optional: ./scripts/deploy/build_push_backend_image.sh --tag 20261111
+./deploy/scripts/build_push_backend_image.sh --tag latest
+# optional: ./deploy/scripts/build_push_backend_image.sh --tag 20261111
 ```
 
 Default remote image: `docker.io/lanshi47/lingua-seeker-backend:<tag>`.
@@ -62,27 +60,24 @@ Default remote image: `docker.io/lanshi47/lingua-seeker-backend:<tag>`.
 
 ```bash
 # On server (public Docker Hub repo needs no login)
-cd /path/to/project/deploy/compose/backend-host
+cd /path/to/project/deploy/backend/production
 IMAGE_TAG=latest docker compose --env-file .env pull
 ```
 
 ### 3. Prepare config files (on server)
 
 ```bash
-cd /path/to/project/deploy/compose/backend-host
+cd /path/to/project
 
-# Create .env from template
-cp .env.example .env
-# Edit .env — set POSTGRES_PASSWORD, API_KEY, inference URLs, etc.
-vi .env
+# Compose-level env (secrets + endpoints)
+cp deploy/backend/production/.env.example deploy/backend/production/.env
+vi deploy/backend/production/.env
 
-# Create app config from templates
-cp ../../../backend/config/environments/production.yaml.example config/production.yaml
-cp ../../../backend/config/vault/production.yaml.example config/vault/production.yaml
-
-# Edit configs for the server environment
-vi config/production.yaml
-vi config/vault/production.yaml
+# Layered app config: deploy/backend/config/environments/production.yaml is tracked.
+# Only the host-side vault file is created here:
+cp deploy/backend/config/vault/production.yaml.example deploy/backend/config/vault/production.yaml
+chmod 600 deploy/backend/config/vault/production.yaml
+vi deploy/backend/config/vault/production.yaml
 ```
 
 ### 4. Set file permissions
@@ -90,8 +85,10 @@ vi config/vault/production.yaml
 The container runs as user `deploy` (UID 1000). All host-mounted paths must be readable by this user.
 
 ```bash
+cd /path/to/project/deploy/backend/production
+
 # Config files — UID 1000 needs read access
-setfacl -m u:1000:r config/production.yaml config/vault/production.yaml
+setfacl -m u:1000:r ../config/environments/production.yaml ../config/vault/production.yaml
 
 # Volume directories — UID 1000 needs read+write
 chown 1000:1000 logs data downloads output
@@ -102,12 +99,12 @@ chown 1000:1000 logs data downloads output
 ### 5. Start the stack
 
 ```bash
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-  --env-file deploy/compose/backend-host/.env \
+docker compose -f deploy/backend/production/docker-compose.yml \
+  --env-file deploy/backend/production/.env \
   up -d --build
 ```
 
-This starts 3 containers: `postgres`, `redis`, `backend`. The backend waits for both datastores to be healthy before starting.
+This starts the backend container. Postgres, Redis, and Neo4j are external containers (see `POSTGRES_HOST` / `REDIS_HOST` / `NEO4J_URI` in `.env`); the backend waits for them to be reachable before serving.
 
 ### 6. Run database migrations
 
@@ -138,12 +135,12 @@ docker exec -it backend-host-backend-1 \
 
 ```bash
 # Check container status
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-  --env-file deploy/compose/backend-host/.env ps
+docker compose -f deploy/backend/production/docker-compose.yml \
+  --env-file deploy/backend/production/.env ps
 
 # Check backend logs
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-  --env-file deploy/compose/backend-host/.env logs backend --tail 30
+docker compose -f deploy/backend/production/docker-compose.yml \
+  --env-file deploy/backend/production/.env logs backend --tail 30
 
 # Health check
 curl http://127.0.0.1:8000/health
@@ -163,22 +160,22 @@ Application startup complete.
 ### Restart backend only
 
 ```bash
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-  --env-file deploy/compose/backend-host/.env restart backend
+docker compose -f deploy/backend/production/docker-compose.yml \
+  --env-file deploy/backend/production/.env restart backend
 ```
 
 ### View live logs
 
 ```bash
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-  --env-file deploy/compose/backend-host/.env logs -f backend
+docker compose -f deploy/backend/production/docker-compose.yml \
+  --env-file deploy/backend/production/.env logs -f backend
 ```
 
 ### Rebuild after code changes
 
 ```bash
-docker compose -f deploy/compose/backend-host/docker-compose.yml \
-  --env-file deploy/compose/backend-host/.env up -d --build
+docker compose -f deploy/backend/production/docker-compose.yml \
+  --env-file deploy/backend/production/.env up -d --build
 ```
 
 ### Run new migrations after code update
@@ -205,7 +202,7 @@ docker exec -it backend-host-postgres-1 \
 
 | Mount path | Cause | Fix |
 |------------|-------|-----|
-| `/app/config/vault/production.yaml` | File owned by root, container runs as UID 1000 | `setfacl -m u:1000:r config/vault/production.yaml` |
+| `/app/deploy/backend/config/vault/production.yaml` | File owned by root, container runs as UID 1000 | `setfacl -m u:1000:r deploy/backend/config/vault/production.yaml` |
 | `/logs/...` | Volume directory owned by root | `chown 1000:1000 logs data downloads output` |
 
 ### Docker build fails: `COPY docker-artifacts/... not found`
@@ -236,7 +233,7 @@ Pre-create the `alembic_version` table with a wider column before running Alembi
 Re-set permissions — `docker cp` and `cp` reset file ownership to root:
 
 ```bash
-setfacl -m u:1000:r config/production.yaml config/vault/production.yaml
+setfacl -m u:1000:r deploy/backend/config/environments/production.yaml deploy/backend/config/vault/production.yaml
 ```
 
 ## Architecture Notes

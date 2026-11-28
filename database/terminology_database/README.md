@@ -4,7 +4,7 @@
 
 ## 概述
 
-本目录存放生物医学参考术语原始数据文件，涵盖基因（HGNC）、疾病（OMIM、MONDO）、表型（HPO）、变异（ClinVar、dbSNP）和基因-疾病关系（ClinGen）。这些数据是 Phase 3 实体标准化管线的核心参考源，通过 `scripts/data/import/import_terminology.py` 导入 PostgreSQL。
+本目录存放生物医学参考术语原始数据文件，涵盖基因（HGNC）、疾病（OMIM、MONDO）、表型（HPO）、变异（ClinVar、dbSNP）和基因-疾病关系（ClinGen）。这些数据是 Phase 3 实体标准化管线的核心参考源，通过 `database/scripts/import/import_terminology.py` 导入 PostgreSQL。
 
 ## 目录结构
 
@@ -146,18 +146,18 @@ build_clinvar_core_tsv(
 cd /data/[redacted-user]/Projects/01_ACMG_Lingua
 
 # 导入所有来源
-uv run python scripts/data/import/import_terminology.py \
+uv run python database/scripts/import/import_terminology.py \
   --terminology-root database/terminology_database \
   --version 2026.05
 
 # 导入特定来源
-uv run python scripts/data/import/import_terminology.py \
+uv run python database/scripts/import/import_terminology.py \
   --terminology-root database/terminology_database \
   --version 2026.05 \
   --sources hgnc clinvar
 
 # 导入并生成 pgvector 嵌入
-uv run python scripts/data/import/import_terminology.py \
+uv run python database/scripts/import/import_terminology.py \
   --terminology-root database/terminology_database \
   --version 2026.05 \
   --generate-embeddings
@@ -169,7 +169,7 @@ uv run python scripts/data/import/import_terminology.py \
 2. 重新运行预处理（ClinVar core TSV、MONDO 层次缓存）
 3. 使用新 `--version` 标签导入：
    ```bash
-   uv run python scripts/data/import/import_terminology.py \
+   uv run python database/scripts/import/import_terminology.py \
      --terminology-root database/terminology_database \
      --version 2026.06 \
      --generate-embeddings

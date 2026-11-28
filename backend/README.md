@@ -34,12 +34,12 @@ backend/
 │   ├── api/                 #   HTTP API（路由、认证、限流）
 │   ├── dao/                 #   数据访问（PostgreSQL、Redis）
 │   └── utils/               #   工具函数（日志、LLM 适配、异常）
-├── scripts/                 # 独立脚本（E2E 测试、配置渲染）
+├── scripts/                 # 独立脚本（E2E 测试）
 ├── tests/                   # 测试套件
 ├── data/                    # 运行时数据（git-ignored）
 ├── output/                  # 管线输出（git-ignored）
 ├── alembic/                 # 数据库迁移
-├── libs/                    # 本地库（Rust 扩展、配置加载器）
+├── libs/                    # 本地库（config-loader、lit-acquisition 源码）
 ├── docker-artifacts/        # Docker 构建产物
 ├── Dockerfile               # 容器化构建
 ├── pyproject.toml           # 项目配置和依赖
@@ -108,9 +108,7 @@ uv run python scripts/e2e_full.py --stages parse,translate,extract,standardize d
 
 ### 配置管理
 
-```bash
-uv run python scripts/render_config.py --env development
-```
+后端配置在 `deploy/backend/config/`（defaults → environments → vault），通过 `src.core.config.get_config()` 读取。
 
 ## Dependencies
 

@@ -1,8 +1,9 @@
 # Root-level .dockerignore — applies when build context is the repo root
-# (backend image uses context=. via deploy/compose/backend-host).
+# (backend image uses context=. via deploy/production).
 #
-# Keep the context tiny: COPY in backend/Dockerfile only pulls `backend/`
-# and `libs/`, but the daemon still tars the WHOLE context first.
+# Keep the context tiny: COPY in backend/Dockerfile only pulls `backend/`,
+# `deploy/backend/config`, `database/`, and `scripts/`; the daemon still tars
+# the WHOLE context first.
 
 # VCS / IDE
 .git
@@ -22,7 +23,7 @@
 .cache_ggshield
 node_modules
 
-# Build artefacts (frontend ships its own image)
+# Build artefacts (frontend builds statically on the host)
 frontend/dist
 frontend/node_modules
 frontend/tsconfig.tsbuildinfo
@@ -42,8 +43,12 @@ backend/docker-artifacts
 backend/benchmark
 backend/.test-build
 backend/.cache_ggshield
-backend/config/vault/development.yaml
-backend/config/vault/staging.yaml
+
+# Deploy tree: the backend image only needs deploy/backend/config (vault stays host-side);
+# frontend env files contain build/runtime secrets and are never shipped.
+deploy/frontend
+deploy/backend/config/vault/*.yaml
+!deploy/backend/config/vault/*.yaml.example
 
 # Runtime + working directories that have no place in a build image
 logs

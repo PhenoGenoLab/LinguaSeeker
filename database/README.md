@@ -11,19 +11,18 @@
 ```
 database/
 ├── alembic.ini                        Alembic 启动配置（script_location、日志、文件模板）
-├── alembic.ini.jinja                  alembic.ini 的 Jinja2 模板
 ├── config/
 │   ├── .env                           容器环境变量（PostgreSQL、Redis、Neo4j、Qdrant）
 │   ├── .env.example                   带内联文档的完整模板
-│   ├── .env.example.jinja             .env.example 的 Jinja2 模板
 │   ├── .env.neo4j                     Neo4j 认证字符串
 │   ├── containers.conf                Podman 运行时配置：代理绕过、cgroup v2、子网保留
 │   └── qdrant_config.json             Qdrant TLS 配置（默认禁用）
 ├── migrations/
 │   ├── env.py                         异步迁移环境（离线/在线模式，导入 Base.metadata）
-│   ├── env.py.jinja                   env.py 的 Jinja 模板
 │   ├── script.py.mako                 新迁移脚本的 Mako 模板
 │   └── versions/                      23 个迁移文件（从 init schema 到 document annotations）
+├── migration/                         运维数据迁移/同步脚本（sync、backfill、seed、索引、读模型）
+├── scripts/                           数据导入/清理/导出脚本（import、cleanup、export）
 ├── seeds/
 │   └── .gitkeep                       种子数据占位符
 └── terminology_database/              生物医学参考数据（详见 terminology_database/README.md）
