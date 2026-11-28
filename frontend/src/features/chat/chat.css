@@ -3,34 +3,69 @@
    ThinkingIndicator, streaming cursor, and their dark-mode overrides. */
 
 /* ── WelcomeBlock ── */
-@media (min-width: 640px) {
-  .cv-suggestions-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-}
-.cv-suggestion-chip {
+.cv-suggestion-list {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-deco);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.cv-suggestion-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
   gap: 12px;
-  border-radius: 6px;
-  border: 1px solid var(--color-bg-muted);
-  background-color: #fff;
-  padding: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  padding: 12px 16px;
   text-align: left;
-  transition: all 150ms;
   cursor: pointer;
+  transition: background-color 150ms ease-out;
 }
-.cv-suggestion-chip:hover {
-  border-color: var(--color-border);
-  background-color: var(--color-bg);
-  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+
+.cv-suggestion-row:last-child {
+  border-bottom: 0;
 }
-.cv-suggestion-chip:focus-visible {
-  outline: 2px solid var(--color-primary-600, #0891b2);
-  outline-offset: 2px;
+
+.cv-suggestion-row:hover {
+  background: var(--color-bg-muted);
 }
-.cv-suggestion-chip:disabled {
+
+.cv-suggestion-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.cv-suggestion-row:disabled {
   cursor: default;
-  border-color: var(--color-bg-muted);
-  box-shadow: none;
+  opacity: 0.55;
+}
+
+.cv-suggestion-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.cv-suggestion-title {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-text-strong);
+}
+
+.cv-suggestion-desc {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-muted);
 }
 
 /* ── ChatView ── */
@@ -38,17 +73,26 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border-radius: 6px;
+  height: 32px;
+  border-radius: 999px;
   border: 1px solid var(--color-border);
-  padding: 4px 8px;
-  font-size: 11.5px;
+  padding: 0 10px;
+  font-size: 12px;
   font-weight: 500;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
+  letter-spacing: var(--tracking-cn);
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
   background: none;
   cursor: pointer;
 }
+.cv-tq-btn:hover {
+  background-color: var(--color-bg-muted);
+  border-color: var(--color-border-strong);
+}
 .cv-tq-btn:focus-visible {
-  outline: 2px solid var(--color-primary-600, #0891b2);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
@@ -98,23 +142,26 @@
 .cv-followup-chip {
   flex-shrink: 0;
   white-space: nowrap;
-  border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
-  border-radius: 6px;
-  background-color: color-mix(in srgb, var(--color-bg) 78%, transparent);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background-color: var(--color-surface);
   color: var(--color-text-secondary);
   cursor: pointer;
   font: inherit;
-  font-size: 11px;
-  line-height: 1.35;
-  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: var(--tracking-cn);
+  padding: 5px 10px;
   text-align: center;
-  transition: color 150ms, background-color 150ms, border-color 150ms, transform 150ms;
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
 }
 .cv-followup-chip:hover:not(:disabled) {
-  border-color: var(--color-primary-600);
-  background-color: var(--color-highlight);
-  color: var(--color-text-strong);
-  transform: translateY(-1px);
+  border-color: var(--color-text-muted);
+  background-color: var(--color-bg-muted);
+  color: var(--color-text);
 }
 .cv-followup-chip:focus-visible {
   outline: 2px solid var(--color-primary-600, #0891b2);
@@ -174,19 +221,6 @@
 }
 
 /* ── Dark mode overrides ── */
-[data-theme="dark"] .cv-suggestion-chip {
-  border-color: var(--color-border);
-  background-color: var(--color-surface);
-  color: var(--color-text);
-}
-[data-theme="dark"] .cv-suggestion-chip:hover {
-  border-color: #3e3e50;
-  background-color: var(--color-surface-hover);
-  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.2);
-}
-[data-theme="dark"] .cv-suggestion-chip:disabled {
-  border-color: var(--color-border);
-}
 [data-theme="dark"] .cv-tq-btn {
   color: var(--color-text-secondary);
 }
@@ -198,4 +232,36 @@
 }
 [data-theme="dark"] .chat-markdown-list li::marker {
   color: var(--color-text-muted);
+}
+
+/* Task queue becomes an overlay on narrow screens instead of squeezing chat. */
+@media (max-width: 1023px) {
+  .chat-queue-panel {
+    position: fixed;
+    top: 64px;
+    right: 0;
+    bottom: 0;
+    z-index: 1100;
+    max-width: calc(100vw - 24px);
+    border-radius: var(--radius-card) 0 0 var(--radius-card);
+    box-shadow: var(--shadow-light);
+  }
+}
+
+/* Conversation list is an overlay on narrow screens, not a 240px squeeze. */
+@media (max-width: 1023px) {
+  .chat-conv-list {
+    position: fixed;
+    top: 64px;
+    bottom: 0;
+    left: 0;
+    z-index: 1100;
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    box-shadow: var(--shadow-light);
+  }
+  .chat-conv-list[data-collapsed="true"] {
+    border-right: 0;
+    box-shadow: none;
+  }
 }

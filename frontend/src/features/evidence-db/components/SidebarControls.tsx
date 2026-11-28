@@ -31,7 +31,7 @@ export function CategoryToggle({
         fontSize: 12,
         fontWeight: 500,
         cursor: "pointer",
-        transition: "all 0.15s",
+        transition: "background-color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out",
       }}
     >
       <input
@@ -122,7 +122,7 @@ export function EvidenceNavigator({
               padding: "8px 10px",
               textAlign: "left",
               fontSize: 12,
-              transition: "all 0.15s",
+              transition: "background-color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out",
               cursor: "pointer",
               border: isSelected ? undefined : "1px solid transparent",
               backgroundColor: isSelected ? undefined : undefined,
@@ -147,7 +147,7 @@ export function EvidenceNavigator({
             }}>
               {item.field_name ?? item.field_id}
             </span>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: confColor }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: confColor }}>
               {Math.round(confidence * 100)}%
             </span>
           </button>

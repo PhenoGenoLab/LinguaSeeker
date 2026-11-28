@@ -52,10 +52,10 @@ function getColumns(
           style={{
             fontSize: 12,
             fontFamily: "var(--font-mono)",
-            color: "var(--color-text-strong)",
+            color: "var(--color-text-secondary)",
             backgroundColor: "var(--color-bg-muted)",
             padding: "2px 8px",
-            borderRadius: 4,
+            borderRadius: 999,
           }}
         >
           {type}
@@ -156,11 +156,10 @@ function getColumns(
       render: (id: string) => (
         <Typography.Text
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: "var(--font-mono)",
             color: "var(--color-text-muted)",
           }}
-          copyable={{ text: id }}
         >
           {id.slice(0, 8)}…
         </Typography.Text>
@@ -209,12 +208,12 @@ function QuickReviewButtons({
         size="small"
         loading={loading === "approved"}
         disabled={loading !== null}
-        icon={<CheckCircle2 style={{ width: 12, height: 12 }} />}
+        icon={<CheckCircle2 style={{ width: 14, height: 14 }} />}
         onClick={(e) => {
           e.stopPropagation();
           void handleClick("approved");
         }}
-        style={{ fontSize: 11, color: "var(--color-success-text, var(--color-success-600))", padding: "0 4px" }}
+        style={{ fontSize: 12, color: "var(--color-success-text, var(--color-success-600))", padding: "0 4px" }}
       >
         {t("audit.action.approve")}
       </Button>
@@ -223,12 +222,12 @@ function QuickReviewButtons({
         size="small"
         loading={loading === "rejected"}
         disabled={loading !== null}
-        icon={<XCircle style={{ width: 12, height: 12 }} />}
+        icon={<XCircle style={{ width: 14, height: 14 }} />}
         onClick={(e) => {
           e.stopPropagation();
           void handleClick("rejected");
         }}
-        style={{ fontSize: 11, color: "var(--color-error-text, var(--color-error-500))", padding: "0 4px" }}
+        style={{ fontSize: 12, color: "var(--color-error-text, var(--color-error-500))", padding: "0 4px" }}
       >
         {t("audit.action.reject")}
       </Button>

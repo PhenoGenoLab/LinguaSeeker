@@ -126,11 +126,11 @@ export function ExportReportDrawer({ detail, open, onClose }: ExportReportDrawer
               display: "flex",
               alignItems: "center",
               gap: 8,
-              fontSize: 13,
+              fontSize: 14,
+              lineHeight: "20px",
               fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              color: "var(--color-text-secondary)",
+              letterSpacing: "var(--tracking-cn)",
+              color: "var(--color-text-strong)",
               margin: "0 0 12px",
             }}
           >
@@ -156,7 +156,7 @@ export function ExportReportDrawer({ detail, open, onClose }: ExportReportDrawer
                     backgroundColor: active ? "var(--color-primary-50, var(--color-primary-50))" : "var(--color-surface)",
                     cursor: "pointer",
                     textAlign: "left",
-                    transition: "all 150ms",
+                    transition: "background-color 150ms ease-out, border-color 150ms ease-out",
                   }}
                 >
                   <Icon
@@ -208,11 +208,11 @@ export function ExportReportDrawer({ detail, open, onClose }: ExportReportDrawer
               display: "flex",
               alignItems: "center",
               gap: 8,
-              fontSize: 13,
+              fontSize: 14,
+              lineHeight: "20px",
               fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
-              color: "var(--color-text-secondary)",
+              letterSpacing: "var(--tracking-cn)",
+              color: "var(--color-text-strong)",
               margin: "0 0 12px",
             }}
           >
@@ -401,15 +401,13 @@ export function ExportReportDrawer({ detail, open, onClose }: ExportReportDrawer
           <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
             {filteredCount < detail.item_count && (
               <Tag
-                color="orange"
-                style={{ margin: 0, fontSize: 11 }}
+                style={{ margin: 0, fontSize: 12 }}
               >
                 {t("evidence.export.filtered")}
               </Tag>
             )}
             <Tag
-              color="cyan"
-              style={{ margin: 0, fontSize: 11 }}
+              style={{ margin: 0, fontSize: 12 }}
             >
               {selectedFormat.toUpperCase()}
             </Tag>

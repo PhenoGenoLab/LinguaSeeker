@@ -1,9 +1,7 @@
-import { useState, useCallback, useEffect } from "react";
-import { Layout, Button } from "antd";
-import { Menu, X, List } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Menu, X } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { AnimatedOutlet } from "@/components/ui/PageTransition";
-import { useAppStore } from "@/stores/appStore";
 import { UserGuide } from "@/components/ui/UserGuide";
 import { hasSeenGuide } from "@/components/ui/userGuideState";
 import { useI18n } from "@/lib/i18n";
@@ -11,12 +9,12 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { AccountControl } from "@/features/auth";
 import "./layout.css";
-const { Content } = Layout;
 
 export function DashboardLayout() {
-  const collapsed = useAppStore((s) => s.sidebarCollapsed);
-  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerWasOpen = useRef(false);
   const { t } = useI18n();
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -30,105 +28,85 @@ export function DashboardLayout() {
     }
   }, []);
 
+  // Close the drawer on Escape.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileMenuOpen]);
+
+  // Move focus into the drawer on open and return it to the trigger on close.
+  useEffect(() => {
+    if (mobileMenuOpen) {
+      drawerWasOpen.current = true;
+      const first = drawerRef.current?.querySelector<HTMLElement>("a, button");
+      first?.focus();
+    } else if (drawerWasOpen.current) {
+      drawerWasOpen.current = false;
+      mobileButtonRef.current?.focus();
+    }
+  }, [mobileMenuOpen]);
+
   return (
-      <div className="dl-root" style={{ display: "flex", height: "100vh", overflow: "hidden", backgroundColor: "var(--color-bg)" }}>
-        {/* Desktop sidebar */}
-        <div className="dl-desktop-sidebar">
-          <Sidebar onGuideOpen={() => setGuideOpen(true)} />
-        </div>
-
-        {/* Mobile sidebar overlay */}
-        {mobileMenuOpen && (
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 40,
-            }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("layout.openMenu")}
-          >
-            <div
-              style={{
-                position: "fixed",
-                inset: 0,
-                backgroundColor: "rgba(0, 0, 0, 0.3)",
-              }}
-              onClick={closeMobileMenu}
-              aria-hidden="true"
-            />
-            <div
-              style={{
-                position: "fixed",
-                top: 0,
-                bottom: 0,
-                left: 0,
-                zIndex: 50,
-                width: 240,
-              }}
-            >
-              <Sidebar mobile onNavigate={closeMobileMenu} />
-            </div>
-          </div>
-        )}
-
-        <div className="dl-body" style={{ display: "flex", flex: 1, flexDirection: "column", overflow: "hidden" }}>
-          {/* Top bar */}
-          <header
-            className="dl-header"
-            style={{
-              display: "flex",
-              height: 56,
-              alignItems: "center",
-              justifyContent: "space-between",
-              borderBottom: "1px solid var(--color-border)",
-              backgroundColor: "var(--color-header-bg)",
-            }}
-          >
-            {/* Mobile hamburger */}
-            <Button
-              type="text"
-              icon={mobileMenuOpen ? <X style={{ width: 18, height: 18 }} /> : <Menu style={{ width: 18, height: 18 }} />}
-              onClick={() => setMobileMenuOpen((o) => !o)}
-              aria-label={mobileMenuOpen ? t("layout.closeMenu") : t("layout.openMenu")}
-              className="dl-mobile-btn"
-              style={{
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--color-text-secondary)",
-              }}
-            />
-
-            {/* Desktop collapse toggle */}
-            <Button
-              type="text"
-              icon={<List style={{ width: 18, height: 18 }} />}
-              onClick={toggleSidebar}
-              aria-label={collapsed ? t("layout.expandSidebar") : t("layout.collapseSidebar")}
-              className="dl-desktop-btn"
-              style={{
-                alignItems: "center",
-                justifyContent: "center",
-                color: "var(--color-text-secondary)",
-              }}
-            />
-
-            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <AccountControl />
-              <ThemeToggle />
-              <LanguageSwitcher />
-            </div>
-          </header>
-
-          {/* Main content */}
-          <Content className="dl-main" style={{ flex: 1, overflowY: "auto" }}>
-            <div style={{ maxWidth: 1280, margin: "0 auto" }}>
-              <AnimatedOutlet />
-            </div>
-          </Content>
-        </div>
-        <UserGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+    <div className="dl-root">
+      <div className="dl-desktop-sidebar">
+        <Sidebar onGuideOpen={() => setGuideOpen(true)} />
       </div>
+
+      {mobileMenuOpen && (
+        <div
+          className="dl-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("layout.openMenu")}
+        >
+          <button
+            type="button"
+            className="dl-drawer-scrim"
+            onClick={closeMobileMenu}
+            aria-label={t("layout.closeMenu")}
+          />
+          <div className="dl-drawer-panel" ref={drawerRef}>
+            <Sidebar mobile onNavigate={closeMobileMenu} onGuideOpen={() => setGuideOpen(true)} />
+          </div>
+        </div>
+      )}
+
+      <main className="dl-main">
+        <header className="dl-header">
+          <div className="dl-header-start">
+            <button
+              type="button"
+              className="ls-icon-btn dl-mobile-btn"
+              ref={mobileButtonRef}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-label={mobileMenuOpen ? t("layout.closeMenu") : t("layout.openMenu")}
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? (
+                <X size={20} strokeWidth={1.5} />
+              ) : (
+                <Menu size={20} strokeWidth={1.5} />
+              )}
+            </button>
+          </div>
+
+          <div className="dl-header-actions">
+            <AccountControl />
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
+        </header>
+
+        <div className="dl-content">
+          <AnimatedOutlet />
+        </div>
+      </main>
+
+      <UserGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
+    </div>
   );
 }

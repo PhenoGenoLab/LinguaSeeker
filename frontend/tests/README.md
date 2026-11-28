@@ -75,3 +75,27 @@ bun test:node         # 使用 Node.js 原生测试运行器（编译后）
 - 使用 `@testing-library/react` 的 `render` + `screen` 进行组件测试
 - 使用 `vi.fn()` / `vi.mock()` 进行 mock
 - 测试行为而非实现细节
+
+## 端到端用户故事（Playwright）
+
+`tests/e2e/user-stories.spec.ts` 在真实前后端上执行只读用户故事：
+
+- 研究者：Evidence DB 筛选 → 变异详情 → 双语正文；文献搜索 → 详情 → 空态
+- 运维：Pipeline 筛选 → 运行详情四阶段
+- 审核：Audit 事件详情 → Review Evidence 抽屉 → Esc
+- 分析：GraphRAG 查询 GLA 子图
+- 用户：Chat 欢迎页、任务队列开关
+- 移动端 390px：抽屉导航、Pipeline、Chat 双面板互斥
+- 320px：Evidence DB 与抽屉导航无横向溢出
+- 触控目标：390px 下所有按钮 ≥ 24×24
+- 键盘：侧栏链接 2px `#5B58FF` 焦点环
+- 每条用例同时断言：无横向溢出、恰好 1 个可见 h1、0 console error、0 个 `/api/v1` 4xx/5xx
+
+前置条件：后端 `127.0.0.1:8767`、前端 `127.0.0.1:3000`（Vite 代理注入 `X-API-Key`）已启动。使用系统 Chrome（`channel: "chrome"`），无需下载浏览器。
+
+```bash
+bun run test:e2e     # 11 条故事，约 23s
+```
+
+产物：`test-results/`（失败截图、trace），成功截图写入 `/tmp/lingua-e2e/`。
+

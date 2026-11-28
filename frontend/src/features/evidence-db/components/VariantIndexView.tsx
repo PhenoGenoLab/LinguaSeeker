@@ -3,21 +3,19 @@ import { useMemo, useState, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   Dna,
-  FileText,
-  BookOpen,
-  TrendingUp,
   Search,
   X,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  Calendar,
   ArrowUp,
   ArrowDown,
+  Check,
+  Columns3,
   Download,
   CircleHelp,
 } from "lucide-react";
-import { AutoComplete, Checkbox, Input, Select, Tooltip, message } from "antd";
+import { AutoComplete, Checkbox, Dropdown, Input, Select, Tooltip, message } from "antd";
 import { CategoryDistributionBar } from "./CategoryDistributionBar";
 import { Spinner } from "@/components/ui/Spinner";
 import { useVariantIndex } from "../hooks/useVariantIndex";
@@ -146,7 +144,7 @@ function sourceLanguageLabel(code: string | undefined, t: (key: string) => strin
 
 function sourceLanguageSummary(entry: VariantIndexEntry, t: (key: string) => string): string {
   if (entry.sourceLanguages.length === 0) {
-    return sourceLanguageLabel(undefined, t);
+    return "—";
   }
   return entry.sourceLanguages.map((code) => sourceLanguageLabel(code, t)).join(" / ");
 }
@@ -405,16 +403,15 @@ export function VariantIndexView({ activeClassification, onClearClassification }
   }, [geneCandidates, variantCandidates]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
 
-      {/* Search & filter — primary research-tool layout */}
+      {/* Search & filter — a single compact toolbar, not a dashboard block */}
       <section
+        aria-label={t("evidenceDb.filters.title")}
         style={{
-          borderRadius: 12,
-          border: "1px solid var(--color-primary-300)",
-          borderLeft: "4px solid var(--color-primary-600)",
+          borderRadius: "var(--radius-panel)",
+          border: "1px solid var(--color-border)",
           backgroundColor: "var(--color-surface)",
-          boxShadow: "0 8px 24px rgba(8, 145, 178, 0.08)",
           overflow: "hidden",
         }}
       >
@@ -423,51 +420,60 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
-            padding: "16px 18px 0",
+            gap: 16,
+            padding: "10px 20px",
+            borderBottom: "1px solid var(--color-border)",
           }}
         >
-          <span
+          <p
             style={{
-              color: "var(--color-text-strong)",
-              fontSize: 18,
-              fontWeight: 700,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              gap: 6,
+              margin: 0,
+              fontFamily: "var(--font-mono)",
+              fontSize: 12,
+              lineHeight: "16px",
+              letterSpacing: "var(--tracking-num)",
+              color: "var(--color-text-muted)",
             }}
           >
-            {t("evidenceDb.filters.title")}
-          </span>
+            <span>
+              <strong style={{ color: "var(--color-text-strong)", fontWeight: 600 }}>
+                {(stats?.totalVariants ?? 0).toLocaleString()}
+              </strong>{" "}
+              {t("evidenceDb.summary.variants")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {(stats?.totalEvidenceGroups ?? 0).toLocaleString()}{" "}
+              {t("evidenceDb.summary.groups")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {(stats?.totalLiterature ?? 0).toLocaleString()}{" "}
+              {t("evidenceDb.summary.sources")}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t("evidenceDb.summary.avg")}{" "}
+              {formatConfidencePercent(stats?.avgConfidence ?? 0)}
+            </span>
+          </p>
           {hasAnyFilter && (
             <button
               type="button"
               onClick={() => { clearFilters(); onClearClassification?.(); }}
-              className="viv-clear-btn"
-              style={{
-                cursor: "pointer",
-                borderRadius: 6,
-                border: "1px solid var(--color-border)",
-                padding: "5px 10px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "var(--color-text-secondary)",
-                backgroundColor: "var(--color-bg)",
-                transition: "color 0.15s",
-              }}
+              className="ls-pill ls-pill-outline viv-clear-btn"
+              style={{ height: 30, padding: "0 12px", fontSize: 12 }}
             >
               {t("evidenceDb.clearAll")}
             </button>
           )}
         </div>
 
-        {/* Primary search row */}
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: 12,
-            padding: "14px 18px 16px",
-            alignItems: "center",
-          }}
-        >
+        <div className="viv-filter-grid">
           <AutoComplete
             style={{ width: "100%" }}
             options={searchCandidates}
@@ -479,7 +485,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             popupMatchSelectWidth={true}
           >
             <Input
-              size="large"
+              size="middle"
               placeholder={t("evidenceDb.searchGenePh")}
               prefix={<Search style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />}
               suffix={
@@ -491,17 +497,21 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                       updateFilter("variant", undefined);
                     }}
                     style={{
+                      display: "flex",
+                      width: 24,
+                      height: 24,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginRight: -4,
                       cursor: "pointer",
                       border: "none",
                       background: "none",
                       padding: 0,
                       color: "var(--color-text-muted)",
-                      display: "flex",
-                      alignItems: "center",
                     }}
-                    aria-label={t("evidenceDb.clearAll")}
+                    aria-label={t("evidenceDb.clearSearch")}
                   >
-                    <X style={{ width: 13, height: 13 }} />
+                    <X style={{ width: 14, height: 14 }} />
                   </button>
                 ) : undefined
               }
@@ -517,14 +527,15 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             popupMatchSelectWidth={true}
           >
             <Input
-              size="large"
+              size="middle"
               placeholder={t("evidenceDb.filterDiseasePh")}
             />
           </AutoComplete>
 
           <Select
-            size="large"
+            size="middle"
             allowClear
+            aria-label={t("evidenceDb.language.label")}
             placeholder={t("evidenceDb.language.label")}
             value={filters.sourceLanguage}
             onChange={(v) => updateFilter("sourceLanguage", v as SourceLanguageFilter | undefined)}
@@ -534,8 +545,9 @@ export function VariantIndexView({ activeClassification, onClearClassification }
           />
 
           <Select
-            size="large"
+            size="middle"
             allowClear
+            aria-label={t("evidenceDb.review.label")}
             placeholder={t("evidenceDb.review.label")}
             value={filters.reviewStatus}
             onChange={(v) => updateFilter("reviewStatus", v as ReviewStatusFilter | undefined)}
@@ -543,37 +555,23 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             popupMatchSelectWidth={false}
             options={reviewStatusOptions}
           />
-        </div>
 
-        {/* Sort strip */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 8,
-            padding: "12px 18px",
-            borderTop: "1px solid var(--color-border)",
-            backgroundColor: "var(--color-bg)",
-          }}
-        >
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <span
               style={{
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "var(--color-text-secondary)",
+                flexShrink: 0,
+                fontSize: 12,
+                lineHeight: "16px",
+                color: "var(--color-text-muted)",
               }}
             >
               {t("evidenceDb.sort.label")}
             </span>
             <Select
-              size="small"
+              size="middle"
               value={filters.sortBy ?? "__clear__"}
               onChange={(v) => handleSortChange(v as SortBy | "__clear__")}
-              style={{ minWidth: 150 }}
+              style={{ flex: 1, minWidth: 0 }}
               popupMatchSelectWidth={false}
               options={[
                 { value: "__clear__", label: t("evidenceDb.sort.default") },
@@ -594,102 +592,51 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                     ? t("evidenceDb.sort.orderAsc")
                     : t("evidenceDb.sort.orderDesc")
                 }
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 4,
-                  cursor: "pointer",
-                  borderRadius: 6,
-                  border: "1px solid var(--color-border)",
-                  backgroundColor: "var(--color-surface)",
-                  color: "var(--color-text-strong)",
-                  padding: "3px 8px",
-                  fontSize: 11,
-                  fontWeight: 500,
-                }}
+                className="ls-pill ls-pill-ghost"
+                style={{ height: 28, padding: "0 8px", fontSize: 12, flexShrink: 0 }}
               >
                 {filters.sortOrder === "asc" ? (
-                  <ArrowUp style={{ width: 11, height: 11 }} />
+                  <ArrowUp style={{ width: 14, height: 14 }} />
                 ) : (
-                  <ArrowDown style={{ width: 11, height: 11 }} />
+                  <ArrowDown style={{ width: 14, height: 14 }} />
                 )}
-                {filters.sortOrder === "asc"
-                  ? t("evidenceDb.sort.orderAsc")
-                  : t("evidenceDb.sort.orderDesc")}
               </button>
             )}
           </div>
-
         </div>
-      </section>
-
-      {/* Dataset summary — subdued secondary context */}
-      <section
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-          gap: 0,
-          border: "1px solid var(--color-border)",
-          borderRadius: 8,
-          backgroundColor: "var(--color-bg)",
-          padding: "8px 10px",
-        }}
-      >
-        {[
-          { label: labels.uniqueVariants, value: String(stats?.totalVariants ?? 0) },
-          { label: labels.evidenceGroups, value: String(stats?.totalEvidenceGroups ?? 0) },
-          { label: labels.literatureSources, value: String(stats?.totalLiterature ?? 0) },
-          { label: labels.avgConfidence, value: formatConfidencePercent(stats?.avgConfidence ?? 0) },
-        ].map((s, i) => (
-          <div
-            key={s.label}
-            style={{
-              display: "flex",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              gap: 10,
-              padding: "6px 10px",
-              borderRight: i < 3 ? "1px solid var(--color-border)" : "none",
-            }}
-          >
-            <span
-              style={{
-                color: "var(--color-text-secondary)",
-                fontSize: 12,
-                fontWeight: 500,
-              }}
-            >
-              {s.label}
-            </span>
-            <span
-              style={{
-                color: "var(--color-text-secondary)",
-                fontFamily: "var(--font-mono)",
-                fontSize: 14,
-                fontWeight: 500,
-              }}
-            >
-              {s.value}
-            </span>
-          </div>
-        ))}
       </section>
 
       {/* Results */}
       {error && effectiveItems.length === 0 ? (
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          borderRadius: 12,
-          border: "1px solid var(--color-error-border)",
-          backgroundColor: "var(--color-error-bg)",
-          padding: 16,
-          fontSize: 14,
-          color: "var(--color-error-text)",
-        }}>
-          <AlertCircle style={{ width: 20, height: 20, flexShrink: 0 }} />
-          <span>{t("evidenceDb.loadError")}</span>
+        <div
+          role="alert"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            borderRadius: "var(--radius-card)",
+            border: "1px solid var(--color-error-border)",
+            backgroundColor: "var(--color-error-bg)",
+            padding: "20px 24px",
+            fontSize: 14,
+            lineHeight: "20px",
+            color: "var(--color-error-text)",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+            <AlertCircle style={{ width: 18, height: 18, flexShrink: 0 }} />
+            {t("evidenceDb.loadError")}
+          </span>
+          {hasAnyFilter && (
+            <button
+              type="button"
+              className="ls-pill ls-pill-outline"
+              onClick={() => { clearFilters(); onClearClassification?.(); }}
+            >
+              {t("evidenceDb.clearAll")}
+            </button>
+          )}
         </div>
       ) : isLoading ? (
         <VariantIndexSkeleton />
@@ -699,102 +646,114 @@ export function VariantIndexView({ activeClassification, onClearClassification }
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          borderRadius: 12,
-          border: "1px dashed var(--color-text-muted)",
-          padding: "80px 0",
+          borderRadius: "var(--radius-card)",
+          border: "1px dashed var(--color-border-strong)",
+          backgroundColor: "var(--color-surface)",
+          padding: "72px 24px",
           textAlign: "center",
         }}>
-          <Dna style={{ width: 40, height: 40, color: "var(--color-text-muted)", marginBottom: 12 }} />
+          <Dna style={{ width: 32, height: 32, color: "var(--color-text-muted)", marginBottom: 12 }} />
           <p style={{ fontSize: 14, fontWeight: 500, color: "var(--color-text-strong)", margin: 0 }}>
             {t("evidenceDb.empty.noVariants")}
           </p>
-          <p style={{ fontSize: 12, color: "var(--color-text-secondary)", marginTop: 4, margin: 0 }}>
+          <p style={{ fontSize: 13, lineHeight: "19px", color: "var(--color-text-muted)", marginTop: 4, margin: 0 }}>
             {t("evidenceDb.empty.adjustFilters")}
           </p>
+          {hasAnyFilter && (
+            <button
+              type="button"
+              className="ls-pill ls-pill-outline"
+              style={{ marginTop: 16 }}
+              onClick={() => { clearFilters(); onClearClassification?.(); }}
+            >
+              {t("evidenceDb.clearAll")}
+            </button>
+          )}
         </div>
       ) : (
         <div className="content-fade-in">
-          {/* Status hairline */}
+          {/* Result count + column visibility */}
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "auto 1fr auto",
+              display: "flex",
               alignItems: "center",
-              gap: 16,
-              padding: "6px 4px",
-              borderBottom: "1px solid var(--color-border)",
-              marginBottom: 12,
+              gap: 8,
+              padding: "0 4px 8px",
             }}
           >
-            <div
+            <span
               style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: 12,
-                color: "var(--color-text-strong)",
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-              }}
-            >
-              <span style={{ fontWeight: 600 }}>{effectiveTotal}</span>
-              <span style={{ color: "var(--color-text-secondary)", fontWeight: 400 }}>
-                {t("evidenceDb.variantsFound")}
-              </span>
-              {isFetching && <Spinner size="sm" />}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 10,
-                fontSize: 13,
-                color: "var(--color-text-secondary)",
-                flexWrap: "wrap",
-              }}
-            >
-              <span style={{ fontWeight: 700, letterSpacing: "0.04em" }}>
-                {t("evidenceDb.label.evidenceFields")}
-              </span>
-              {[
-                { key: "showFieldCount" as const, label: labels.fieldCount },
-                { key: "showSourceLanguage" as const, label: t("evidenceDb.language.label") },
-                { key: "showCategories" as const, label: labels.categories },
-                { key: "showReviewProgress" as const, label: labels.reviewProgress },
-                { key: "showUpdated" as const, label: labels.updated },
-              ].map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setPreference(opt.key, !viewPrefs[opt.key])}
-                  style={{
-                    cursor: "pointer",
-                    borderRadius: 9999,
-                    border: `1px solid ${viewPrefs[opt.key] ? "var(--color-text)" : "var(--color-border)"}`,
-                    backgroundColor: viewPrefs[opt.key] ? "var(--color-text)" : "transparent",
-                    color: viewPrefs[opt.key] ? "var(--color-surface)" : "var(--color-text-secondary)",
-                    padding: "4px 10px",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    letterSpacing: "0.02em",
-                    transition: "all 0.15s",
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            <div
-              style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: 11,
-                color: "var(--color-text-secondary)",
+                fontSize: 12,
+                color: "var(--color-text-muted)",
               }}
             >
-              {t("evidenceDb.pageInfo", { current: String(page), total: String(totalPages || 1) })}
-            </div>
+              <strong style={{ color: "var(--color-text-strong)", fontWeight: 600 }}>
+                {effectiveTotal.toLocaleString()}
+              </strong>
+              {t("evidenceDb.variantsFound")}
+              {isFetching && <Spinner size="sm" />}
+            </span>
+
+            <Dropdown
+              trigger={["click"]}
+              menu={{
+                items: [
+                  {
+                    key: "showFieldCount",
+                    label: labels.fieldCount,
+                    icon: viewPrefs.showFieldCount ? <Check size={14} /> : <span style={{ width: 14 }} />,
+                  },
+                  {
+                    key: "showSourceLanguage",
+                    label: t("evidenceDb.language.label"),
+                    icon: viewPrefs.showSourceLanguage ? <Check size={14} /> : <span style={{ width: 14 }} />,
+                  },
+                  {
+                    key: "showCategories",
+                    label: labels.categories,
+                    icon: viewPrefs.showCategories ? <Check size={14} /> : <span style={{ width: 14 }} />,
+                  },
+                  {
+                    key: "showReviewProgress",
+                    label: labels.reviewProgress,
+                    icon: viewPrefs.showReviewProgress ? <Check size={14} /> : <span style={{ width: 14 }} />,
+                  },
+                  {
+                    key: "showUpdated",
+                    label: labels.updated,
+                    icon: viewPrefs.showUpdated ? <Check size={14} /> : <span style={{ width: 14 }} />,
+                  },
+                ],
+                onClick: ({ key }) => {
+                  const option = key as
+                    | "showFieldCount"
+                    | "showSourceLanguage"
+                    | "showCategories"
+                    | "showReviewProgress"
+                    | "showUpdated";
+                  setPreference(option, !viewPrefs[option]);
+                },
+              }}
+            >
+              <button
+                type="button"
+                className="ls-pill ls-pill-ghost"
+                style={{
+                  marginLeft: "auto",
+                  height: 28,
+                  padding: "0 8px",
+                  fontSize: 12,
+                  color: "var(--color-text-secondary)",
+                }}
+              >
+                <Columns3 size={14} />
+                {t("evidenceDb.columns")}
+              </button>
+            </Dropdown>
           </div>
 
           {/* Batch actions bar */}
@@ -808,9 +767,9 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                 flexWrap: "wrap",
                 marginBottom: 12,
                 padding: "8px 12px",
-                borderRadius: 8,
-                border: "1px solid var(--color-text)",
-                backgroundColor: "var(--color-surface)",
+                borderRadius: 12,
+                border: "1px solid var(--color-border-strong)",
+                backgroundColor: "var(--color-bg-muted)",
               }}
             >
               <span
@@ -823,60 +782,30 @@ export function VariantIndexView({ activeClassification, onClearClassification }
               >
                 {t("evidenceDb.export.selected", { count: String(selectedSlugs.size) })}
               </span>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <button
                   type="button"
+                  className="ls-pill ls-pill-outline"
+                  style={{ height: 30, padding: "0 12px", fontSize: 12 }}
                   onClick={() => handleExport("csv", "selected")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    cursor: "pointer",
-                    borderRadius: 6,
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface)",
-                    color: "var(--color-text-strong)",
-                    padding: "3px 10px",
-                    fontSize: 11,
-                    fontWeight: 500,
-                  }}
                 >
-                  <Download style={{ width: 11, height: 11 }} />
+                  <Download size={14} />
                   {t("evidenceDb.export.csv")}
                 </button>
                 <button
                   type="button"
+                  className="ls-pill ls-pill-outline"
+                  style={{ height: 30, padding: "0 12px", fontSize: 12 }}
                   onClick={() => handleExport("json", "selected")}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    cursor: "pointer",
-                    borderRadius: 6,
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface)",
-                    color: "var(--color-text-strong)",
-                    padding: "3px 10px",
-                    fontSize: 11,
-                    fontWeight: 500,
-                  }}
                 >
-                  <Download style={{ width: 11, height: 11 }} />
+                  <Download size={14} />
                   {t("evidenceDb.export.json")}
                 </button>
                 <button
                   type="button"
+                  className="ls-pill ls-pill-ghost"
+                  style={{ height: 30, padding: "0 10px", fontSize: 12 }}
                   onClick={() => setSelectedSlugs(new Set())}
-                  style={{
-                    cursor: "pointer",
-                    borderRadius: 6,
-                    border: "none",
-                    backgroundColor: "transparent",
-                    color: "var(--color-text-secondary)",
-                    padding: "3px 8px",
-                    fontSize: 11,
-                    fontWeight: 500,
-                  }}
                 >
                   {t("evidenceDb.export.clearSelection")}
                 </button>
@@ -890,61 +819,39 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "flex-end",
-                gap: 6,
-                marginBottom: 12,
+                gap: 4,
+                marginBottom: 8,
                 flexWrap: "wrap",
               }}
             >
-              <span style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>
+              <span style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
                 {t("evidenceDb.export.downloadPage")}
               </span>
               <button
                 type="button"
+                className="ls-pill ls-pill-ghost"
+                style={{ height: 30, padding: "0 10px", fontSize: 12 }}
                 onClick={() => handleExport("csv", "filtered")}
                 disabled={effectiveItems.length === 0}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  cursor: "pointer",
-                  borderRadius: 6,
-                  border: "1px solid var(--color-border)",
-                  backgroundColor: "var(--color-surface)",
-                  color: "var(--color-text-strong)",
-                  padding: "3px 9px",
-                  fontSize: 11,
-                  fontWeight: 500,
-                }}
               >
-                <Download style={{ width: 11, height: 11 }} />
+                <Download size={14} />
                 {t("evidenceDb.export.csv")}
               </button>
               <button
                 type="button"
+                className="ls-pill ls-pill-ghost"
+                style={{ height: 30, padding: "0 10px", fontSize: 12 }}
                 onClick={() => handleExport("json", "filtered")}
                 disabled={effectiveItems.length === 0}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  cursor: "pointer",
-                  borderRadius: 6,
-                  border: "1px solid var(--color-border)",
-                  backgroundColor: "var(--color-surface)",
-                  color: "var(--color-text-strong)",
-                  padding: "3px 9px",
-                  fontSize: 11,
-                  fontWeight: 500,
-                }}
               >
-                <Download style={{ width: 11, height: 11 }} />
+                <Download size={14} />
                 {t("evidenceDb.export.json")}
               </button>
             </div>
           )}
 
-          {/* Variant List */}
-          <div className="viv-variant-list" style={{ marginTop: 16 }}>
+          {/* Variant list */}
+          <div className="viv-variant-list" style={{ marginTop: 8 }}>
             <div
               className="viv-list-header"
               style={{ gridTemplateColumns: variantGridTemplateColumns(viewPrefs, true) }}
@@ -1002,14 +909,10 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                 />
               )}
             </div>
-            {effectiveItems.map((entry, i) => {
+            {effectiveItems.map((entry) => {
               const isSelected = selectedSlugs.has(entry.variantSlug);
               return (
-                <div
-                  key={entry.variantSlug}
-                  className="edb-stagger"
-                  style={{ animationDelay: `${Math.min(i * 25, 250)}ms` }}
-                >
+                <div key={entry.variantSlug}>
                   <Link
                     to={`/evidence-db/${encodeURIComponent(entry.variantSlug)}`}
                     state={{ variantEntry: entry }}
@@ -1052,12 +955,12 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              height: 16,
-                              padding: "0 5px",
-                              borderRadius: 3,
-                              fontSize: 9,
-                              fontWeight: 700,
-                              letterSpacing: "0.03em",
+                              height: 20,
+                              padding: "0 6px",
+                              borderRadius: 6,
+                              fontSize: 12,
+                              fontWeight: 500,
+                              letterSpacing: 0,
                               backgroundColor: `${classificationColor(entry.classificationLevel)}18`,
                               color: classificationColor(entry.classificationLevel),
                               border: `1px solid ${classificationColor(entry.classificationLevel)}30`,
@@ -1087,73 +990,60 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                           flexShrink: 0,
                         }}
                       />
-                      <span style={{ fontSize: 10, color: "var(--color-text-muted)" }}>
+                      <span style={{ fontSize: 12, lineHeight: "16px", color: "var(--color-text-muted)" }}>
                         {t(`evidenceDb.review.${entry.reviewStatus}`)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Evidence categories with inline review progress */}
-                  <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 3, flexWrap: "wrap" }}>
-                      {(() => {
-                        const cats = Object.entries(entry.categoryDistribution)
-                          .filter(([, c]) => c > 0)
-                          .sort(([a], [b]) => a.localeCompare(b));
-                        if (cats.length === 0) return <span style={{ color: "var(--color-text-muted)", fontSize: 12 }}>—</span>;
-                        const max = 6;
-                        return (
-                          <>
-                            {cats.slice(0, max).map(([cat, count]) => {
-                              const color = CATEGORY_COLORS[cat]?.hex ?? "#64748B";
-                              return (
-                                <span
-                                  key={cat}
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    width: 18,
-                                    height: 18,
-                                    borderRadius: 4,
-                                    border: `1px solid ${color}40`,
-                                    backgroundColor: `${color}18`,
-                                    color: color,
-                                    fontSize: 10,
-                                    fontWeight: 600,
-                                    fontFamily: "var(--font-mono)",
-                                  }}
-                                  title={`${CATEGORY_COLORS[cat]?.label ?? `Cat. ${cat}`}: ${count}`}
-                                >
-                                  {cat}
+                  {/* Evidence categories as quiet text tokens, not colored chips */}
+                  <div className="viv-cell-desktop" style={{ minWidth: 0 }}>
+                    {(() => {
+                      const cats = Object.entries(entry.categoryDistribution)
+                        .filter(([, c]) => c > 0)
+                        .sort(([a], [b]) => a.localeCompare(b));
+                      if (cats.length === 0) {
+                        return <span style={{ color: "var(--color-text-muted)", fontSize: 12 }}>—</span>;
+                      }
+                      const max = 4;
+                      return (
+                        <div className="viv-row-cats">
+                          {cats.slice(0, max).map(([cat, count]) => {
+                            const color = CATEGORY_COLORS[cat]?.hex ?? "var(--color-text-muted)";
+                            return (
+                              <span
+                                key={cat}
+                                className="viv-cat-token"
+                                style={{ color }}
+                                title={`${CATEGORY_COLORS[cat]?.label ?? `Cat. ${cat}`}: ${count}`}
+                              >
+                                {cat}
+                                <span style={{ color: "var(--color-text-muted)", fontWeight: 400 }}>
+                                  {count}
                                 </span>
-                              );
-                            })}
-                            {cats.length > max && (
-                              <span style={{ fontSize: 10, color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
-                                +{cats.length - max}
                               </span>
-                            )}
-                          </>
-                        );
-                      })()}
-                    </div>
-                    <span style={{ fontSize: 10, color: "var(--color-text-muted)" }}>
-                      {formatReviewedCount(entry.reviewProgress)}
-                    </span>
+                            );
+                          })}
+                          {cats.length > max && (
+                            <span style={{ color: "var(--color-text-muted)" }}>
+                              +{cats.length - max}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Literature */}
-                  <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                    <div className="viv-row-stat">
-                      <BookOpen style={{ width: 14, height: 14, flexShrink: 0 }} />
+                  <div className="viv-cell-desktop" style={{ minWidth: 0 }}>
+                    <span className="viv-row-stat">
                       <span className="viv-row-stat-val">{entry.literatureCount}</span>
                       <span>{t("evidenceDb.statRefs")}</span>
-                    </div>
+                    </span>
                   </div>
 
-                  {/* Confidence with review status */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {/* Confidence */}
+                  <div className="viv-cell-desktop" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <div className="viv-row-stat">
                       <span className="viv-row-stat-val">{formatConfidencePercent(entry.avgConfidence)}</span>
                     </div>
@@ -1171,24 +1061,15 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                         }}
                       />
                     </div>
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 500,
-                        color: reviewStatusColor(entry.reviewStatus),
-                      }}
-                    >
-                      {t(`evidenceDb.review.${entry.reviewStatus}`)}
-                    </span>
                   </div>
 
                   {hasQualityColumn(viewPrefs) && (
-                    <div style={{ minWidth: 0 }}>
+                    <div className="viv-cell-desktop" style={{ minWidth: 0 }}>
                       {viewPrefs.showCategories && (
                         <CategoryDistributionBar distribution={entry.categoryDistribution} />
                       )}
                       {viewPrefs.showReviewProgress && (
-                        <span style={{ marginTop: viewPrefs.showCategories ? 4 : 0, display: "block", fontSize: 11, color: "var(--color-text-secondary)" }}>
+                        <span style={{ marginTop: viewPrefs.showCategories ? 4 : 0, display: "block", fontSize: 12, color: "var(--color-text-muted)" }}>
                           {formatReviewedCount(entry.reviewProgress)}
                         </span>
                       )}
@@ -1197,19 +1078,15 @@ export function VariantIndexView({ activeClassification, onClearClassification }
 
                   {/* Field count */}
                   {viewPrefs.showFieldCount && (
-                    <div className="viv-row-stat">
-                      <FileText style={{ width: 12, height: 12, flexShrink: 0 }} />
+                    <div className="viv-cell-desktop viv-row-stat">
                       <span className="viv-row-stat-val">{entry.fieldCount}</span>
                     </div>
                   )}
 
                   {/* Source language */}
                   {viewPrefs.showSourceLanguage && (
-                    <div style={{ minWidth: 0 }}>
-                      <span
-                        className="viv-source-language-chip"
-                        title={t("evidenceDb.language.label")}
-                      >
+                    <div className="viv-cell-desktop" style={{ minWidth: 0 }}>
+                      <span className="viv-row-lang" title={t("evidenceDb.language.label")}>
                         {sourceLanguageSummary(entry, t)}
                       </span>
                     </div>
@@ -1217,24 +1094,22 @@ export function VariantIndexView({ activeClassification, onClearClassification }
 
                   {/* Updated date */}
                   {viewPrefs.showUpdated && (
-                    <div className="viv-row-stat" style={{ color: "var(--color-text-muted)", fontSize: 12 }} title={entry.createdAt || undefined}>
-                      <Calendar style={{ width: 12, height: 12, flexShrink: 0 }} />
+                    <div className="viv-cell-desktop viv-row-stat viv-row-date" title={entry.createdAt || undefined}>
                       <span>{formatDate(entry.createdAt)}</span>
                     </div>
                   )}
 
                   {/* Mobile compact stats */}
                   <div className="viv-row-mobile-stats">
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <FileText style={{ width: 12, height: 12 }} />
-                      <span className="viv-row-stat-val">{entry.evidenceGroupCount}</span>
+                    <span>
+                      <span className="viv-row-stat-val">{entry.evidenceGroupCount}</span>{" "}
+                      {t("evidenceDb.summary.groups")}
                     </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <BookOpen style={{ width: 12, height: 12 }} />
-                      <span className="viv-row-stat-val">{entry.literatureCount}</span>
+                    <span>
+                      <span className="viv-row-stat-val">{entry.literatureCount}</span>{" "}
+                      {t("evidenceDb.statRefs")}
                     </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <TrendingUp style={{ width: 12, height: 12 }} />
+                    <span>
                       <span className="viv-row-stat-val">{formatConfidencePercent(entry.avgConfidence)}</span>
                     </span>
                     {entry.classification && entry.classificationLevel !== "uncertain" && (
@@ -1242,12 +1117,8 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
-                          height: 14,
-                          padding: "0 4px",
-                          borderRadius: 3,
-                          fontSize: 9,
-                          fontWeight: 700,
-                          backgroundColor: `${classificationColor(entry.classificationLevel)}18`,
+                          fontSize: 12,
+                          fontWeight: 500,
                           color: classificationColor(entry.classificationLevel),
                         }}
                       >
@@ -1255,12 +1126,12 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                       </span>
                     )}
                     {viewPrefs.showUpdated && (
-                      <span style={{ color: "var(--color-text-muted)", fontSize: 11 }}>
+                      <span style={{ color: "var(--color-text-muted)", fontSize: 12 }}>
                         {formatDate(entry.createdAt)}
                       </span>
                     )}
                     {viewPrefs.showReviewProgress && (
-                      <span style={{ color: "var(--color-text-secondary)", fontSize: 11 }}>
+                      <span style={{ color: "var(--color-text-secondary)", fontSize: 12 }}>
                         {formatReviewedCount(entry.reviewProgress)}
                       </span>
                     )}
@@ -1295,15 +1166,16 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                   display: "flex",
                   width: 36,
                   height: 36,
+                  flexShrink: 0,
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: 8,
-                  border: !canPrev ? "1px solid var(--color-bg-muted)" : "1px solid var(--color-border)",
+                  borderRadius: 999,
+                  border: !canPrev ? "1px solid var(--color-border)" : "1px solid var(--color-border-strong)",
                   fontSize: 14,
                   color: !canPrev ? "var(--color-text-muted)" : "var(--color-text-strong)",
                   cursor: !canPrev ? "not-allowed" : "pointer",
                   backgroundColor: "var(--color-surface)",
-                  transition: "background-color 0.15s",
+                  transition: "background-color 150ms ease-out",
                 }}
               >
                 <ChevronLeft style={{ width: 16, height: 16 }} />
@@ -1328,16 +1200,17 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                       display: "flex",
                       width: 36,
                       height: 36,
+                      flexShrink: 0,
                       alignItems: "center",
                       justifyContent: "center",
-                      borderRadius: 8,
-                      border: isActive ? "1px solid var(--color-primary-600)" : "1px solid var(--color-border)",
+                      borderRadius: 999,
+                      border: isActive ? "1px solid var(--color-solid)" : "1px solid var(--color-border-strong)",
                       fontSize: 14,
-                      fontWeight: isActive ? 600 : 500,
-                      backgroundColor: isActive ? "var(--color-primary-600)" : "var(--color-surface)",
-                      color: isActive ? "var(--color-surface)" : "var(--color-text-strong)",
+                      fontWeight: 500,
+                      backgroundColor: isActive ? "var(--color-solid)" : "var(--color-surface)",
+                      color: isActive ? "var(--color-solid-text)" : "var(--color-text-strong)",
                       cursor: "pointer",
-                      transition: "background-color 0.15s",
+                      transition: "background-color 150ms ease-out",
                     }}
                   >
                     {p}
@@ -1370,15 +1243,16 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                   display: "flex",
                   width: 36,
                   height: 36,
+                  flexShrink: 0,
                   alignItems: "center",
                   justifyContent: "center",
-                  borderRadius: 8,
-                  border: !canNext ? "1px solid var(--color-bg-muted)" : "1px solid var(--color-border)",
+                  borderRadius: 999,
+                  border: !canNext ? "1px solid var(--color-border)" : "1px solid var(--color-border-strong)",
                   fontSize: 14,
                   color: !canNext ? "var(--color-text-muted)" : "var(--color-text-strong)",
                   cursor: !canNext ? "not-allowed" : "pointer",
                   backgroundColor: "var(--color-surface)",
-                  transition: "background-color 0.15s",
+                  transition: "background-color 150ms ease-out",
                 }}
               >
                 <ChevronRight style={{ width: 16, height: 16 }} />

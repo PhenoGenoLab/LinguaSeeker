@@ -1,4 +1,4 @@
-import { Drawer, Collapse, Typography } from "antd";
+import { Collapse, Drawer } from "antd";
 import { useI18n } from "@/lib/i18n";
 
 export interface GuideSection {
@@ -18,14 +18,17 @@ export function PageGuide({ open, onClose, title, sections }: PageGuideProps) {
 
   return (
     <Drawer
-      title={title}
+      title={<span style={{ fontSize: 20, lineHeight: "30px", fontWeight: 600 }}>{title}</span>}
       open={open}
       onClose={onClose}
       placement="right"
+      size={420}
       styles={{
-        body: { padding: "8px 20px 20px" },
-        wrapper: { width: 400 },
-        header: { borderBottom: "1px solid var(--color-border)", padding: "12px 20px" },
+        body: { padding: "8px 24px 24px" },
+        header: {
+          borderBottom: "1px solid var(--color-border)",
+          padding: "16px 24px",
+        },
       }}
     >
       <Collapse
@@ -35,31 +38,37 @@ export function PageGuide({ open, onClose, title, sections }: PageGuideProps) {
         items={sections.map((section, idx) => ({
           key: String(idx),
           label: (
-            <Typography.Text
-              strong
+            <span
               style={{
-                fontSize: 12,
+                fontSize: 14,
+                lineHeight: "20px",
                 fontWeight: 600,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                color: "var(--color-text-secondary)",
+                letterSpacing: "var(--tracking-cn)",
+                color: "var(--color-text)",
               }}
             >
               {section.title}
-            </Typography.Text>
+            </span>
           ),
           children: (
             <ul
               style={{
                 margin: 0,
-                padding: "0 0 0 16px",
+                padding: 0,
                 display: "flex",
                 flexDirection: "column",
-                gap: 6,
+                gap: 8,
               }}
             >
               {section.items.map((item, j) => (
-                <li key={j} style={{ fontSize: 13, lineHeight: 1.6, color: "var(--color-text)" }}>
+                <li
+                  key={j}
+                  style={{
+                    fontSize: 14,
+                    lineHeight: "20px",
+                    color: "var(--color-text-secondary)",
+                  }}
+                >
                   {item}
                 </li>
               ))}
@@ -68,19 +77,19 @@ export function PageGuide({ open, onClose, title, sections }: PageGuideProps) {
         }))}
       />
 
-      <Typography.Text
+      <p
         style={{
-          display: "block",
-          marginTop: 20,
+          margin: "20px 0 0",
           paddingTop: 12,
           borderTop: "1px solid var(--color-border)",
-          fontSize: 11,
+          fontSize: 12,
+          lineHeight: "16px",
           color: "var(--color-text-muted)",
           textAlign: "center",
         }}
       >
         {t("pageGuide.footer")}
-      </Typography.Text>
+      </p>
     </Drawer>
   );
 }

@@ -263,15 +263,15 @@ export function EvidenceReviewDrawer({ open, onClose }: EvidenceReviewDrawerProp
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                       {item.disease && (
-                        <Tag style={{ fontSize: 11, margin: 0 }}>{item.disease}</Tag>
+                        <Tag style={{ fontSize: 12, margin: 0 }}>{item.disease}</Tag>
                       )}
                       {item.classification && (
-                        <Tag style={{ fontSize: 11, margin: 0 }}>{item.classification}</Tag>
+                        <Tag style={{ fontSize: 12, margin: 0 }}>{item.classification}</Tag>
                       )}
                       {item.pmid && (
-                        <Tag style={{ fontSize: 11, margin: 0 }}>PMID:{item.pmid}</Tag>
+                        <Tag style={{ fontSize: 12, margin: 0 }}>PMID:{item.pmid}</Tag>
                       )}
-                      <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                         {item.field_count} field(s) · avg {((item.avg_confidence ?? 0) * 100).toFixed(0)}%
                       </Typography.Text>
                     </div>
@@ -344,9 +344,9 @@ export function EvidenceReviewDrawer({ open, onClose }: EvidenceReviewDrawerProp
                   </Badge>
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                  {detail.disease && <Tag style={{ fontSize: 11, margin: 0 }}>{detail.disease}</Tag>}
-                  {detail.classification && <Tag style={{ fontSize: 11, margin: 0 }}>{detail.classification}</Tag>}
-                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                  {detail.disease && <Tag style={{ fontSize: 12, margin: 0 }}>{detail.disease}</Tag>}
+                  {detail.classification && <Tag style={{ fontSize: 12, margin: 0 }}>{detail.classification}</Tag>}
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                     {detail.item_count} field(s) · group {detail.group_id.slice(0, 8)}…
                   </Typography.Text>
                 </div>
@@ -386,7 +386,7 @@ export function EvidenceReviewDrawer({ open, onClose }: EvidenceReviewDrawerProp
                             {fieldKey}
                           </Typography.Text>
                           {item.category && (
-                            <Tag style={{ fontSize: 10, margin: 0, lineHeight: "16px", padding: "0 4px" }}>
+                            <Tag style={{ fontSize: 12, margin: 0, lineHeight: "16px", padding: "0 4px" }}>
                               {item.category}
                             </Tag>
                           )}
@@ -419,7 +419,7 @@ export function EvidenceReviewDrawer({ open, onClose }: EvidenceReviewDrawerProp
                         }}
                       />
                       {changed && (
-                        <Typography.Text style={{ fontSize: 10, color: "var(--color-warning-text)", marginTop: 4, display: "block" }}>
+                        <Typography.Text style={{ fontSize: 12, color: "var(--color-warning-text)", marginTop: 4, display: "block" }}>
                           {t("audit.review.willUpdate")}
                         </Typography.Text>
                       )}
@@ -479,7 +479,7 @@ export function EvidenceReviewDrawer({ open, onClose }: EvidenceReviewDrawerProp
               </div>
 
               {hasFieldEdits && (
-                <Typography.Text style={{ fontSize: 11, color: "var(--color-text-secondary)", marginTop: 8, display: "block" }}>
+                <Typography.Text style={{ fontSize: 12, color: "var(--color-text-secondary)", marginTop: 8, display: "block" }}>
                   {t("audit.review.auditNotice", { count: Object.values(editedFields).filter((v) => v.trim()).length })}
                 </Typography.Text>
               )}

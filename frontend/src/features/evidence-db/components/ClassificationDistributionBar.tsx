@@ -106,11 +106,11 @@ export function ClassificationDistributionBar({ distribution, activeLevel, onSeg
                 border: `1.5px solid ${isActive ? classificationColor(level) : "var(--color-border)"}`,
                 backgroundColor: isActive ? `${classificationColor(level)}10` : "transparent",
                 color: isActive ? classificationColor(level) : "var(--color-text-muted)",
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 600,
                 fontFamily: "var(--font-mono)",
                 cursor: onSegmentClick ? "pointer" : "default",
-                transition: "all 0.15s",
+                transition: "color 150ms ease-out, background-color 150ms ease-out",
                 letterSpacing: "0.02em",
                 lineHeight: 1,
               }}

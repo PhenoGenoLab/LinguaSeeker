@@ -57,10 +57,8 @@ function FieldRow({ icon, label, value, mono }: FieldRowProps) {
       <div style={{ minWidth: 0, flex: 1 }}>
         <span style={{
           display: "block",
-          fontSize: 10,
-          fontWeight: 600,
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
+          fontSize: 12,
+          fontWeight: 500,
           color: "var(--color-text-muted)",
         }}>
           {label}
@@ -122,10 +120,9 @@ export function PipelineSummaryCard({
       width: "100%",
       maxWidth: 448,
       overflow: "hidden",
-      borderRadius: 12,
+      borderRadius: "var(--radius-deco)",
       border: "1px solid var(--color-border)",
       backgroundColor: "var(--color-surface)",
-      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
     }}>
       <div style={{
         display: "flex",
@@ -191,10 +188,8 @@ export function PipelineSummaryCard({
             <span style={{
               display: "block",
               marginBottom: 4,
-              fontSize: 10,
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
+              fontSize: 12,
+              fontWeight: 500,
               color: "var(--color-text-muted)",
             }}>
               {t("chat.summary.extractionTarget")}
@@ -206,7 +201,7 @@ export function PipelineSummaryCard({
                   backgroundColor: "var(--color-highlight)",
                   padding: "2px 8px",
                   fontFamily: "var(--font-mono)",
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 500,
                   color: "var(--color-primary-700)",
                 }}>
@@ -218,7 +213,7 @@ export function PipelineSummaryCard({
                   borderRadius: 9999,
                   backgroundColor: "var(--color-highlight-green)",
                   padding: "2px 8px",
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 500,
                   color: "var(--color-success-text)",
                 }}>
@@ -231,7 +226,7 @@ export function PipelineSummaryCard({
                   backgroundColor: "var(--color-highlight-purple)",
                   padding: "2px 8px",
                   fontFamily: "var(--font-mono)",
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 500,
                   color: "var(--color-purple-700)",
                 }}>

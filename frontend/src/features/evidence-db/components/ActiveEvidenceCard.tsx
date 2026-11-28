@@ -63,7 +63,7 @@ export function ActiveEvidenceCard({
             <p style={{ fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
               {item.field_name ?? item.field_id}
             </p>
-            <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontFamily: "var(--font-mono)", marginTop: 2, margin: 0 }}>
+            <p style={{ fontSize: 12, color: "var(--color-text-secondary)", fontFamily: "var(--font-mono)", marginTop: 2, margin: 0 }}>
               {item.field_id}
             </p>
           </div>
@@ -75,7 +75,7 @@ export function ActiveEvidenceCard({
                 borderRadius: 4,
                 border: `1px solid ${hex}40`,
                 padding: "2px 6px",
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: 500,
                 backgroundColor: `${hex}1a`,
                 color: hex,
@@ -96,7 +96,7 @@ export function ActiveEvidenceCard({
           </div>
         )}
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: "var(--color-text-secondary)", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "var(--color-text-secondary)", flexWrap: "wrap" }}>
           <span style={{ fontWeight: 500, color: confColor }}>
             {Math.round(confidence * 100)}% {t("evidenceDb.card.confidence")}
           </span>

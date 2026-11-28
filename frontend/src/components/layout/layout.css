@@ -1,41 +1,268 @@
-/* ── DashboardLayout ── */
+/* ── App shell ─────────────────────────────────────────────
+   272px canvas-coloured sidebar, 84px canvas top bar, 1600px
+   content cap. The sidebar is separated by whitespace and its
+   own pills, not by a border or a panel fill. */
 
-.dl-desktop-sidebar { display: none; }
-.dl-mobile-btn { display: flex; }
-.dl-desktop-btn { display: none; }
-.dl-header { padding: 0 16px; }
-.dl-main { padding: 16px; transition: padding 200ms; }
-@media (min-width: 768px) {
-  .dl-desktop-sidebar { display: block; }
-  .dl-mobile-btn { display: none; }
-  .dl-desktop-btn { display: flex; }
-  .dl-header { padding: 0 24px; }
-  .dl-main { padding: 24px; }
+.dl-root {
+  display: flex;
+  height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
 }
 
-/* ── DashboardLayout: Print overrides ── */
+.dl-desktop-sidebar {
+  display: none;
+  flex-shrink: 0;
+}
+
+/* ── Sidebar ── */
+.ls-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 272px;
+  flex-shrink: 0;
+  background: var(--color-canvas);
+  transition: width 200ms ease-out;
+}
+
+.ls-sidebar.is-collapsed {
+  width: 84px;
+}
+
+.ls-sidebar.is-collapsed .ls-brand {
+  justify-content: center;
+  padding: 0;
+}
+
+.ls-sidebar.is-collapsed .ls-sidebar-foot {
+  padding-inline: 20px;
+}
+
+.ls-brand {
+  display: flex;
+  height: 84px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px;
+  overflow: hidden;
+}
+
+.ls-brand-mark {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+}
+
+.ls-brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  color: var(--color-text-strong);
+}
+
+.ls-nav {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 4px 20px;
+}
+
+.ls-nav-row {
+  position: relative;
+  display: flex;
+  height: 36px;
+  width: 100%;
+  flex-shrink: 0;
+  align-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 12px 0 40px;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-cn);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.ls-nav-row:hover {
+  background: var(--color-bg-muted);
+  font-weight: 500;
+}
+
+.ls-nav-row.is-active {
+  background: var(--color-border);
+  font-weight: 500;
+}
+
+.ls-nav-icon {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  display: flex;
+  height: 36px;
+  width: 20px;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+
+.ls-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ls-nav-row.is-collapsed {
+  justify-content: center;
+  padding: 0;
+}
+
+.ls-nav-row.is-collapsed .ls-nav-icon {
+  position: static;
+  flex-shrink: 0;
+}
+
+.ls-sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 20px 20px;
+  margin-top: auto;
+  border-top: 1px solid var(--color-border);
+}
+
+.ls-version {
+  margin: 4px 0 0;
+  padding-left: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-text-muted);
+}
+
+/* ── Main column ── */
+.dl-main {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.dl-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  height: 84px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 0 24px;
+  background: var(--color-canvas);
+}
+
+.dl-header-start,
+.dl-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dl-content {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+
+.dl-header .dl-mobile-btn {
+  display: inline-flex;
+}
+
+@media (min-width: 1024px) {
+  .dl-desktop-sidebar {
+    display: block;
+  }
+  .dl-header .dl-mobile-btn {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .dl-header {
+    height: 64px;
+    padding: 0 16px;
+  }
+  .dl-content {
+    padding: 0 16px 32px;
+  }
+}
+
+/* ── Mobile drawer ── */
+.dl-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+
+.dl-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgb(11 12 15 / 0.4);
+  cursor: pointer;
+}
+
+.dl-drawer-panel {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 272px;
+  background: var(--color-canvas);
+  box-shadow: var(--shadow-light);
+}
+
 @media print {
-  /* Hide interactive/navigation chrome */
   .dl-desktop-sidebar,
   .dl-header,
-  .dl-mobile-sidebar-overlay {
+  .dl-drawer {
     display: none !important;
   }
 
-  /* Reset layout containers that clip print content.
-     Inline height:100vh / overflow:hidden on DashboardLayout root and
-     inner wrapper would clip paginated content — override with !important. */
   .dl-root,
-  .dl-body {
+  .dl-main {
     display: block !important;
     height: auto !important;
     overflow: visible !important;
     background: #fff !important;
   }
 
-  /* Reset main content scroll/padding for natural page flow */
-  .dl-main {
+  .dl-content {
+    max-width: none;
     padding: 0 !important;
-    overflow: visible !important;
   }
 }

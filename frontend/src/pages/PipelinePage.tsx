@@ -222,14 +222,13 @@ export function PipelinePage() {
   ];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="page-stack">
       <PageHeader
         title={t("pipeline.title")}
-        description={t("pipeline.description")}
         actions={
           <Button
             type="primary"
-            icon={<Plus size={16} />}
+            icon={<Plus size={18} />}
             onClick={() => {
               setActiveTaskTab("upload");
               setModalOpen(true);
@@ -244,6 +243,7 @@ export function PipelinePage() {
         value={filter}
         onChange={(val) => setFilter(val as FilterValue)}
         options={FILTER_TABS.map((tab) => ({ value: tab.value, label: tab.label }))}
+        style={{ alignSelf: "flex-start" }}
       />
 
       <RunHistory statusFilter={filter === "all" ? undefined : filter} />

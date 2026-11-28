@@ -142,11 +142,11 @@ export function FieldReviewMenu({ onReviewed }: FieldReviewMenuProps = {}) {
           <span style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text-strong)" }}>
             {pos.info.label}
           </span>
-          <Badge variant={statusBadge[pos.info.currentStatus] ?? "default"} style={{ fontSize: 10 }}>
+          <Badge variant={statusBadge[pos.info.currentStatus] ?? "default"}>
             {pos.info.currentStatus}
           </Badge>
         </div>
-        <span style={{ fontSize: 11, fontFamily: "var(--font-mono)", color: "var(--color-text-muted)" }}>
+        <span style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--color-text-muted)" }}>
           {pos.info.fieldId}
         </span>
         {pos.info.value && (

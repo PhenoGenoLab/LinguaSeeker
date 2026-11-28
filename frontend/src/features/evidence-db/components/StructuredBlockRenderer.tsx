@@ -365,7 +365,7 @@ function TableBlock({
         </pre>
       )}
       {block.table_footnote && block.table_footnote.length > 0 && (
-        <p style={{ fontSize: 11, color: "var(--color-text-secondary)", marginTop: 4 }}>
+        <p style={{ fontSize: 12, color: "var(--color-text-secondary)", marginTop: 4 }}>
           {block.table_footnote.join(" ")}
         </p>
       )}
@@ -511,7 +511,7 @@ function MetaBlock({ block }: { block: ContentBlock }) {
   // header, footer, page_number, aside_text, page_footnote
   return (
     <p style={{
-      fontSize: 11,
+      fontSize: 12,
       color: "var(--color-text-muted)",
       fontStyle: "italic",
       margin: 0,

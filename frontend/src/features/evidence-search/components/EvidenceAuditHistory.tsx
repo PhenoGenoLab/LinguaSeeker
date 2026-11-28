@@ -29,10 +29,10 @@ export function EvidenceAuditHistory({
   );
 
   return (
-    <section style={{ borderRadius: 12, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", boxShadow: "0 1px 2px rgba(0,0,0,0.05)" }}>
-      <div style={{ borderBottom: "1px solid var(--color-bg-muted)", padding: "12px 20px" }}>
-        <h3 style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
-          <History style={{ width: 16, height: 16, color: "var(--color-primary-700)" }} />
+    <section style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
+      <div style={{ borderBottom: "1px solid var(--color-border)", padding: "16px 20px" }}>
+        <h3 style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 16, lineHeight: "24px", fontWeight: 600, letterSpacing: "var(--tracking-title)", color: "var(--color-text-strong)", margin: 0 }}>
+          <History style={{ width: 18, height: 18, color: "var(--color-text-muted)" }} />
           {t("evidence.audit.heading")}
         </h3>
       </div>
@@ -61,7 +61,7 @@ export function EvidenceAuditHistory({
                   borderRadius: "50%",
                   backgroundColor: "var(--color-primary-400)",
                 }} />
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 11, color: "var(--color-text-secondary)" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 12, color: "var(--color-text-secondary)" }}>
                   <span style={{ fontFamily: "var(--font-mono)", fontVariantNumeric: "tabular-nums" }}>
                     {formatRelative(event.created_at)}
                   </span>
@@ -88,7 +88,7 @@ export function EvidenceAuditHistory({
                 {event.field_deltas.length > 0 && (
                   <div style={{ marginTop: 4, display: "flex", flexDirection: "column", gap: 2 }}>
                     {event.field_deltas.map((d) => (
-                      <p key={d.field} style={{ fontSize: 11, color: "var(--color-text-strong)", margin: 0 }}>
+                      <p key={d.field} style={{ fontSize: 12, color: "var(--color-text-strong)", margin: 0 }}>
                         <span style={{ fontWeight: 500 }}>{d.field}</span>
                         {d.old_value && (
                           <span style={{ color: "var(--color-error-text)", textDecoration: "line-through" }}>
@@ -107,7 +107,7 @@ export function EvidenceAuditHistory({
                   </div>
                 )}
                 {event.change_reason && (
-                  <p style={{ marginTop: 2, fontSize: 10, fontStyle: "italic", color: "var(--color-text-muted)" }}>
+                  <p style={{ marginTop: 2, fontSize: 12, fontStyle: "italic", color: "var(--color-text-muted)" }}>
                     {event.change_reason}
                   </p>
                 )}

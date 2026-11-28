@@ -186,7 +186,7 @@ export function EvidenceCorrectionForm({
             placeholder={t("evidence.correct.valuePh")}
           />
           {valueChanged && (
-            <p style={{ fontSize: 11, color: "var(--color-warning-text)", margin: 0 }}>{t("evidence.correct.valueChanged")}</p>
+            <p style={{ fontSize: 12, color: "var(--color-warning-text)", margin: 0 }}>{t("evidence.correct.valueChanged")}</p>
           )}
         </div>
       )}
@@ -250,7 +250,7 @@ export function EvidenceCorrectionForm({
         </Button>
 
         <div style={{ display: "flex", alignItems: "center", gap: 6, borderLeft: "1px solid var(--color-border)", paddingLeft: 8 }}>
-          <span style={{ fontSize: 11, color: "var(--color-text-secondary)" }}>{t("evidence.correct.quick")}</span>
+          <span style={{ fontSize: 12, color: "var(--color-text-secondary)" }}>{t("evidence.correct.quick")}</span>
           {currentStatus !== "approved" && (
             <button
               type="button"
@@ -263,7 +263,7 @@ export function EvidenceCorrectionForm({
                 borderRadius: 6,
                 backgroundColor: "var(--color-highlight-green)",
                 padding: "4px 10px",
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 500,
                 color: "var(--color-success-text)",
                 border: "none",
@@ -294,7 +294,7 @@ export function EvidenceCorrectionForm({
                 borderRadius: 6,
                 backgroundColor: "var(--color-error-bg)",
                 padding: "4px 10px",
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 500,
                 color: "var(--color-error-text)",
                 border: "none",
@@ -316,7 +316,7 @@ export function EvidenceCorrectionForm({
         </div>
       </div>
 
-      <p style={{ marginTop: 8, fontSize: 10, color: "var(--color-text-muted)" }}>
+      <p style={{ marginTop: 8, fontSize: 12, color: "var(--color-text-muted)" }}>
         {t("evidence.correct.footer", { field: fieldId, status: currentStatus })}
       </p>
     </form>

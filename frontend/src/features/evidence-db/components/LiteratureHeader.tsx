@@ -75,16 +75,17 @@ export function LiteratureHeader({
           <BookOpen style={{ width: 20, height: 20 }} />
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h1 style={{
+          <h2 style={{
             fontFamily: "var(--font-display)",
-            fontSize: 18,
-            fontWeight: 500,
-            color: "var(--color-text)",
-            lineHeight: 1.375,
+            fontSize: 20,
+            lineHeight: "30px",
+            fontWeight: 600,
+            letterSpacing: "var(--tracking-title)",
+            color: "var(--color-text-strong)",
             margin: 0,
           }}>
             {groupDetail.title ?? t("evidenceDb.header.untitled")}
-          </h1>
+          </h2>
           <div style={{
             marginTop: 6,
             display: "flex",

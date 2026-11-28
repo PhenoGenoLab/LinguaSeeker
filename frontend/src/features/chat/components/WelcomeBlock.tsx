@@ -1,20 +1,12 @@
 import { useI18n } from "@/lib/i18n";
-import {
-  ClipboardCheck,
-  Database,
-  FlaskConical,
-  Sparkles,
-  Upload,
-} from "lucide-react";
+import { ChevronRight, ClipboardCheck, Database, FlaskConical, Upload } from "lucide-react";
 
-interface SuggestionChip {
+interface SuggestionRow {
   icon: React.ReactNode;
   title: string;
   description: string;
   /** Action dispatched when the chip is clicked. */
   action: WelcomeAction;
-  accentBg: string;
-  accentColor: string;
 }
 
 export interface WelcomeAction {
@@ -22,10 +14,10 @@ export interface WelcomeAction {
   message: string;
 }
 
-function getSuggestions(t: (key: string) => string): SuggestionChip[] {
+function getSuggestions(t: (key: string) => string): SuggestionRow[] {
   return [
     {
-      icon: <FlaskConical style={{ width: 16, height: 16 }} />,
+      icon: <FlaskConical style={{ width: 16, height: 16, strokeWidth: 1.5 }} />,
       title: t("chat.welcome.pipeline.title"),
       description: t("chat.welcome.pipeline.desc"),
       action: {
@@ -33,11 +25,9 @@ function getSuggestions(t: (key: string) => string): SuggestionChip[] {
         message:
           "Start an online evidence pipeline. Identifier: PMID 28499369. Use bilingual extraction and source-grounded evidence review.",
       },
-      accentBg: "var(--color-primary-50, #ecfeff)",
-      accentColor: "var(--color-primary-600, #0891b2)",
     },
     {
-      icon: <Upload style={{ width: 16, height: 16 }} />,
+      icon: <Upload style={{ width: 16, height: 16, strokeWidth: 1.5 }} />,
       title: t("chat.welcome.upload.title"),
       description: t("chat.welcome.upload.desc"),
       action: {
@@ -45,11 +35,9 @@ function getSuggestions(t: (key: string) => string): SuggestionChip[] {
         message:
           "I want to upload a PDF source paper for bilingual evidence extraction. Please collect any needed target details and ask for final confirmation before showing the in-chat upload control.",
       },
-      accentBg: "var(--color-highlight-purple)",
-      accentColor: "var(--color-purple-700)",
     },
     {
-      icon: <Database style={{ width: 16, height: 16 }} />,
+      icon: <Database style={{ width: 16, height: 16, strokeWidth: 1.5 }} />,
       title: t("chat.welcome.search.title"),
       description: t("chat.welcome.search.desc"),
       action: {
@@ -57,11 +45,9 @@ function getSuggestions(t: (key: string) => string): SuggestionChip[] {
         message:
           "Help me search the evidence base by gene, variant, disease, PMID, or DOI.",
       },
-      accentBg: "var(--color-highlight-green)",
-      accentColor: "var(--color-success-600)",
     },
     {
-      icon: <ClipboardCheck style={{ width: 16, height: 16 }} />,
+      icon: <ClipboardCheck style={{ width: 16, height: 16, strokeWidth: 1.5 }} />,
       title: t("chat.welcome.review.title"),
       description: t("chat.welcome.review.desc"),
       action: {
@@ -69,8 +55,6 @@ function getSuggestions(t: (key: string) => string): SuggestionChip[] {
         message:
           "Help me review evidence items that need expert review and prepare an evidence summary report.",
       },
-      accentBg: "var(--color-highlight-amber)",
-      accentColor: "var(--color-warning-text)",
     },
   ];
 }
@@ -84,34 +68,17 @@ export function WelcomeBlock({ onPick }: WelcomeBlockProps) {
   const suggestions = getSuggestions(t);
 
   return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          <div
-            style={{
-              display: "flex",
-              height: 36,
-              width: 36,
-              flex: "none",
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 6,
-              border: "1px solid var(--color-border)",
-              color: "var(--color-primary-600)",
-            }}
-          >
-            <Sparkles style={{ width: 16, height: 16 }} aria-hidden="true" />
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <h2 style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-secondary)", margin: 0 }}>
-              {t("chat.welcome.heading")}
-            </h2>
-            <p style={{ fontSize: 13.5, lineHeight: 1.625, color: "var(--color-text-strong)" }}>
-              {t("chat.welcome.description")}
-            </p>
-          </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div>
+          <h2 style={{ fontSize: 20, lineHeight: "30px", fontWeight: 600, letterSpacing: "var(--tracking-title)", color: "var(--color-text-strong)", margin: 0 }}>
+            {t("chat.welcome.heading")}
+          </h2>
+          <p style={{ margin: "4px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--color-text-muted)" }}>
+            {t("chat.welcome.description")}
+          </p>
         </div>
 
-        <div className="cv-suggestions-grid" style={{ display: "grid", gap: 8 }}>
+        <div className="cv-suggestion-list">
           {suggestions.map((chip) => {
             const isInteractive = Boolean(onPick);
             return (
@@ -120,48 +87,14 @@ export function WelcomeBlock({ onPick }: WelcomeBlockProps) {
                 type="button"
                 onClick={() => onPick?.(chip.action)}
                 disabled={!isInteractive}
-                className="cv-suggestion-chip"
+                className="cv-suggestion-row"
               >
-                <span
-                  style={{
-                    display: "flex",
-                    height: 32,
-                    width: 32,
-                    flex: "none",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 6,
-                    border: "1px solid var(--color-border)",
-                    color: chip.accentColor,
-                  }}
-                >
-                  {chip.icon}
-                </span>
+                <span className="cv-suggestion-icon">{chip.icon}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
-                  <span
-                    style={{
-                      display: "block",
-                      fontSize: 13,
-                      fontWeight: 500,
-                      color: "var(--color-text)",
-                    }}
-                  >
-                    {chip.title}
-                  </span>
-                  <span
-                    style={{
-                      marginTop: 2,
-                      display: "block",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                      fontSize: 12,
-                      color: "var(--color-text-secondary)",
-                    }}
-                  >
-                    {chip.description}
-                  </span>
+                  <span className="cv-suggestion-title">{chip.title}</span>
+                  <span className="cv-suggestion-desc">{chip.description}</span>
                 </span>
+                <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
               </button>
             );
           })}
@@ -169,10 +102,11 @@ export function WelcomeBlock({ onPick }: WelcomeBlockProps) {
 
         <p
           style={{
-            borderTop: "1px solid var(--color-bg-muted)",
+            borderTop: "1px solid var(--color-border)",
             paddingTop: 12,
-            fontSize: 11.5,
-            lineHeight: 1.625,
+            margin: 0,
+            fontSize: 12,
+            lineHeight: "18px",
             color: "var(--color-text-muted)",
           }}
         >

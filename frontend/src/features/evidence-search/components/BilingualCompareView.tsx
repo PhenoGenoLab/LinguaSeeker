@@ -208,13 +208,13 @@ function MetadataToken({
         maxWidth: "100%",
         alignItems: "center",
         gap: 6,
-        borderRadius: 6,
-        border: "1px solid var(--color-primary-200)",
+        height: 24,
+        borderRadius: 999,
+        border: "1px solid var(--color-border-strong)",
         backgroundColor: "var(--color-surface)",
-        padding: "4px 10px",
+        padding: "0 10px",
         fontSize: 12,
-        color: "var(--color-primary-900, var(--color-primary-900))",
-        boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
+        color: "var(--color-text)",
       }}
     >
       {Icon && <Icon style={{ width: 12, height: 12, flexShrink: 0, color: "var(--color-primary-500, var(--color-primary-500))" }} />}
@@ -504,7 +504,7 @@ function EvidenceDocumentReader({
     annotations.filter((a) => a.paragraph_id === paraId);
 
   return (
-    <section style={{ overflow: "hidden", borderRadius: 12, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)" }}>
+    <section style={{ overflow: "hidden", borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
       <div
         style={{
           position: "sticky",
@@ -526,13 +526,13 @@ function EvidenceDocumentReader({
           <span
             style={{
               flexShrink: 0,
-              borderRadius: 999,
-              border: "1px solid var(--color-primary-200)",
+              borderRadius: 6,
+              border: "1px solid var(--color-border-strong)",
               backgroundColor: "var(--color-surface)",
-              padding: "3px 8px",
-              fontSize: 11,
-              fontWeight: 600,
-              color: "var(--color-primary-800, var(--color-primary-800))",
+              padding: "2px 6px",
+              fontSize: 12,
+              fontWeight: 500,
+              color: "var(--color-text-secondary)",
             }}
           >
             {t("evidence.bilingual.annotationCount", { count: annotationCount })}
@@ -727,8 +727,8 @@ function CategoryLayerToggle({
             width: 16,
             borderRadius: "50%",
             backgroundColor: "var(--color-surface)",
-            boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
-            transition: "transform 0.15s",
+            border: "1px solid var(--color-border-strong)",
+            transition: "transform 150ms ease-out",
             transform: checked ? "translateX(20px)" : "translateX(0)",
           }}
         />
@@ -1055,7 +1055,7 @@ export function BilingualCompareView({
           {t("evidence.bilingual.backDetail")}
         </Link>
 
-        <section style={{ overflow: "hidden", borderRadius: 12, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)" }}>
+        <section style={{ overflow: "hidden", borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
           <div
             style={{
               position: "relative",
@@ -1081,11 +1081,11 @@ export function BilingualCompareView({
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
-                    fontSize: 12,
+                    fontSize: 14,
+                    lineHeight: "20px",
                     fontWeight: 600,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.05em",
-                    color: "var(--color-purple-700)",
+                    letterSpacing: "var(--tracking-cn)",
+                    color: "var(--color-text-strong)",
                     margin: 0,
                   }}
                 >
@@ -1146,7 +1146,7 @@ export function BilingualCompareView({
 
         <div className="edb-compare-layout">
           <aside style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <section style={{ borderRadius: 12, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)" }}>
+            <section style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
               <div style={{ borderBottom: "1px solid var(--color-bg-muted)", padding: "12px 16px" }}>
                 <h3 style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
                   <SlidersHorizontal style={{ width: 16, height: 16, color: "var(--color-primary-700, var(--color-primary-700))" }} />
@@ -1166,7 +1166,7 @@ export function BilingualCompareView({
               </div>
             </section>
 
-            <section style={{ borderRadius: 12, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)" }}>
+            <section style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
               <div style={{ borderBottom: "1px solid var(--color-bg-muted)", padding: "12px 16px" }}>
                 <h3 style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
                   <Search style={{ width: 16, height: 16, color: "var(--color-primary-700, var(--color-primary-700))" }} />
@@ -1186,17 +1186,15 @@ export function BilingualCompareView({
                     border: "1px solid",
                     padding: 12,
                     textAlign: "left",
-                    transition: "all 0.15s",
+                    transition: "background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out",
                     background: "none",
                   };
                   if (active && catColor) {
                     navItemStyle.borderColor = catColor.hex + "60";
                     navItemStyle.backgroundColor = catColor.hex + "12";
-                    navItemStyle.boxShadow = "0 1px 2px 0 rgba(0,0,0,0.05)";
                   } else if (active) {
-                    navItemStyle.borderColor = "var(--color-primary-300, #67e8f9)";
-                    navItemStyle.backgroundColor = "var(--color-primary-50, #ecfeff)";
-                    navItemStyle.boxShadow = "0 1px 2px 0 rgba(0,0,0,0.05)";
+                    navItemStyle.borderColor = "var(--color-primary-300)";
+                    navItemStyle.backgroundColor = "var(--color-primary-50)";
                   } else {
                     navItemStyle.borderColor = "var(--color-border)";
                     navItemStyle.backgroundColor = "var(--color-surface)";
@@ -1229,7 +1227,7 @@ export function BilingualCompareView({
           </aside>
 
           <section style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div style={{ overflow: "hidden", borderRadius: 12, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)" }}>
+            <div style={{ overflow: "hidden", borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
               <div
                 style={{
                   position: "relative",
@@ -1255,11 +1253,11 @@ export function BilingualCompareView({
                         display: "flex",
                         alignItems: "center",
                         gap: 8,
-                        fontSize: 12,
+                        fontSize: 14,
+                        lineHeight: "20px",
                         fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.05em",
-                        color: "var(--color-primary-800, var(--color-primary-800))",
+                        letterSpacing: "var(--tracking-cn)",
+                        color: "var(--color-text-strong)",
                         margin: 0,
                       }}
                     >

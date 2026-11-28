@@ -1,11 +1,11 @@
-import { Button, Tooltip } from "antd";
+import { Tooltip } from "antd";
 import { Globe } from "lucide-react";
 import { useAppStore } from "@/stores/appStore";
 import { useI18n } from "@/lib/i18n";
 
 /**
- * Compact language toggle button.
- * Renders "EN"/"中" label with a globe icon.
+ * Compact language toggle.
+ * Renders "EN" / "中" with a globe icon in a 36px pill.
  */
 export function LanguageSwitcher() {
   const locale = useAppStore((s) => s.locale);
@@ -17,23 +17,15 @@ export function LanguageSwitcher() {
 
   return (
     <Tooltip title={tooltip}>
-      <Button
-        type="text"
-        size="small"
-        icon={<Globe size={15} />}
+      <button
+        type="button"
+        className="ls-pill ls-pill-ghost lg-switcher"
+        aria-label={tooltip}
         onClick={() => setLocale(locale === "zh" ? "en" : "zh")}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          fontSize: 12,
-          color: "var(--color-text-secondary)",
-          padding: "0 8px",
-          height: 28,
-        }}
       >
+        <Globe size={18} strokeWidth={1.5} aria-hidden="true" />
         {nextLabel}
-      </Button>
+      </button>
     </Tooltip>
   );
 }

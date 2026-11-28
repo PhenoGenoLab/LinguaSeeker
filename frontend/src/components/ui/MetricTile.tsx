@@ -12,33 +12,33 @@ interface MetricTileProps {
 }
 
 const toneColors: Record<NonNullable<MetricTileProps["tone"]>, string> = {
-  default: "var(--color-text)",
-  primary: "var(--color-primary-700)",
-  success: "var(--color-success-700)",
+  default: "var(--color-text-strong)",
+  primary: "var(--color-primary-600)",
+  success: "var(--color-success-text)",
   warning: "var(--color-warning-text)",
   error: "var(--color-error-text)",
 };
 
 const containerStyle: CSSProperties = {
-  borderRadius: 6,
-  border: "1px solid var(--color-border)",
-  backgroundColor: "var(--color-subtle-bg)",
-  padding: "8px 12px",
+  borderRadius: "var(--radius-deco)",
+  backgroundColor: "var(--color-bg-muted)",
+  padding: "12px 16px",
+  minWidth: 0,
 };
 
 const labelRowStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 6,
-  fontSize: 10,
-  fontWeight: 600,
-  textTransform: "uppercase",
-  letterSpacing: "0.08em",
-  color: "var(--color-text-secondary)",
+  fontSize: 12,
+  lineHeight: "16px",
+  fontWeight: 400,
+  letterSpacing: "var(--tracking-cn)",
+  color: "var(--color-text-muted)",
 };
 
 const valueRowStyle: CSSProperties = {
-  marginTop: 2,
+  marginTop: 4,
   display: "flex",
   alignItems: "baseline",
   gap: 4,
@@ -46,7 +46,7 @@ const valueRowStyle: CSSProperties = {
 
 const unitStyle: CSSProperties = {
   fontSize: 12,
-  color: "var(--color-text-secondary)",
+  color: "var(--color-text-muted)",
 };
 
 /**
@@ -64,8 +64,10 @@ export function MetricTile({
   const valueStyle: CSSProperties = {
     fontFamily: "var(--font-mono)",
     fontSize: 18,
-    fontWeight: 600,
+    lineHeight: "28px",
+    fontWeight: 500,
     fontVariantNumeric: "tabular-nums",
+    letterSpacing: "var(--tracking-num)",
     color: toneColors[tone],
   };
 

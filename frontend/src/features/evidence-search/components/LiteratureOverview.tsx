@@ -4,7 +4,6 @@ import { useI18n } from "@/lib/i18n";
 import { Button } from "antd";
 import {
   ArrowLeft,
-  BookOpen,
   Columns2,
   Database,
   Download,
@@ -310,7 +309,7 @@ export function LiteratureOverview({
   const { t } = useI18n();
 
   return (
-    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {/* Print-only report header — hidden on screen, visible in print */}
       <div className="print-only">
         <h1 style={{ fontSize: 22, fontWeight: 700, color: "var(--color-text)", margin: 0 }}>
@@ -336,43 +335,27 @@ export function LiteratureOverview({
           display: "inline-flex",
           alignItems: "center",
           gap: 8,
-          fontSize: 14,
-          fontWeight: 500,
+          fontSize: 13,
+          fontWeight: 400,
           color: "var(--color-text-secondary)",
           textDecoration: "none",
-          transition: "color 0.15s",
+          transition: "color 150ms ease-out",
         }}
       >
         <ArrowLeft style={{ width: 16, height: 16 }} />
         {t("evidence.lit.back")}
       </Link>
 
-      <section style={{ overflow: "hidden", borderRadius: 8, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
+      <section style={{ overflow: "hidden", borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
         <div
           style={{
             borderBottom: "1px solid var(--color-border)",
-            padding: "16px 20px",
+            padding: "20px 24px",
           }}
         >
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
             <div style={{ minWidth: 0 }}>
-              <p
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  fontSize: 10,
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
-                  color: "var(--color-text-secondary)",
-                  margin: 0,
-                }}
-              >
-                <BookOpen style={{ width: 14, height: 14 }} />
-                {t("evidence.lit.recordLabel")}
-              </p>
-              <h2 style={{ marginTop: 6, maxWidth: 896, fontSize: 16, fontWeight: 600, lineHeight: "24px", color: "var(--color-text)" }}>
+              <h2 style={{ margin: 0, maxWidth: 896, fontSize: 20, fontWeight: 600, lineHeight: "30px", letterSpacing: "var(--tracking-title)", color: "var(--color-text-strong)" }}>
                 {detailTitle(detail)}
               </h2>
               <div style={{ marginTop: 10, display: "flex", maxWidth: 896, flexWrap: "wrap", gap: 8 }}>
@@ -409,18 +392,18 @@ export function LiteratureOverview({
                   display: "flex",
                   alignItems: "center",
                   gap: 6,
-                  fontSize: 10,
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em",
+                  fontSize: 12,
+                  lineHeight: "16px",
+                  fontWeight: 400,
+                  letterSpacing: "var(--tracking-cn)",
                   color: "var(--color-text-muted)",
                   margin: 0,
                 }}
               >
-                <Icon style={{ width: 12, height: 12 }} />
+                <Icon style={{ width: 14, height: 14 }} />
                 {label}
               </p>
-              <p className="edb-line-clamp-3" style={{ marginTop: 6, fontSize: 14, fontWeight: 500, color: "var(--color-text)" }}>
+              <p className="edb-line-clamp-3" style={{ marginTop: 6, fontSize: 14, lineHeight: "20px", fontWeight: 500, color: "var(--color-text-strong)" }}>
                 {value ?? "\u2014"}
               </p>
             </div>
@@ -430,10 +413,10 @@ export function LiteratureOverview({
 
       <div className="edb-overview-layout">
         <aside style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <section style={{ borderRadius: 8, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
-            <div style={{ borderBottom: "1px solid var(--color-border)", padding: "10px 16px" }}>
-              <h3 style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-secondary)", margin: 0 }}>
-                <ListChecks style={{ width: 14, height: 14, color: "var(--color-primary-600)" }} />
+          <section style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
+            <div style={{ borderBottom: "1px solid var(--color-border)", padding: "16px 20px" }}>
+              <h3 style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "var(--tracking-cn)", color: "var(--color-text-strong)", margin: 0 }}>
+                <ListChecks style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />
                 {t("evidence.lit.coverage")}
               </h3>
             </div>
@@ -447,9 +430,9 @@ export function LiteratureOverview({
                 <div key={stat.label} className="edb-coverage-stat-cell">
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <stat.icon style={{ width: 14, height: 14, color: "var(--color-text-muted)" }} />
-                    <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-text-secondary)", margin: 0 }}>{stat.label}</p>
+                    <p style={{ fontSize: 12, lineHeight: "16px", fontWeight: 400, color: "var(--color-text-muted)", margin: 0 }}>{stat.label}</p>
                   </div>
-                  <p style={{ marginTop: 4, fontSize: 16, fontWeight: 600, fontFamily: "var(--font-mono, monospace)", fontVariantNumeric: "tabular-nums", color: "var(--color-text)" }}>
+                  <p style={{ marginTop: 4, fontSize: 20, lineHeight: "28px", fontWeight: 500, fontFamily: "var(--font-mono, monospace)", fontVariantNumeric: "tabular-nums", letterSpacing: "var(--tracking-num)", color: "var(--color-text-strong)" }}>
                     {stat.value}
                   </p>
                 </div>
@@ -457,9 +440,9 @@ export function LiteratureOverview({
             </div>
           </section>
 
-          <section style={{ borderRadius: 8, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
-            <div style={{ borderBottom: "1px solid var(--color-border)", padding: "10px 16px" }}>
-              <h3 style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-secondary)", margin: 0 }}>
+          <section style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
+            <div style={{ borderBottom: "1px solid var(--color-border)", padding: "16px 20px" }}>
+              <h3 style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "var(--tracking-cn)", color: "var(--color-text-strong)", margin: 0 }}>
                 {t("evidence.lit.categories")}
               </h3>
             </div>
@@ -468,13 +451,17 @@ export function LiteratureOverview({
                 <span
                   key={key}
                   style={{
-                    borderRadius: 6,
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-bg)",
-                    padding: "6px 10px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    height: 24,
+                    borderRadius: 999,
+                    backgroundColor: "var(--color-bg-muted)",
+                    padding: "0 10px",
                     fontSize: 12,
-                    fontWeight: 500,
-                    color: "var(--color-text-strong)",
+                    lineHeight: "16px",
+                    fontWeight: 400,
+                    letterSpacing: "var(--tracking-cn)",
+                    color: "var(--color-text-secondary)",
                   }}
                 >
                   {categoryLabel(key)} · {count}
@@ -483,9 +470,9 @@ export function LiteratureOverview({
             </div>
           </section>
 
-          <section style={{ borderRadius: 8, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
-            <div style={{ borderBottom: "1px solid var(--color-border)", padding: "10px 16px" }}>
-              <h3 style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-secondary)", margin: 0 }}>
+          <section style={{ borderRadius: "var(--radius-card)", border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)" }}>
+            <div style={{ borderBottom: "1px solid var(--color-border)", padding: "16px 20px" }}>
+              <h3 style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, letterSpacing: "var(--tracking-cn)", color: "var(--color-text-strong)", margin: 0 }}>
                 {t("evidence.lit.reviewStatus")}
               </h3>
             </div>
@@ -509,32 +496,18 @@ export function LiteratureOverview({
               alignItems: "center",
               justifyContent: "space-between",
               gap: 12,
-              borderRadius: 8,
+              borderRadius: "var(--radius-card)",
               border: "1px solid var(--color-border)",
               backgroundColor: "var(--color-surface)",
-              padding: "12px 16px",
+              padding: "16px 20px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div
-                style={{
-                  display: "flex",
-                  height: 36,
-                  width: 36,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: 6,
-                  border: "1px solid var(--color-border)",
-                  color: "var(--color-primary-600)",
-                }}
-              >
-                <ListChecks style={{ width: 16, height: 16 }} />
-              </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <div>
-                <h2 style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--color-text-secondary)", margin: 0 }}>
+                <h2 style={{ fontSize: 20, lineHeight: "30px", fontWeight: 600, letterSpacing: "var(--tracking-title)", color: "var(--color-text-strong)", margin: 0 }}>
                   {t("evidence.lit.extractedFields")}
                 </h2>
-                <p style={{ marginTop: 2, fontSize: 13, color: "var(--color-text-secondary)" }}>
+                <p style={{ marginTop: 2, fontSize: 13, lineHeight: "19px", color: "var(--color-text-muted)" }}>
                   {t("evidence.lit.fieldCount", { count: detail.items.length })}
                 </p>
               </div>
@@ -549,18 +522,18 @@ export function LiteratureOverview({
                   cursor: "pointer",
                   alignItems: "center",
                   gap: 6,
-                  borderRadius: 6,
-                  border: "1px solid var(--color-primary-600)",
+                  borderRadius: 999,
+                  border: "1px solid var(--color-border-strong)",
                   backgroundColor: "transparent",
-                  padding: "0 12px",
+                  padding: "0 18px",
                   fontSize: 13,
                   fontWeight: 500,
-                  color: "var(--color-primary-600)",
+                  color: "var(--color-text)",
                   textDecoration: "none",
-                  transition: "background-color 0.15s",
+                  transition: "border-color 150ms ease-out",
                 }}
               >
-                <Languages style={{ width: 14, height: 14 }} />
+                <Languages style={{ width: 18, height: 18 }} />
                 {t("evidence.lit.compare")}
               </Link>
             )}

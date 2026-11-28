@@ -18,7 +18,6 @@ const zh: Record<EnKeys, string> = {
 
   // ── 任务流水线 ──
   "pipeline.title": "任务流水线",
-  "pipeline.description": "创建和管理文献处理任务——从文献采集到证据提取。",
   "pipeline.filter.all": "全部",
   "pipeline.filter.running": "运行中",
   "pipeline.filter.pending": "等待中",
@@ -158,11 +157,11 @@ const zh: Record<EnKeys, string> = {
 
   // ── 文献证据 ──
   "evidence.title": "文献证据",
-  "evidence.description": "按基因、变异、疾病或 PMID 检索和浏览文献级证据。",
+  "evidence.description": "按基因、变异、疾病或 PMID 查看文献级证据。",
 
   // ── 证据详情 ──
   "evidenceDetail.title": "文献详情",
-  "evidenceDetail.description": "查看文献元数据、证据分布及提取字段。",
+  "evidenceDetail.description": "文献元数据、证据分布与提取字段。",
   "evidenceDetail.compareTitle": "双语对照",
   "evidenceDetail.compareDescription":
     "并排查看原文与英文全文证据，支持分类高亮控制。",
@@ -322,7 +321,6 @@ const zh: Record<EnKeys, string> = {
 
   // ── 证据数据库 ──
   "evidenceDb.title": "证据数据库",
-  "evidenceDb.description": "按突变标识符浏览变异证据",
   
   // ── 证据数据库 — VariantIndexView ──
   "evidenceDb.class.pathogenic": "致病",
@@ -343,6 +341,12 @@ const zh: Record<EnKeys, string> = {
   "evidenceDb.language.ru": "俄语",
   "evidenceDb.language.unknown": "未知",
   "evidenceDb.clearAll": "清除全部",
+  "evidenceDb.clearSearch": "清除搜索",
+  "evidenceDb.summary.variants": "变异",
+  "evidenceDb.summary.groups": "证据组",
+  "evidenceDb.summary.sources": "文献",
+  "evidenceDb.summary.avg": "平均置信",
+  "evidenceDb.columns": "列",
   "evidenceDb.loadError": "加载变异数据失败，请重试。",
   "evidenceDb.empty.noVariants": "未找到变异",
   "evidenceDb.empty.adjustFilters": "请调整搜索条件",
@@ -489,7 +493,6 @@ const zh: Record<EnKeys, string> = {
 
   // ── 审计 ──
   "audit.title": "审计追踪",
-  "audit.description": "查看所有证据修正、状态变更和字段级编辑记录。",
 
   // ── 审计 — AuditView ──
   "audit.metric.total": "总事件数",
@@ -570,8 +573,8 @@ const zh: Record<EnKeys, string> = {
   "chat.agentPlaceholder": "向 Supervisor 提问…",
 
   // ── 对话 — WelcomeBlock ──
-  "chat.welcome.heading": "在 Lingua Seeker 中启动可追溯的证据工作流",
-  "chat.welcome.description": "选择下方快捷操作，或输入问题开始。",
+  "chat.welcome.heading": "开始证据工作流",
+  "chat.welcome.description": "选择一个入口，或直接输入问题。",
   "chat.welcome.pipeline.title": "运行证据流水线",
   "chat.welcome.pipeline.desc": "检索文献并为基因或变异提取结构化证据。",
   "chat.welcome.upload.title": "上传源文献",
@@ -848,7 +851,7 @@ const zh: Record<EnKeys, string> = {
   "nav.graphRag": "知识图谱",
   "graphRag.title": "知识图谱",
   "graphRag.description":
-    "基于 Neo4j 知识图谱，对术语基线与历史文献证据进行自然语言问答。",
+    "基于术语基线与文献证据的基因、疾病、变异关系。",
   "graphRag.questionLabel": "问题",
   "graphRag.questionPlaceholder": "例如：COL2A1 基因与哪些疾病相关？",
   "graphRag.exampleQuestion": "What diseases are associated with the COL2A1 gene?",

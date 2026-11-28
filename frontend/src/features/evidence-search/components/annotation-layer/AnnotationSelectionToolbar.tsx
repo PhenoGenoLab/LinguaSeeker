@@ -79,7 +79,7 @@ export function AnnotationSelectionToolbar({
           showSearch
           placeholder={t("annotation.addField")}
           size="small"
-          style={{ width: 160, fontSize: 11 }}
+          style={{ width: 160, fontSize: 12 }}
           disabled={assigningField}
           loading={assigningField}
           popupMatchSelectWidth={260}
@@ -95,7 +95,7 @@ export function AnnotationSelectionToolbar({
                     <span style={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: hex, flexShrink: 0 }} />
                   )}
                   <span style={{ fontWeight: 500 }}>{fieldType.label}</span>
-                  <span style={{ fontSize: 10, color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
+                  <span style={{ fontSize: 12, color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
                     {fieldType.fieldId}
                   </span>
                 </span>

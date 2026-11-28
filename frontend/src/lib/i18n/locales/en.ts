@@ -14,8 +14,6 @@ const en = {
 
   // ── Pipeline page ──
   "pipeline.title": "Task Pipeline",
-  "pipeline.description":
-    "Create and manage literature processing tasks — from acquisition to evidence extraction.",
   "pipeline.filter.all": "All",
   "pipeline.filter.running": "Running",
   "pipeline.filter.pending": "Pending",
@@ -161,15 +159,15 @@ const en = {
   // ── Evidence page ──
   "evidence.title": "Literature Evidence",
   "evidence.description":
-    "Search and explore literature-level evidence by gene, variant, disease, or PMID.",
+    "Literature-level evidence by gene, variant, disease, or PMID.",
 
   // ── Evidence detail ──
   "evidenceDetail.title": "Literature Detail",
   "evidenceDetail.description":
-    "Review literature metadata, evidence distribution, and extracted fields.",
+    "Metadata, evidence distribution, and extracted fields.",
   "evidenceDetail.compareTitle": "Bilingual Evidence",
   "evidenceDetail.compareDescription":
-    "Read original and English full-text evidence side by side with category highlight controls.",
+    "Original and English full text, side by side.",
 
   // ── Evidence Search — Form ──
   "evidence.search.heading": "Literature Evidence Search",
@@ -331,8 +329,6 @@ const en = {
 
   // ── Evidence DB page ──
   "evidenceDb.title": "Evidence Database",
-  "evidenceDb.description":
-    "Browse variant evidence organized by mutation identifier",
   
   // ── Evidence DB — VariantIndexView ──
   "evidenceDb.class.pathogenic": "Pathogenic",
@@ -353,6 +349,12 @@ const en = {
   "evidenceDb.language.ru": "Russian",
   "evidenceDb.language.unknown": "Unknown",
   "evidenceDb.clearAll": "Clear all",
+  "evidenceDb.clearSearch": "Clear search",
+  "evidenceDb.summary.variants": "variants",
+  "evidenceDb.summary.groups": "groups",
+  "evidenceDb.summary.sources": "sources",
+  "evidenceDb.summary.avg": "avg",
+  "evidenceDb.columns": "Columns",
   "evidenceDb.loadError": "Failed to load variant data. Please try again.",
   "evidenceDb.empty.noVariants": "No variants found",
   "evidenceDb.empty.adjustFilters": "Try adjusting your search filters",
@@ -508,8 +510,6 @@ const en = {
 
   // ── Audit page ──
   "audit.title": "Audit Trail",
-  "audit.description":
-    "Review all evidence corrections, status changes, and field-level edits.",
 
   // ── Audit — AuditView ──
   "audit.metric.total": "Total events",
@@ -590,10 +590,9 @@ const en = {
   "chat.agentPlaceholder": "Ask Supervisor…",
 
   // ── Chat — WelcomeBlock ──
-  "chat.welcome.heading":
-    "Start a traceable evidence workflow in Lingua Seeker",
+  "chat.welcome.heading": "Start an evidence workflow",
   "chat.welcome.description":
-    "Choose a quick action below, or type a question to get started.",
+    "Pick a starting point, or type a question.",
   "chat.welcome.pipeline.title": "Run evidence pipeline",
   "chat.welcome.pipeline.desc":
     "Search literature and extract structured evidence for a gene or variant.",

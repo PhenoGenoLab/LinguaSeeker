@@ -34,11 +34,13 @@ function badgeInlineStyle(level: ClassificationLevel): React.CSSProperties {
   return {
     display: "inline-flex",
     alignItems: "center",
-    borderRadius: 6,
+    height: 22,
+    borderRadius: 999,
     border: `1px solid ${color}40`,
-    padding: "4px 10px",
+    padding: "0 10px",
     fontSize: 12,
-    fontWeight: 600,
+    fontWeight: 500,
+    letterSpacing: 0,
     backgroundColor: `${color}18`,
     color: color,
   };
@@ -51,11 +53,13 @@ function chipInlineStyle(category?: string | null): React.CSSProperties {
   return {
     display: "inline-flex",
     alignItems: "center",
-    borderRadius: 4,
+    height: 18,
+    borderRadius: 999,
     border: `1px solid ${hex}40`,
-    padding: "2px 6px",
-    fontSize: 10,
+    padding: "0 8px",
+    fontSize: 12,
     fontWeight: 500,
+    letterSpacing: 0,
     fontFamily: "var(--font-mono)",
     backgroundColor: `${hex}14`,
     color: hex,
@@ -80,7 +84,7 @@ const embeddedCSS = `
 .vdv-main-grid {
   display: grid;
   gap: 24px;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 @media (min-width: 1024px) {
   .vdv-main-grid {
@@ -94,11 +98,12 @@ const embeddedCSS = `
   border-color: var(--color-border);
 }
 .vdv-lit-card:hover {
-  border-color: var(--color-primary-200);
-  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-light);
+  transform: translateY(-4px);
 }
 .vdv-lit-card:hover .vdv-lit-title {
-  color: var(--color-primary-700);
+  color: var(--color-primary-600);
 }
 .vdv-lit-card:hover .vdv-lit-chevron {
   color: var(--color-primary-600);
@@ -109,7 +114,7 @@ const embeddedCSS = `
 
 function ConfidenceRing({ value, size = 56 }: { value: number; size?: number }) {
   const pct = Math.round(value * 100);
-  const ringColor = pct >= 70 ? "#22C55E" : pct >= 40 ? "#FFB323" : "#FF4D6D";
+  const ringColor = pct >= 70 ? "#0da740" : pct >= 40 ? "#f59e0b" : "#d92d20";
   return (
     <div
       className="edb-ring"
@@ -151,18 +156,18 @@ function EvidenceItemCard({ item, t }: { item: EvidenceGroupItem; t: (key: strin
   const cat = item.category ?? (item.field_id.includes(".") ? item.field_id.split(".")[0] : null);
   const catHex = cat ? CATEGORY_COLORS[cat]?.hex ?? "#64748B" : "#64748B";
   const confidence = item.confidence ?? 0;
-  const confColor = confidence >= 0.7 ? "#16A34A" : confidence >= 0.4 ? "#D97706" : "#DC2626";
+  const confColor = confidence >= 0.7 ? "#077a30" : confidence >= 0.4 ? "#a15c07" : "#b42318";
 
   return (
     <div className="vdv-evidence-item" style={{
       display: "flex",
       alignItems: "flex-start",
       gap: 12,
-      borderRadius: 8,
-      border: "1px solid var(--color-bg-muted)",
+      borderRadius: "var(--radius-deco)",
+      border: "1px solid var(--color-border)",
       backgroundColor: "var(--color-surface)",
       padding: 12,
-      transition: "border-color 0.15s",
+      transition: "border-color 150ms ease-out",
     }}>
       {/* Category accent */}
       <div
@@ -211,7 +216,7 @@ function EvidenceItemCard({ item, t }: { item: EvidenceGroupItem; t: (key: strin
             </span>
           )}
         </div>
-        <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: "var(--color-text-secondary)" }}>
+        <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "var(--color-text-secondary)" }}>
           <span style={{ fontFamily: "var(--font-mono)" }}>{item.field_id}</span>
           <span>&middot;</span>
           <span style={{ fontWeight: 500, color: confColor }}>
@@ -250,7 +255,7 @@ function EvidenceCategoryPanel({
   if (catItems.length === 0) return null;
 
   return (
-    <div className="edb-card" style={{ borderRadius: 12, overflow: "hidden" }}>
+    <div className="edb-card" style={{ borderRadius: "var(--radius-card)", overflow: "hidden" }}>
       {/* Category header */}
       <div
         style={{
@@ -270,10 +275,10 @@ function EvidenceCategoryPanel({
             backgroundColor: hex,
           }}
         />
-        <h3 style={{ fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
+        <h3 style={{ fontSize: 16, lineHeight: "24px", fontWeight: 600, letterSpacing: "var(--tracking-title)", color: "var(--color-text-strong)", margin: 0 }}>
           <span style={{ fontFamily: "var(--font-mono)" }}>{category}</span>: {label}
         </h3>
-        <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--color-text-secondary)" }}>
+        <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--color-text-muted)" }}>
           {t("evidenceDb.detail.fieldCount", { count: String(catItems.length) })}
         </span>
       </div>
@@ -352,7 +357,7 @@ function LiteratureReferenceCard({
   t: (key: string, params?: Record<string, unknown>) => string;
 }) {
   const confidence = Math.round(reference.avgConfidence * 100);
-  const confColor = confidence >= 70 ? "#16A34A" : confidence >= 40 ? "#D97706" : "#DC2626";
+  const confColor = confidence >= 70 ? "#077a30" : confidence >= 40 ? "#a15c07" : "#b42318";
   const bilingualEntries = [...reference.bilingualItems.entries()].slice(0, 3);
 
   return (
@@ -363,11 +368,11 @@ function LiteratureReferenceCard({
         display: "flex",
         alignItems: "flex-start",
         gap: 12,
-        borderRadius: 8,
-        border: "1px solid var(--color-bg-muted)",
+        borderRadius: "var(--radius-deco)",
+        border: "1px solid var(--color-border)",
         backgroundColor: "var(--color-surface)",
-        padding: 12,
-        transition: "all 0.15s",
+        padding: 16,
+        transition: "transform 250ms ease-out, box-shadow 250ms ease-out, border-color 150ms ease-out",
         textDecoration: "none",
         color: "inherit",
       }}
@@ -407,7 +412,7 @@ function LiteratureReferenceCard({
           alignItems: "center",
           columnGap: 8,
           rowGap: 2,
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--color-text-secondary)",
         }}>
           {reference.pmid && (
@@ -438,7 +443,7 @@ function LiteratureReferenceCard({
                 border: "1px solid var(--color-error-border)",
                 backgroundColor: "var(--color-error-bg)",
                 padding: "2px 6px",
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 500,
                 color: "var(--color-error-text)",
               }}
@@ -465,7 +470,7 @@ function LiteratureReferenceCard({
             flexDirection: "column",
             gap: 6,
           }}>
-            <div style={{ display: "flex", gap: 8, fontSize: 10, fontWeight: 600, color: "var(--color-text-muted)", textTransform: "uppercase" }}>
+            <div style={{ display: "flex", gap: 8, fontSize: 12, fontWeight: 500, color: "var(--color-text-muted)" }}>
               <span style={{ flex: 1, color: "var(--color-blue-700)" }}>{t("evidenceDb.detail.original")}</span>
               <span style={{ flex: 1, color: "var(--color-purple-700)" }}>{t("evidenceDb.detail.translatedLabel")}</span>
             </div>
@@ -478,7 +483,7 @@ function LiteratureReferenceCard({
               />
             ))}
             {reference.bilingualItems.size > 3 && (
-              <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>
+              <span style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
                 +{reference.bilingualItems.size - 3} more&hellip;
               </span>
             )}
@@ -540,7 +545,7 @@ export function VariantDetailView({
           display: "flex",
           alignItems: "center",
           gap: 12,
-          borderRadius: 12,
+          borderRadius: "var(--radius-card)",
           border: "1px solid var(--color-error-border)",
           backgroundColor: "var(--color-error-bg)",
           padding: 16,
@@ -555,7 +560,6 @@ export function VariantDetailView({
   }
 
   const { entry, literature, reconciledItems, quality } = detail;
-  const borderColor = classificationColor(entry.classificationLevel);
 
   const categoriesWithItems = [
     ...new Set(
@@ -570,7 +574,7 @@ export function VariantDetailView({
     .sort() as string[];
 
   return (
-    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <style>{embeddedCSS}</style>
 
       {/* Back navigation */}
@@ -581,24 +585,22 @@ export function VariantDetailView({
           display: "inline-flex",
           alignItems: "center",
           gap: 6,
-          fontSize: 14,
+          fontSize: 13,
           color: "var(--color-text-secondary)",
           textDecoration: "none",
-          transition: "color 0.15s",
+          transition: "color 150ms ease-out",
         }}
       >
         <ArrowLeft style={{ width: 16, height: 16 }} />
         {t("evidenceDb.detail.back")}
       </Link>
 
-      {/* Variant Hero */}
+      {/* Variant summary */}
       <section
         className="edb-hero"
         style={{
-          borderRadius: 8,
+          borderRadius: "var(--radius-card)",
           border: "1px solid var(--color-border)",
-          borderLeftColor: borderColor,
-          borderLeftWidth: 4,
           overflow: "hidden",
         }}
       >
@@ -609,9 +611,11 @@ export function VariantDetailView({
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
                 <h1 style={{
                   fontFamily: "var(--font-mono)",
-                  fontSize: 20,
-                  fontWeight: 700,
-                  color: "var(--color-text)",
+                  fontSize: 28,
+                  lineHeight: "36px",
+                  fontWeight: 600,
+                  letterSpacing: "var(--tracking-num)",
+                  color: "var(--color-text-strong)",
                   margin: 0,
                 }}>
                   {entry.gene}
@@ -622,8 +626,9 @@ export function VariantDetailView({
               </div>
               <p style={{
                 fontFamily: "var(--font-mono)",
-                fontSize: 18,
-                color: "var(--color-text-strong)",
+                fontSize: 16,
+                lineHeight: "24px",
+                color: "var(--color-text-secondary)",
                 marginBottom: 4,
                 margin: 0,
                 paddingBottom: 4,
@@ -671,25 +676,25 @@ export function VariantDetailView({
                 rowGap: 4,
               }}>
                 <div>
-                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 18, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
+                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 20, lineHeight: "28px", fontWeight: 500, fontVariantNumeric: "tabular-nums", letterSpacing: "var(--tracking-num)", color: "var(--color-text-strong)", margin: 0 }}>
                     {entry.literatureCount}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: 0 }}>{labels.literature}</p>
                 </div>
                 <div>
-                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 18, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
+                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 20, lineHeight: "28px", fontWeight: 500, fontVariantNumeric: "tabular-nums", letterSpacing: "var(--tracking-num)", color: "var(--color-text-strong)", margin: 0 }}>
                     {entry.fieldCount}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: 0 }}>{labels.evidenceFields}</p>
                 </div>
                 <div>
-                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 18, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
+                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 20, lineHeight: "28px", fontWeight: 500, fontVariantNumeric: "tabular-nums", letterSpacing: "var(--tracking-num)", color: "var(--color-text-strong)", margin: 0 }}>
                     {formatCoverageCount(quality.coverage)}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: 0 }}>{labels.coverage}</p>
                 </div>
                 <div>
-                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 18, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
+                  <p style={{ fontFamily: "var(--font-mono)", fontSize: 20, lineHeight: "28px", fontWeight: 500, fontVariantNumeric: "tabular-nums", letterSpacing: "var(--tracking-num)", color: "var(--color-text-strong)", margin: 0 }}>
                     {quality.reviewProgress.reviewed}/{quality.reviewProgress.total}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: 0 }}>{labels.reviewed}</p>
@@ -707,9 +712,11 @@ export function VariantDetailView({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{
               fontFamily: "var(--font-display)",
-              fontSize: 18,
-              fontWeight: 500,
-              color: "var(--color-text)",
+              fontSize: 20,
+              lineHeight: "30px",
+              fontWeight: 600,
+              letterSpacing: "var(--tracking-title)",
+              color: "var(--color-text-strong)",
               margin: 0,
             }}>
               {t("evidenceDb.detail.evidenceFields")}
@@ -721,8 +728,8 @@ export function VariantDetailView({
 
           {categoriesWithItems.length === 0 ? (
             <div style={{
-              borderRadius: 12,
-              border: "1px dashed var(--color-text-muted)",
+              borderRadius: "var(--radius-card)",
+              border: "1px dashed var(--color-border-strong)",
               padding: "48px 0",
               textAlign: "center",
             }}>
@@ -750,9 +757,11 @@ export function VariantDetailView({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{
               fontFamily: "var(--font-display)",
-              fontSize: 18,
-              fontWeight: 500,
-              color: "var(--color-text)",
+              fontSize: 20,
+              lineHeight: "30px",
+              fontWeight: 600,
+              letterSpacing: "var(--tracking-title)",
+              color: "var(--color-text-strong)",
               margin: 0,
             }}>
               {t("evidenceDb.detail.references")}
@@ -764,8 +773,8 @@ export function VariantDetailView({
 
           {literature.length === 0 ? (
             <div style={{
-              borderRadius: 12,
-              border: "1px dashed var(--color-text-muted)",
+              borderRadius: "var(--radius-card)",
+              border: "1px dashed var(--color-border-strong)",
               padding: "48px 0",
               textAlign: "center",
             }}>

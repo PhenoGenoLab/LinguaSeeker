@@ -4,7 +4,7 @@ import { PipelineStatusView } from "@/features/pipeline";
 export function PipelineRunPage() {
   const { runId } = useParams<{ runId: string }>();
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div className="page-stack">
       <PipelineStatusView runId={runId!} />
     </div>
   );

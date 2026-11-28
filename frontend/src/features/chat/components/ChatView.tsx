@@ -31,6 +31,14 @@ import type { WelcomeAction } from "./WelcomeBlock";
 import type { PipelineSummarySlots } from "./forms";
 import { isPdfFile } from "./forms";
 
+function persistQueuePreference(next: boolean) {
+  try {
+    window.localStorage.setItem("chat.taskQueueOpen", next ? "1" : "0");
+  } catch {
+    // Storage quota or sandboxed env — silently ignore.
+  }
+}
+
 // ─── Main ChatView ─────────────────────────────────────────────────────
 
 export function ChatView({ processingRunId, sessionId }: ChatViewProps) {
@@ -61,25 +69,29 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
       titleRefreshTimersRef.current = [];
     };
   }, []);
-  const toggleTaskQueue = useCallback(() => {
-    setTaskQueueOpen((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(
-          "chat.taskQueueOpen",
-          next ? "1" : "0",
-        );
-      } catch {
-        // Storage quota or sandboxed env — silently ignore.
-      }
-      return next;
-    });
-  }, []);
+  const [convCollapsed, setConvCollapsed] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 768,
+  );
 
-  const [convCollapsed, setConvCollapsed] = useState(false);
+
+  const toggleTaskQueue = useCallback(() => {
+    const next = !taskQueueOpen;
+    setTaskQueueOpen(next);
+    persistQueuePreference(next);
+    // On narrow screens the two panels are overlays; keep only one open.
+    if (next && window.innerWidth < 1024) {
+      setConvCollapsed(true);
+    }
+  }, [taskQueueOpen]);
+
   const toggleConv = useCallback(() => {
-    setConvCollapsed((prev) => !prev);
-  }, []);
+    const opening = convCollapsed;
+    setConvCollapsed(!opening);
+    if (opening && window.innerWidth < 1024) {
+      setTaskQueueOpen(false);
+      persistQueuePreference(false);
+    }
+  }, [convCollapsed]);
 
   // ── Session & conversation management ──
   // clearSessionUI is called asynchronously inside Modal.confirm's onOk,
@@ -437,10 +449,12 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
       <div style={{ display: "flex", height: "100%", overflow: "hidden", backgroundColor: "var(--color-surface)" }}>
         {/* Conversation list (clipped) */}
         <div
+          className="chat-conv-list"
+          data-collapsed={convCollapsed}
           style={{
             width: convCollapsed ? 0 : 240,
             overflow: "hidden",
-            transition: "width 200ms ease",
+            transition: "width 200ms ease-out",
             height: "100%",
             flexShrink: 0,
           }}
@@ -497,8 +511,8 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
               alignItems: "center",
               justifyContent: "flex-end",
               gap: 8,
-              borderBottom: "1px solid var(--color-bg-muted)",
-              padding: "6px 16px",
+              borderBottom: "1px solid var(--color-border)",
+              padding: "8px 24px",
             }}
           >
             <button
@@ -511,21 +525,9 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
               className="cv-tq-btn"
               style={
                 taskQueueOpen
-                  ? { borderColor: "var(--color-primary-600)", color: "var(--color-primary-600)" }
+                  ? { backgroundColor: "var(--color-bg-muted)", color: "var(--color-text)" }
                   : { color: "var(--color-text-secondary)" }
               }
-              onMouseEnter={(e) => {
-                if (!taskQueueOpen) {
-                  e.currentTarget.style.backgroundColor = "var(--color-bg-muted)";
-                  e.currentTarget.style.color = "var(--color-code-text)";
-                }
-              }}
-              onMouseLeave={(e) => {
-                if (!taskQueueOpen) {
-                  e.currentTarget.style.backgroundColor = "";
-                  e.currentTarget.style.color = "var(--color-text-secondary)";
-                }
-              }}
             >
               <ListChecks style={{ width: 14, height: 14 }} aria-hidden />
               <span>{t("chat.taskQueue")}</span>
@@ -549,7 +551,7 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
               )}
               <Sender
                 ref={senderRef}
-                style={{ borderTop: "1px solid var(--color-bg-muted)", padding: 16 }}
+                style={{ borderTop: "1px solid var(--color-border)", padding: 16 }}
                 loading={isRequesting || isPreparingResponse}
                 onCancel={() => {
                   // Cancel via the provider's own AbortController for

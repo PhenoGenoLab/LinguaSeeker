@@ -78,11 +78,13 @@ export function EntityDetailDrawer({ node, open, onClose }: EntityDetailDrawerPr
           <Descriptions
             column={1}
             size="small"
-            labelStyle={{
-              fontWeight: 500,
-              color: "var(--color-text-secondary)",
-              fontSize: 12,
-              width: 96,
+            styles={{
+              label: {
+                fontWeight: 500,
+                color: "var(--color-text-secondary)",
+                fontSize: 12,
+                width: 96,
+              },
             }}
           >
             <Descriptions.Item label={t("graphRag.detailType")}>
@@ -114,11 +116,13 @@ export function EntityDetailDrawer({ node, open, onClose }: EntityDetailDrawerPr
               column={1}
               size="small"
               bordered
-              labelStyle={{
-                fontWeight: 500,
-                color: "var(--color-text-secondary)",
-                fontSize: 12,
-                width: 140,
+              styles={{
+                label: {
+                  fontWeight: 500,
+                  color: "var(--color-text-secondary)",
+                  fontSize: 12,
+                  width: 140,
+                },
               }}
             >
               {properties.map(([key, value]) => (

@@ -98,7 +98,7 @@ export function TraceComparisonPanel({ trace }: { trace: EvidenceTrackTrace | nu
         }}
       >
         <div>
-          <p style={{ fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-muted)", margin: 0 }}>
+          <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-text-muted)", margin: 0 }}>
             {t("evidence.compare.original")}
           </p>
           <p style={{ marginTop: 4, wordBreak: "break-word", fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--color-text-strong)", margin: "4px 0 0" }}>
@@ -106,7 +106,7 @@ export function TraceComparisonPanel({ trace }: { trace: EvidenceTrackTrace | nu
           </p>
         </div>
         <div>
-          <p style={{ fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-muted)", margin: 0 }}>
+          <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-text-muted)", margin: 0 }}>
             {t("evidence.compare.translated")}
           </p>
           <p style={{ marginTop: 4, wordBreak: "break-word", fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--color-text-strong)", margin: "4px 0 0" }}>
@@ -117,7 +117,7 @@ export function TraceComparisonPanel({ trace }: { trace: EvidenceTrackTrace | nu
 
       <div className="bc-compare-grid">
         <section>
-          <h4 style={{ marginBottom: 8, fontSize: 12, fontWeight: 500, textTransform: "uppercase", color: "var(--color-text-muted)", margin: "0 0 8px" }}>
+          <h4 style={{ marginBottom: 8, fontSize: 13, lineHeight: "19px", fontWeight: 500, color: "var(--color-text-secondary)", margin: "0 0 8px" }}>
             {t("evidence.compare.originalLabel")}
           </h4>
           <EvidenceHighlightText
@@ -127,7 +127,7 @@ export function TraceComparisonPanel({ trace }: { trace: EvidenceTrackTrace | nu
           />
         </section>
         <section>
-          <h4 style={{ marginBottom: 8, fontSize: 12, fontWeight: 500, textTransform: "uppercase", color: "var(--color-text-muted)", margin: "0 0 8px" }}>
+          <h4 style={{ marginBottom: 8, fontSize: 13, lineHeight: "19px", fontWeight: 500, color: "var(--color-text-secondary)", margin: "0 0 8px" }}>
             {t("evidence.compare.translatedLabel")}
           </h4>
           <EvidenceHighlightText
@@ -156,7 +156,7 @@ function EvidenceSelector({
   const activeId = selectedEvidenceId ?? detail.items[0]?.canonical_evidence_id ?? null;
   return (
     <div style={{ borderRadius: 6, border: "1px solid var(--color-border)", backgroundColor: "var(--color-surface)", padding: 12 }}>
-      <p style={{ fontSize: 10, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-muted)", margin: 0 }}>
+      <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-text-muted)", margin: 0 }}>
         {t("evidence.compare.itemLabel")}
       </p>
       <select

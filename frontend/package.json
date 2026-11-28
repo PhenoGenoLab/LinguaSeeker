@@ -1,6 +1,6 @@
 {
   "name": "lingua-seeker-frontend",
-  "version": "1.2.9",
+  "version": "1.3.0",
   "private": true,
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:node": "rm -rf .test-build && tsc -p tsconfig.test.json && node --test .test-build/tests/**/*.test.js",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "dependencies": {
     "@ant-design/x": "^2.7.0",
@@ -32,6 +33,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^20.14.0",

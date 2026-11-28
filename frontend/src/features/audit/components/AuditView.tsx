@@ -296,7 +296,7 @@ const SAMPLE_EVENTS: ReviewAuditEventResponse[] = [
   // ── Latest batch 2026-07-30 ─────────────────────────────────────────
   extractionEvent("1b2c3d4e-5f60-4771-ff8c-718293a4b5c6", "ce-0015-TTR-pathogenic", "45678901", "2026-07-30T01:45:00Z"),
   {
-    review_event_id: "2c3d4e5f-6071-4882-009d-8293a4b5c6d7",
+    review_event_id: "2c3d4e5f-6071-4882-009d-8293a4b5c6d8",
     canonical_evidence_id: "ce-0015-TTR-pathogenic",
     reviewer_id: REVIEWERS[1],
     target_type: "evidence_item",
@@ -379,27 +379,43 @@ export function AuditView() {
   }, [effectiveEvents]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Filters */}
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+      {/* Filters + compact event metrics */}
       <section
         style={{
-          borderRadius: 12,
-          border: "1px solid var(--color-primary-300)",
-          borderLeft: "4px solid var(--color-primary-600)",
+          borderRadius: "var(--radius-panel)",
+          border: "1px solid var(--color-border)",
           backgroundColor: "var(--color-surface)",
-          boxShadow: "0 8px 24px rgba(8, 145, 178, 0.08)",
           overflow: "hidden",
         }}
       >
         <div
           style={{
-            padding: "16px 18px 0",
-            color: "var(--color-text-strong)",
-            fontSize: 18,
-            fontWeight: 700,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            gap: 6,
+            borderBottom: "1px solid var(--color-border)",
+            padding: "10px 20px",
+            fontFamily: "var(--font-mono)",
+            fontSize: 12,
+            lineHeight: "16px",
+            letterSpacing: "var(--tracking-num)",
+            color: "var(--color-text-muted)",
           }}
         >
-          {t("audit.filters.title")}
+          <span>
+            <strong style={{ color: "var(--color-text-strong)", fontWeight: 600 }}>
+              {stats.total}
+            </strong>{" "}
+            {t("audit.metric.total")}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>{t("audit.metric.approved")} {stats.approved}</span>
+          <span aria-hidden="true">·</span>
+          <span>{t("audit.metric.corrected")} {stats.corrected}</span>
+          <span aria-hidden="true">·</span>
+          <span>{t("audit.metric.rejected")} {stats.rejected}</span>
         </div>
 
         <Flex
@@ -407,33 +423,30 @@ export function AuditView() {
           align="center"
           wrap="wrap"
           justify="space-between"
-          style={{ padding: "14px 18px 16px" }}
+          style={{ padding: "12px 20px" }}
         >
-          <Flex gap={12} align="center" wrap="wrap" style={{ flex: 1, minWidth: 320 }}>
+          <Flex gap={12} align="center" wrap="wrap" style={{ flex: 1, minWidth: 280 }}>
             <Segmented
-              size="large"
               value={statusFilter}
               onChange={(val) => setStatusFilter(val as StatusFilter)}
               options={STATUS_FILTERS}
             />
             <Input
-              size="large"
               placeholder={t("audit.searchPh")}
               prefix={<Search style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: "1 1 320px", maxWidth: 460, minWidth: 260 }}
+              style={{ flex: "1 1 260px", maxWidth: 420, minWidth: 220 }}
               allowClear
             />
             {filtered.length < effectiveEvents.length && (
-              <Typography.Text type="secondary" style={{ fontSize: 13, fontWeight: 500 }}>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {t("audit.showing", { count: filtered.length, total: effectiveEvents.length })}
               </Typography.Text>
             )}
           </Flex>
           <Button
-            size="large"
-            icon={<ClipboardCheck style={{ width: 16, height: 16 }} />}
+            icon={<ClipboardCheck style={{ width: 18, height: 18 }} />}
             onClick={() => setReviewDrawerOpen(true)}
           >
             {t("audit.reviewEvidence")}
@@ -441,59 +454,23 @@ export function AuditView() {
         </Flex>
       </section>
 
-      {/* Summary stats */}
+      {/* Table */}
       <section
         style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-          gap: 0,
+          borderRadius: "var(--radius-panel)",
           border: "1px solid var(--color-border)",
-          borderRadius: 8,
-          backgroundColor: "var(--color-bg)",
-          padding: "8px 10px",
+          backgroundColor: "var(--color-surface)",
+          padding: "8px 24px 16px",
+          minWidth: 0,
         }}
       >
-        {[
-          { label: t("audit.metric.total"), value: stats.total },
-          { label: t("audit.metric.approved"), value: stats.approved },
-          { label: t("audit.metric.corrected"), value: stats.corrected },
-          { label: t("audit.metric.rejected"), value: stats.rejected },
-        ].map((item, index) => (
-          <div
-            key={item.label}
-            style={{
-              display: "flex",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              gap: 10,
-              padding: "6px 10px",
-              borderRight: index < 3 ? "1px solid var(--color-border)" : "none",
-            }}
-          >
-            <span style={{ color: "var(--color-text-secondary)", fontSize: 12, fontWeight: 500 }}>
-              {item.label}
-            </span>
-            <span
-              style={{
-                color: "var(--color-text-secondary)",
-                fontFamily: "var(--font-mono)",
-                fontSize: 14,
-                fontWeight: 500,
-              }}
-            >
-              {item.value}
-            </span>
-          </div>
-        ))}
+        <AuditEventTable
+          events={filtered}
+          loading={isLoading}
+          onRowClick={setSelectedEvent}
+          onQuickReview={handleQuickReview}
+        />
       </section>
-
-      {/* Table */}
-      <AuditEventTable
-        events={filtered}
-        loading={isLoading}
-        onRowClick={setSelectedEvent}
-        onQuickReview={handleQuickReview}
-      />
 
       {/* Detail drawer */}
       <AuditEventDetailDrawer

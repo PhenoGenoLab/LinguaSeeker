@@ -32,7 +32,7 @@ function TargetField({
     <label style={{ display: "grid", gap: 4 }}>
       <span
         style={{
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 600,
           color: "var(--color-text-secondary)",
         }}
@@ -99,9 +99,8 @@ export function ChatUploadTaskCard({
         maxWidth: 520,
         overflow: "hidden",
         border: "1px solid var(--color-border)",
-        borderRadius: 8,
+        borderRadius: "var(--radius-deco)",
         backgroundColor: "var(--color-surface)",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
       }}
     >
       <div
@@ -258,7 +257,7 @@ export function ChatUploadTaskCard({
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--color-text-muted)",
           }}
         >

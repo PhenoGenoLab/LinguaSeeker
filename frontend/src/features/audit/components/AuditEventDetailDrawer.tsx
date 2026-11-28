@@ -28,7 +28,7 @@ export function AuditEventDetailDrawer({
       onClose={onClose}
       styles={{ body: { padding: "16px 24px" }, wrapper: { width: 480 } }}
     >
-      <Descriptions column={1} size="small" labelStyle={{ fontWeight: 500, color: "var(--color-text-secondary)", fontSize: 12 }}>
+      <Descriptions column={1} size="small" styles={{ label: { fontWeight: 500, color: "var(--color-text-secondary)", fontSize: 12 } }}>
         <Descriptions.Item label={t("audit.detail.eventId")}>
           <Typography.Text copyable style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
             {event.review_event_id}
@@ -117,7 +117,7 @@ export function AuditEventDetailDrawer({
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {delta.old_value && (
                     <div style={{ fontSize: 12 }}>
-                      <Typography.Text type="secondary" style={{ fontSize: 11, marginRight: 6 }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 12, marginRight: 6 }}>
                         −
                       </Typography.Text>
                       <Typography.Text
@@ -133,7 +133,7 @@ export function AuditEventDetailDrawer({
                   )}
                   {delta.new_value && (
                     <div style={{ fontSize: 12 }}>
-                      <Typography.Text type="secondary" style={{ fontSize: 11, marginRight: 6 }}>
+                      <Typography.Text type="secondary" style={{ fontSize: 12, marginRight: 6 }}>
                         +
                       </Typography.Text>
                       <Typography.Text

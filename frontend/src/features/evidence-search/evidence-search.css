@@ -240,9 +240,9 @@
 .edb-detail-error {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid #fecaca;
-  background: linear-gradient(to bottom right, #fef2f2, #fff);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-error-border);
+  background: var(--color-error-bg);
   padding: 56px 24px;
   text-align: center;
 }
@@ -258,13 +258,13 @@
   }
 }
 .edb-overview-meta-cell {
-  border-bottom: 1px solid var(--color-bg-muted);
+  border-bottom: 1px solid var(--color-border);
   padding: 16px 20px;
 }
 @media (min-width: 768px) {
   .edb-overview-meta-cell {
     border-bottom: none;
-    border-right: 1px solid var(--color-bg-muted);
+    border-right: 1px solid var(--color-border);
   }
   .edb-overview-meta-cell:last-child {
     border-right: none;
@@ -272,7 +272,7 @@
 }
 .edb-overview-layout {
   display: grid;
-  gap: 20px;
+  gap: 12px;
 }
 @media (min-width: 1024px) {
   .edb-overview-layout {
@@ -280,26 +280,29 @@
   }
 }
 .edb-coverage-stat-cell {
-  padding: 16px;
+  padding: 16px 20px;
 }
 .edb-coverage-stat-cell:nth-child(odd) {
-  border-right: 1px solid var(--color-bg-muted);
+  border-right: 1px solid var(--color-border);
 }
 .edb-coverage-stat-cell:nth-child(-n+2) {
-  border-bottom: 1px solid var(--color-bg-muted);
+  border-bottom: 1px solid var(--color-border);
 }
 .edb-evidence-card {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--radius-deco);
   border: 1px solid var(--color-border);
   background: var(--color-card-bg);
-  box-shadow: 0 1px 2px 0 rgba(0,0,0,0.05);
-  transition: all 0.15s;
+  transition:
+    transform 250ms ease-out,
+    box-shadow 250ms ease-out,
+    border-color 150ms ease-out;
 }
 .edb-evidence-card:hover {
-  border-color: var(--color-primary-200, #a5f3fc);
-  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-light);
+  transform: translateY(-4px);
 }
 .edb-evidence-card:hover .edb-evidence-card-accent {
   opacity: 1;
@@ -362,20 +365,17 @@
 }
 .edb-table-row {
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 150ms ease-out;
 }
 .edb-table-row:hover {
-  background: linear-gradient(to right, var(--color-highlight), transparent);
+  background: var(--color-bg-muted);
 }
 .edb-table-row:focus-visible {
-  outline: 2px solid var(--color-primary-500, #06b6d4);
+  outline: 2px solid var(--color-primary);
   outline-offset: -2px;
 }
 .edb-table-row:hover .edb-row-title {
-  color: var(--color-primary-700, #0e7490);
-}
-.edb-table-row:hover .edb-row-icon {
-  transform: scale(1.05);
+  color: var(--color-primary-600);
 }
 
 /* ── EvidenceTableSkeleton ── */
@@ -392,4 +392,15 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+}
+
+/* Desktop evidence table header: same rules as every other table. */
+.edb-th {
+  padding: 10px 16px;
+  text-align: left;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-cn);
+  color: var(--color-text-muted);
 }

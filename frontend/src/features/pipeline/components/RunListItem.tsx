@@ -182,7 +182,7 @@ export function RunListItem({ run, index }: RunListItemProps) {
                 display: "flex",
                 alignItems: "center",
                 gap: 12,
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--color-text-secondary)",
               }}
             >
@@ -197,7 +197,7 @@ export function RunListItem({ run, index }: RunListItemProps) {
                 style={{
                   marginLeft: "auto",
                   fontFamily: "var(--font-mono, monospace)",
-                  fontSize: 10,
+                  fontSize: 12,
                   fontVariantNumeric: "tabular-nums",
                   color: "var(--color-text-muted)",
                 }}

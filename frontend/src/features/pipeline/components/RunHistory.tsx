@@ -15,23 +15,23 @@ const PAGE_SIZE = 20;
 
 const paginationCSS = `
 .rh-page-btn:hover {
-  background-color: var(--color-bg);
+  background-color: var(--color-bg-muted);
 }
 .rh-page-jump-input {
   width: 48px;
   height: 36px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border-strong);
   text-align: center;
   font-size: 13px;
   font-family: var(--font-mono);
   color: var(--color-text-strong);
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 150ms ease-out;
 }
 .rh-page-jump-input:focus {
-  border-color: var(--color-primary-600);
-  box-shadow: 0 0 0 2px var(--color-primary-100, rgba(8,145,178,0.15));
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-100);
 }
 .rh-page-jump-input::placeholder {
   color: var(--color-text-muted);
@@ -83,10 +83,9 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     <section
       className={className}
       style={{
-        borderRadius: 12,
+        borderRadius: "var(--radius-panel)",
         border: "1px solid var(--color-border)",
         backgroundColor: "var(--color-surface)",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
       }}
     >
       <style>{paginationCSS}</style>
@@ -94,23 +93,34 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        borderBottom: "1px solid var(--color-bg-muted)",
-        padding: "14px 20px",
+        gap: 16,
+        borderBottom: "1px solid var(--color-border)",
+        padding: "20px 28px",
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Activity style={{ width: 16, height: 16, color: "var(--color-primary-600)" }} aria-hidden />
-          <h2 style={{ fontSize: 14, fontWeight: 600, letterSpacing: "-0.01em", color: "var(--color-text)", margin: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          <h2 style={{
+            fontSize: 20,
+            lineHeight: "30px",
+            fontWeight: 600,
+            letterSpacing: "var(--tracking-title)",
+            color: "var(--color-text-strong)",
+            margin: 0,
+          }}>
             {t("pipeline.history.title")}
           </h2>
           {!isLoading && (
             <span style={{
-              borderRadius: 9999,
+              display: "inline-flex",
+              height: 20,
+              alignItems: "center",
+              borderRadius: 999,
               backgroundColor: "var(--color-bg-muted)",
-              padding: "2px 8px",
+              padding: "0 8px",
               fontFamily: "var(--font-mono)",
-              fontSize: 10,
+              fontSize: 12,
               fontVariantNumeric: "tabular-nums",
-              color: "var(--color-text-strong)",
+              letterSpacing: "var(--tracking-num)",
+              color: "var(--color-text-secondary)",
             }}>
               {total}
             </span>
@@ -118,21 +128,21 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         </div>
         <Button
           type="text"
-          size="small"
           onClick={() => refetch()}
           loading={isFetching && !isLoading}
           aria-label={t("pipeline.history.refreshAria")}
+          style={{ color: "var(--color-text-secondary)" }}
         >
-          <RefreshCcw style={{ width: 14, height: 14 }} />
+          <RefreshCcw style={{ width: 18, height: 18 }} />
           {t("pipeline.history.refresh")}
         </Button>
       </header>
 
       {/* Search bar */}
-      <div style={{ padding: "12px 20px 0" }}>
+      <div style={{ padding: "20px 28px 0" }}>
         <Input
           placeholder={t("pipeline.history.searchPlaceholder")}
-          prefix={<Search style={{ width: 14, height: 14, color: "var(--color-text-muted)" }} />}
+          prefix={<Search style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />}
           suffix={
             search ? (
               <button
@@ -159,7 +169,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         />
       </div>
 
-      <div style={{ padding: 12 }}>
+      <div style={{ padding: "20px 28px 28px" }}>
         {isLoading ? (
           <RunHistorySkeleton t={t} />
         ) : error ? (
@@ -196,9 +206,10 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
                     display: "flex",
                     width: 36,
                     height: 36,
+                    flexShrink: 0,
                     alignItems: "center",
                     justifyContent: "center",
-                    borderRadius: 8,
+                    borderRadius: 999,
                     border: !canPrev ? "1px solid var(--color-bg-muted)" : "1px solid var(--color-border)",
                     fontSize: 14,
                     color: !canPrev ? "var(--color-text-muted)" : "var(--color-text-strong)",
@@ -228,14 +239,15 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
                         display: "flex",
                         width: 36,
                         height: 36,
+                        flexShrink: 0,
                         alignItems: "center",
                         justifyContent: "center",
-                        borderRadius: 8,
-                        border: isActive ? "1px solid var(--color-primary-600)" : "1px solid var(--color-border)",
+                        borderRadius: 999,
+                        border: isActive ? "1px solid var(--color-solid)" : "1px solid var(--color-border)",
                         fontSize: 14,
                         fontWeight: 500,
-                        backgroundColor: isActive ? "var(--color-primary-600)" : "var(--color-surface)",
-                        color: isActive ? "var(--color-surface)" : "var(--color-text-strong)",
+                        backgroundColor: isActive ? "var(--color-solid)" : "var(--color-surface)",
+                        color: isActive ? "var(--color-solid-text)" : "var(--color-text-strong)",
                         cursor: "pointer",
                         transition: "background-color 0.15s",
                       }}
@@ -270,9 +282,10 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
                     display: "flex",
                     width: 36,
                     height: 36,
+                    flexShrink: 0,
                     alignItems: "center",
                     justifyContent: "center",
-                    borderRadius: 8,
+                    borderRadius: 999,
                     border: !canNext ? "1px solid var(--color-bg-muted)" : "1px solid var(--color-border)",
                     fontSize: 14,
                     color: !canNext ? "var(--color-text-muted)" : "var(--color-text-strong)",

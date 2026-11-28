@@ -139,14 +139,13 @@ export function EvidenceHighlightText({
 
   return (
     <div style={{
-      borderRadius: 8,
+      borderRadius: "var(--radius-card)",
       border: "1px solid var(--color-border)",
       backgroundColor: "var(--color-surface)",
       padding: 16,
       fontSize: 14,
       lineHeight: "28px",
       color: "var(--color-code-text)",
-      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
     }}>
       <div style={{ marginBottom: 12, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12, color: "var(--color-text-secondary)" }}>
         {label && (

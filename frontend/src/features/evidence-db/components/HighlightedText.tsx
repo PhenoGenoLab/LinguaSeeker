@@ -18,7 +18,7 @@ function markInlineStyle(category?: string | null, selected?: boolean): React.CS
     borderRadius: 2,
     padding: "0 2px",
     cursor: "help",
-    transition: "all 0.15s",
+    transition: "color 150ms ease-out, box-shadow 150ms ease-out",
   };
   if (selected) {
     base.boxShadow = `0 0 0 2px var(--color-primary-500), 0 0 0 3px white, 0 0 0 1px ${hex}60`;

@@ -63,7 +63,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
 
   if (isLoading) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <PageHeader
           title={t("pipeline.status.title")}
           description={
@@ -91,9 +91,9 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
         />
         <div
           style={{
-            borderRadius: 12,
-            border: "1px dashed var(--color-border)",
-            backgroundColor: "var(--color-card-bg)",
+            borderRadius: "var(--radius-card)",
+            border: "1px dashed var(--color-border-strong)",
+            backgroundColor: "var(--color-surface)",
             padding: 24,
           }}
         >
@@ -113,7 +113,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
 
   if (error) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <PageHeader
           title={t("pipeline.status.title")}
           description={
@@ -122,7 +122,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
         />
         <div
           style={{
-            borderRadius: 8,
+            borderRadius: "var(--radius-card)",
             border: "1px solid var(--color-error-border)",
             backgroundColor: "var(--color-error-bg)",
             padding: 24,
@@ -144,7 +144,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
   if (!data) return null;
 
   return (
-    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <PageHeader
         title={t("pipeline.status.title")}
         description={
@@ -163,7 +163,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
               {runId}
             </code>
             {isFetching && isLive && (
-              <span style={{ fontSize: 11, color: "var(--color-text-muted)" }}>{t("pipeline.status.syncing")}</span>
+              <span style={{ fontSize: 12, color: "var(--color-text-muted)" }}>{t("pipeline.status.syncing")}</span>
             )}
           </span>
         }
@@ -205,10 +205,10 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
         style={{
           display: "flex",
           justifyContent: "center",
-          borderRadius: 12,
-          border: "1px solid var(--color-bg-muted)",
+          borderRadius: "var(--radius-card)",
+          border: "1px solid var(--color-border)",
           backgroundColor: "var(--color-surface)",
-          padding: "16px 0",
+          padding: "20px 0",
         }}
       >
         <PhaseTimeline steps={timelineSteps} />
@@ -233,10 +233,10 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
       {data.error_message && (
         <div
           style={{
-            borderRadius: 8,
+            borderRadius: "var(--radius-card)",
             border: "1px solid var(--color-error-border)",
             backgroundColor: "var(--color-error-bg)",
-            padding: 16,
+            padding: "16px 20px",
             fontSize: 14,
             color: "var(--color-error-text)",
           }}
@@ -267,31 +267,34 @@ function MetaTile({
   return (
     <div
       style={{
-        borderRadius: 6,
-        border: "1px solid var(--color-bg-muted)",
-        backgroundColor: "var(--color-subtle-bg)",
-        padding: "8px 12px",
+        borderRadius: "var(--radius-deco)",
+        border: "1px solid var(--color-border)",
+        backgroundColor: "var(--color-bg-muted)",
+        padding: "12px 16px",
+        minWidth: 0,
       }}
     >
       <div
         style={{
-          fontSize: 10,
-          fontWeight: 600,
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          color: "var(--color-text-secondary)",
+          fontSize: 12,
+          lineHeight: "16px",
+          fontWeight: 400,
+          letterSpacing: "var(--tracking-cn)",
+          color: "var(--color-text-muted)",
         }}
       >
         {label}
       </div>
       <div
         style={{
-          marginTop: 2,
+          marginTop: 4,
           overflow: "hidden",
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
           fontSize: 14,
-          color: "var(--color-text)",
+          lineHeight: "20px",
+          fontWeight: 500,
+          color: "var(--color-text-strong)",
           ...(mono
             ? { fontFamily: "var(--font-mono, monospace)", fontVariantNumeric: "tabular-nums" }
             : {}),

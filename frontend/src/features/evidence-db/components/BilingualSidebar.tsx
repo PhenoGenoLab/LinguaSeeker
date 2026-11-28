@@ -53,14 +53,14 @@ export function BilingualSidebar({
   return (
     <aside style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {/* Category toggles */}
-      <div className="edb-card" style={{ borderRadius: 12, padding: 16 }}>
+      <div className="edb-card" style={{ borderRadius: "var(--radius-card)", padding: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <h3 style={{
-            fontSize: 12,
+            fontSize: 14,
+            lineHeight: "20px",
             fontWeight: 600,
-            color: "var(--color-text-secondary)",
-            textTransform: "uppercase",
-            letterSpacing: 0,
+            color: "var(--color-text-strong)",
+            letterSpacing: "var(--tracking-cn)",
             margin: 0,
           }}>
             {t("evidenceDb.sidebar.layers")}
@@ -74,7 +74,7 @@ export function BilingualSidebar({
                 cursor: "pointer",
                 borderRadius: 4,
                 padding: "2px 6px",
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--color-text-muted)",
                 border: "none",
                 backgroundColor: "transparent",
@@ -94,7 +94,7 @@ export function BilingualSidebar({
                 cursor: "pointer",
                 borderRadius: 4,
                 padding: "2px 6px",
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--color-text-muted)",
                 border: "none",
                 backgroundColor: "transparent",
@@ -122,14 +122,14 @@ export function BilingualSidebar({
       </div>
 
       {/* Review status toggles */}
-      <div className="edb-card" style={{ borderRadius: 12, padding: 16 }}>
+      <div className="edb-card" style={{ borderRadius: "var(--radius-card)", padding: 20 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
           <h3 style={{
-            fontSize: 12,
+            fontSize: 14,
+            lineHeight: "20px",
             fontWeight: 600,
-            color: "var(--color-text-secondary)",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
+            color: "var(--color-text-strong)",
+            letterSpacing: "var(--tracking-cn)",
             margin: 0,
           }}>
             {t("evidenceDb.sidebar.reviewStatus")}
@@ -143,7 +143,7 @@ export function BilingualSidebar({
                 cursor: "pointer",
                 borderRadius: 4,
                 padding: "2px 6px",
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--color-text-muted)",
                 border: "none",
                 backgroundColor: "transparent",
@@ -163,7 +163,7 @@ export function BilingualSidebar({
                 cursor: "pointer",
                 borderRadius: 4,
                 padding: "2px 6px",
-                fontSize: 10,
+                fontSize: 12,
                 color: "var(--color-text-muted)",
                 border: "none",
                 backgroundColor: "transparent",
@@ -233,16 +233,14 @@ export function BilingualSidebar({
       </div>
 
       {/* Evidence navigator */}
-      <div className="edb-card" style={{ borderRadius: 12, padding: 16 }}>
+      <div className="edb-card" style={{ borderRadius: "var(--radius-card)", padding: 20 }}>
         <h3 style={{
-          fontSize: 12,
+          fontSize: 14,
+          lineHeight: "20px",
           fontWeight: 600,
-          color: "var(--color-text-secondary)",
-          textTransform: "uppercase",
-          letterSpacing: "0.05em",
-          marginBottom: 12,
+          color: "var(--color-text-strong)",
+          letterSpacing: "var(--tracking-cn)",
           margin: 0,
-          paddingBottom: 0,
         }}>
           {t("evidenceDb.sidebar.evidenceFields")}
         </h3>

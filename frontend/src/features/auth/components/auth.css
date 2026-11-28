@@ -1,9 +1,22 @@
-.auth-account-button {
+/* Account control — the only bordered pill in the top bar. */
+
+button.ant-btn.auth-account-button {
   display: inline-flex;
+  height: 36px;
+  max-width: min(220px, 42vw);
   align-items: center;
   gap: 6px;
-  max-width: min(220px, 42vw);
-  color: var(--color-text-secondary);
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text);
+}
+
+button.ant-btn.auth-account-button:not(:disabled):hover {
+  border-color: var(--color-text-muted);
+  background: var(--color-bg-muted);
+  color: var(--color-text);
 }
 
 .auth-account-button .ant-btn-icon {
@@ -13,13 +26,16 @@
 .auth-account-label {
   min-width: 0;
   overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-cn);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .auth-account-chevron {
   flex: 0 0 auto;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
 }
 
 .auth-menu-identity {
@@ -31,7 +47,7 @@
 }
 
 .auth-menu-identity small {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 
@@ -47,9 +63,12 @@
 }
 
 @media (max-width: 520px) {
-  .auth-account-button {
-    max-width: 44px;
-    padding-inline: 8px;
+  button.ant-btn.auth-account-button {
+    width: 36px;
+    min-width: 36px;
+    max-width: 36px;
+    padding-inline: 0;
+    justify-content: center;
   }
 
   .auth-account-label,

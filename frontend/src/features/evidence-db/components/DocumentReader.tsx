@@ -109,7 +109,7 @@ export function DocumentReader({
         <h3 style={{ fontSize: 14, fontWeight: 600, color: "var(--color-code-text)", margin: 0 }}>{title}</h3>
         <span style={{
           marginLeft: "auto",
-          fontSize: 11,
+          fontSize: 12,
           textTransform: "capitalize",
           color: "var(--color-text-secondary)",
         }}>
@@ -178,7 +178,7 @@ export function DocumentReader({
                     position: "absolute",
                     left: -8,
                     top: 0,
-                    fontSize: 10,
+                    fontSize: 12,
                     color: "var(--color-text-muted)",
                     fontFamily: "var(--font-mono)",
                   }}>

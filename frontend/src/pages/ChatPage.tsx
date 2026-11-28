@@ -1,8 +1,12 @@
 import { ChatView } from "@/features/chat";
+import { useI18n } from "@/lib/i18n";
 
 export function ChatPage() {
+  const { t } = useI18n();
+
   return (
-    <div style={{ margin: "-16px -16px 0", height: "calc(100vh - 3.5rem)" }}>
+    <div className="chat-page">
+      <h1 className="sr-only">{t("chat.title")}</h1>
       <ChatView />
     </div>
   );

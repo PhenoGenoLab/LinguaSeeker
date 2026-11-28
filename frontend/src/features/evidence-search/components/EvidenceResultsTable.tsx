@@ -5,7 +5,6 @@ import {
   FileText,
   Layers3,
   Search,
-  Database,
   BarChart3,
   Calendar,
 } from "lucide-react";
@@ -43,6 +42,7 @@ interface EvidenceResultsTableProps {
   isLoading?: boolean;
   onPageChange?: (page: number) => void;
   onRowClick?: (item: LiteratureEvidenceRow) => void;
+  onClear?: () => void;
 }
 
 export function EvidenceResultsTable({
@@ -53,6 +53,7 @@ export function EvidenceResultsTable({
   isLoading,
   onPageChange,
   onRowClick,
+  onClear,
 }: EvidenceResultsTableProps) {
   const rows = buildLiteratureRows(results);
   const { t } = useI18n();
@@ -68,141 +69,107 @@ export function EvidenceResultsTable({
     return (
       <div
         style={{
-          position: "relative",
-          overflow: "hidden",
-          borderRadius: 12,
-          border: "1px dashed var(--color-text-muted)",
-          background: "linear-gradient(to bottom right, var(--color-bg), var(--color-surface))",
+          borderRadius: "var(--radius-card)",
+          border: "1px dashed var(--color-border-strong)",
+          backgroundColor: "var(--color-surface)",
           padding: "64px 24px",
           textAlign: "center",
         }}
       >
-        {/* Decorative background */}
-        <div style={{ position: "absolute", inset: 0, opacity: 0.03 }}>
-          <svg
-            style={{ width: "100%", height: "100%" }}
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
+        <Search
+          style={{ width: 28, height: 28, color: "var(--color-text-muted)", margin: "0 auto 12px" }}
+          aria-hidden="true"
+        />
+        <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: "var(--color-text)" }}>
+          {t("evidence.results.empty")}
+        </p>
+        <p style={{ margin: "4px auto 0", maxWidth: 384, fontSize: 13, lineHeight: "19px", color: "var(--color-text-secondary)" }}>
+          {t("evidence.results.guidance")}
+        </p>
+        {onClear && (
+          <button
+            type="button"
+            className="ls-pill ls-pill-outline"
+            style={{ marginTop: 16 }}
+            onClick={onClear}
           >
-            <defs>
-              <pattern id="grid" width="10" height="10" patternUnits="userSpaceOnUse">
-                <path d="M 10 0 L 0 0 0 10" fill="none" stroke="currentColor" strokeWidth="0.5" />
-              </pattern>
-            </defs>
-            <rect width="100" height="100" fill="url(#grid)" />
-          </svg>
-        </div>
-        <div style={{ position: "relative" }}>
-          <div
-            style={{
-              margin: "0 auto",
-              display: "flex",
-              height: 64,
-              width: 64,
-              alignItems: "center",
-              justifyContent: "center",
-              borderRadius: 16,
-              background: "linear-gradient(to bottom right, var(--color-primary-100), var(--color-primary-50))",
-              boxShadow: "inset 0 2px 4px 0 rgba(0,0,0,0.05)",
-            }}
-          >
-            <Search style={{ width: 32, height: 32, color: "var(--color-primary-500, var(--color-primary-500))" }} />
-          </div>
-          <p style={{ marginTop: 20, fontSize: 16, fontWeight: 600, color: "var(--color-text)" }}>
-            {t("evidence.results.empty")}
-          </p>
-          <p style={{ marginTop: 8, maxWidth: 384, margin: "8px auto 0", fontSize: 14, color: "var(--color-text-secondary)" }}>
-            {t("evidence.results.guidance")}
-          </p>
-        </div>
+            {t("evidence.search.clear")}
+          </button>
+        )}
       </div>
     );
   }
 
   return (
-      <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {/* Results header with stats and pagination */}
         <div
           className="edb-results-header"
           style={{
-            borderRadius: 12,
+            borderRadius: "var(--radius-panel)",
             border: "1px solid var(--color-border)",
             backgroundColor: "var(--color-surface)",
-            padding: "16px 20px",
-            boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
+            padding: "20px 24px",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <div
-              style={{
-                display: "flex",
-                height: 40,
-                width: 40,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 8,
-                backgroundColor: "var(--color-primary-50, var(--color-primary-50))",
-              }}
-            >
-              <Database style={{ width: 20, height: 20, color: "var(--color-primary-600, var(--color-primary-600))" }} />
-            </div>
             <div>
-              <p style={{ fontSize: 14, fontWeight: 600, color: "var(--color-text)", margin: 0 }}>
+              <p style={{ fontSize: 16, lineHeight: "24px", fontWeight: 600, color: "var(--color-text-strong)", margin: 0 }}>
                 {rows.length} {t("evidence.results.rows")}
               </p>
-              <p style={{ marginTop: 2, fontSize: 12, color: "var(--color-text-secondary)" }}>
+              <p style={{ margin: "2px 0 0", fontSize: 12, lineHeight: "16px", color: "var(--color-text-muted)" }}>
                 {total} {t("evidence.results.groups")}
-                <span style={{ margin: "0 6px", color: "var(--color-text-muted)" }}>·</span>
+                <span style={{ margin: "0 6px" }}>·</span>
                 {t("evidence.results.showing", { from: String(startItem), to: String(endItem) })}
               </p>
             </div>
           </div>
 
-          {/* Modern pagination */}
+          {/* Pagination */}
           <div
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 6,
-              borderRadius: 8,
-              backgroundColor: "var(--color-bg)",
-              padding: 4,
+              gap: 8,
             }}
           >
             <button
+              className="ls-pill ls-pill-outline"
+              style={{ width: 36, padding: 0 }}
               onClick={() => onPageChange?.(page - 1)}
               disabled={page <= 1}
               aria-label={t("evidence.results.prevPage")}
             >
-              <ChevronLeft style={{ width: 16, height: 16 }} />
+              <ChevronLeft style={{ width: 18, height: 18 }} />
             </button>
             <div
               style={{
                 display: "flex",
-                height: 32,
-                minWidth: "4rem",
+                height: 36,
+                minWidth: "4.5rem",
                 alignItems: "center",
                 justifyContent: "center",
-                borderRadius: 6,
-                backgroundColor: "var(--color-surface)",
+                borderRadius: 999,
+                backgroundColor: "var(--color-bg-muted)",
                 padding: "0 12px",
-                boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
               }}
             >
-              <span style={{ fontSize: 14, fontWeight: 500, color: "var(--color-text)" }}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 500, color: "var(--color-text)" }}>
                 {page}
               </span>
               <span style={{ margin: "0 4px", color: "var(--color-text-muted)" }}>/</span>
-              <span style={{ fontSize: 14, color: "var(--color-text-secondary)" }}>
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--color-text-secondary)" }}>
                 {totalPages}
               </span>
             </div>
             <button
+              className="ls-pill ls-pill-outline"
+              style={{ width: 36, padding: 0 }}
               onClick={() => onPageChange?.(page + 1)}
               disabled={page >= totalPages}
               aria-label={t("evidence.results.nextPage")}
             >
-              <ChevronRight style={{ width: 16, height: 16 }} />
+              <ChevronRight style={{ width: 18, height: 18 }} />
             </button>
           </div>
         </div>
@@ -227,11 +194,10 @@ export function EvidenceResultsTable({
                     flexShrink: 0,
                     alignItems: "center",
                     justifyContent: "center",
-                    borderRadius: 8,
-                    background: "linear-gradient(to bottom right, var(--color-primary-100), var(--color-primary-50))",
-                    color: "var(--color-primary-700, var(--color-primary-700))",
-                    boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
-                    transition: "transform 0.15s",
+                    borderRadius: 12,
+                    backgroundColor: "var(--color-bg-muted)",
+                    color: "var(--color-text-secondary)",
+                    transition: "background-color 150ms ease-out",
                   }}
                 >
                   <FileText style={{ width: 20, height: 20 }} />
@@ -280,39 +246,33 @@ export function EvidenceResultsTable({
           style={{
             overflowX: "auto",
             overflowY: "hidden",
-            borderRadius: 12,
+            borderRadius: "var(--radius-card)",
             border: "1px solid var(--color-border)",
             backgroundColor: "var(--color-surface)",
-            boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
           }}
         >
           <table style={{ width: "100%", minWidth: 1180, tableLayout: "fixed", fontSize: 14, borderCollapse: "collapse" }}>
             <thead>
-              <tr
-                style={{
-                  borderBottom: "1px solid var(--color-border)",
-                  background: "linear-gradient(to right, var(--color-bg), var(--color-bg), var(--color-subtle-bg))",
-                }}
-              >
-                <th style={{ width: "34%", padding: "14px 16px", textAlign: "left", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+              <tr style={{ borderBottom: "1px solid var(--color-border-divider)" }}>
+                <th className="edb-th" style={{ width: "34%" }}>
                   {t("evidence.results.colLiterature")}
                 </th>
-                <th style={{ width: "18%", padding: "14px 16px", textAlign: "left", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+                <th className="edb-th" style={{ width: "18%" }}>
                   {t("evidence.results.colFocus")}
                 </th>
-                <th style={{ width: "15%", padding: "14px 16px", textAlign: "left", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+                <th className="edb-th" style={{ width: "15%" }}>
                   {t("evidence.results.colDisease")}
                 </th>
-                <th style={{ width: "12%", padding: "14px 16px", textAlign: "left", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+                <th className="edb-th" style={{ width: "12%" }}>
                   {t("evidence.results.colClass")}
                 </th>
-                <th style={{ width: "9%", padding: "14px 12px", textAlign: "left", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+                <th className="edb-th" style={{ width: "9%" }}>
                   {t("evidence.results.colCreated")}
                 </th>
-                <th style={{ width: "8%", padding: "14px 12px", textAlign: "left", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+                <th className="edb-th" style={{ width: "8%" }}>
                   {t("evidence.results.colReview")}
                 </th>
-                <th style={{ width: "4%", padding: "14px 12px", textAlign: "right", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--color-text-secondary)" }}>
+                <th className="edb-th" style={{ width: "4%", textAlign: "right" }}>
                   {t("evidence.results.colFields")}
                 </th>
               </tr>
@@ -332,27 +292,27 @@ export function EvidenceResultsTable({
                     }
                   }}
                   className="edb-table-row"
-                  style={{ borderBottom: "1px solid var(--color-bg-muted)" }}
+                  style={{ borderBottom: "1px solid var(--color-border)" }}
                 >
-                  <td style={{ padding: "16px", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", verticalAlign: "top" }}>
                     <LiteratureCell row={row} />
                   </td>
-                  <td style={{ padding: "16px", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", verticalAlign: "top" }}>
                     <EvidenceFocusCell row={row} />
                   </td>
-                  <td style={{ padding: "16px", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", verticalAlign: "top" }}>
                     <DiseaseCell row={row} />
                   </td>
-                  <td style={{ padding: "16px", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", verticalAlign: "top" }}>
                     <ClassificationCell row={row} />
                   </td>
-                  <td style={{ padding: "16px", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", verticalAlign: "top" }}>
                     <CreatedCell row={row} />
                   </td>
-                  <td style={{ padding: "16px", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", verticalAlign: "top" }}>
                     <ReviewCell row={row} />
                   </td>
-                  <td style={{ padding: "16px", textAlign: "right", verticalAlign: "top" }}>
+                  <td style={{ padding: "14px 16px", textAlign: "right", verticalAlign: "top" }}>
                     <FieldsCell row={row} />
                   </td>
                 </tr>

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Card, Typography } from "antd";
+import { Typography } from "antd";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { EvidenceSearchForm } from "./EvidenceSearchForm";
 import { EvidenceResultsTable } from "./EvidenceResultsTable";
@@ -36,28 +36,26 @@ export function EvidenceSearchView() {
   const { t } = useI18n();
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
       <ErrorBoundary>
-        <Card styles={{ body: { padding: 20 } }}>
-          <EvidenceSearchForm
-            filters={filters}
-            onUpdateFilter={updateFilter}
-            onSearch={applyFilters}
-            onClear={clearFilters}
-            isSearching={isFetching}
-          />
-        </Card>
+        <EvidenceSearchForm
+          filters={filters}
+          onUpdateFilter={updateFilter}
+          onSearch={applyFilters}
+          onClear={clearFilters}
+          isSearching={isFetching}
+        />
       </ErrorBoundary>
 
       <ErrorBoundary>
         {error ? (
           <div style={{
-            borderRadius: 12,
+            borderRadius: "var(--radius-card)",
             border: "1px solid var(--color-error-border)",
             backgroundColor: "var(--color-error-bg)",
             padding: "40px 24px",
             textAlign: "center",
-          }}>
+          }} role="alert">
             <Typography.Text strong style={{ color: "var(--color-error-text)", fontSize: 14 }}>
               {t("evidence.detail.loadError")}
             </Typography.Text>
@@ -74,6 +72,7 @@ export function EvidenceSearchView() {
             pageSize={pageSize}
             isLoading={isLoading}
             onPageChange={setPage}
+            onClear={clearFilters}
             onRowClick={(item) => {
               navigate(
                 `/evidence/detail?groupId=${encodeURIComponent(item.representativeGroupId)}`,

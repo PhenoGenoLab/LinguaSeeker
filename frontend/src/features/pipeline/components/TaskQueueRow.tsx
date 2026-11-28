@@ -132,7 +132,7 @@ export function TaskQueueRow({ run }: TaskQueueRowProps) {
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
               fontFamily: "var(--font-mono)",
-              fontSize: 11.5,
+              fontSize: 12,
               fontWeight: 500,
               letterSpacing: "-0.01em",
               color: "var(--color-code-text)",
@@ -144,12 +144,11 @@ export function TaskQueueRow({ run }: TaskQueueRowProps) {
           <span
             style={{
               flexShrink: 0,
-              borderRadius: 9999,
+              borderRadius: 6,
               padding: "1px 6px",
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: 500,
-              textTransform: "uppercase",
-              letterSpacing: "0.05em",
+              lineHeight: "16px",
               ...BADGE_STYLES[run.pipeline_status],
             }}
           >
@@ -163,14 +162,14 @@ export function TaskQueueRow({ run }: TaskQueueRowProps) {
             {run.pipeline_status === "running" && run.current_phase ? (
               <>
                 <Loader2 style={{ width: 12, height: 12, flexShrink: 0, color: "var(--color-primary-600)", animation: "spin 1s linear infinite" }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, color: "var(--color-primary-700)" }}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: "var(--color-primary-700)" }}>
                   {run.current_phase}
                 </span>
               </>
             ) : (
               <>
                 <FileText style={{ width: 12, height: 12, flexShrink: 0, color: "var(--color-text-muted)" }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, color: "var(--color-text-strong)" }} title={subtitle}>
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: "var(--color-text-strong)" }} title={subtitle}>
                   {subtitle}
                 </span>
               </>
@@ -204,7 +203,7 @@ export function TaskQueueRow({ run }: TaskQueueRowProps) {
             alignItems: "center",
             gap: 4,
             fontFamily: "var(--font-mono)",
-            fontSize: 10,
+            fontSize: 12,
             fontVariantNumeric: "tabular-nums",
             color: "var(--color-text-muted)",
           }}>

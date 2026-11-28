@@ -147,10 +147,9 @@ export function PipelineStatusCard({
       width: "100%",
       maxWidth: 448,
       overflow: "hidden",
-      borderRadius: 12,
+      borderRadius: "var(--radius-deco)",
       border: "1px solid var(--color-border)",
       backgroundColor: "var(--color-surface)",
-      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
     }}>
       {/* Header: run id + status */}
       <div style={{
@@ -167,7 +166,7 @@ export function PipelineStatusCard({
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
             fontFamily: "var(--font-mono)",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--color-text-muted)",
           }}>
             {runId.slice(0, 8)}…
@@ -175,7 +174,7 @@ export function PipelineStatusCard({
           {isRunning && <LivePulse tone="primary" />}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--color-text-secondary)" }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--color-text-secondary)" }}>
             <Clock style={{ width: 12, height: 12 }} aria-hidden="true" />
             {formatElapsed(elapsed)}
           </span>
@@ -203,7 +202,7 @@ export function PipelineStatusCard({
                     borderRadius: 9999,
                     border: "1px solid",
                     padding: "4px 10px",
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 500,
                     transition: "color 150ms, background-color 150ms",
                     ...(PHASE_STATUS_STYLES[phaseStatus] ?? PHASE_STATUS_STYLES.pending),
@@ -246,12 +245,12 @@ export function PipelineStatusCard({
             style={{
               height: "100%",
               borderRadius: 9999,
-              transition: "all 500ms",
+              transition: "width 500ms ease-out, background-color 150ms ease-out",
               width: `${status === "completed" ? 100 : progressPct}%`,
               ...(barColor
                 ? { backgroundColor: barColor }
                 : {
-                    background: "linear-gradient(to right, var(--color-primary-500, #06b6d4), #3b82f6)",
+                    backgroundColor: "var(--color-primary-500)",
                   }),
             }}
           />
@@ -261,7 +260,7 @@ export function PipelineStatusCard({
         <p style={{
           marginTop: 8,
           paddingBottom: 12,
-          fontSize: 11.5,
+          fontSize: 12,
           lineHeight: 1.625,
           color: "var(--color-text-secondary)",
         }}>

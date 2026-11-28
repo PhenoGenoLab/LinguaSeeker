@@ -7,11 +7,11 @@ interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantStyles: Record<NonNullable<SkeletonProps["variant"]>, React.CSSProperties> = {
-  text: { height: 12, width: "100%", borderRadius: 4 },
-  line: { height: 8, width: "75%", borderRadius: 4 },
+  text: { height: 12, width: "100%", borderRadius: 6 },
+  line: { height: 8, width: "75%", borderRadius: 999 },
   circle: { height: 40, width: 40, borderRadius: "50%" },
-  block: { height: 96, width: "100%", borderRadius: 8 },
-  pill: { height: 24, width: 80, borderRadius: 9999 },
+  block: { height: 96, width: "100%", borderRadius: 12 },
+  pill: { height: 20, width: 80, borderRadius: 999 },
 };
 
 export function Skeleton({

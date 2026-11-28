@@ -64,11 +64,10 @@ export function ThinkingIndicator({
         display: "flex",
         alignItems: "center",
         gap: 12,
-        borderRadius: 16,
-        border: "1px solid var(--color-bg-muted)",
-        background: "linear-gradient(to bottom right, var(--color-surface), var(--color-bg))",
+        borderRadius: "var(--radius-deco)",
+        border: "1px solid var(--color-border)",
+        backgroundColor: "var(--color-surface)",
         padding: "12px 16px",
-        boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
       }}
     >
       <span style={{ display: "flex", alignItems: "flex-end", gap: 4 }} aria-hidden="true">
@@ -79,10 +78,8 @@ export function ThinkingIndicator({
       <div style={{ display: "flex", minWidth: 0, flexDirection: "column" }}>
         <span
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 500,
-            textTransform: "uppercase",
-            letterSpacing: "0.12em",
             color: "var(--color-text-muted)",
           }}
         >

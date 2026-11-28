@@ -1,74 +1,11 @@
 /* ── Self-hosted fonts (no external CDN; CSP font-src 'self' safe) ── */
 /* Files resolved by Vite from src/assets/fonts/ — base-path aware. */
 @font-face {
-  font-family: "Figtree";
+  font-family: "Inter";
   font-style: normal;
-  font-weight: 300;
+  font-weight: 100 900;
   font-display: swap;
-  src: url("./assets/fonts/figtree-300.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Figtree";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./assets/fonts/figtree-400.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Figtree";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./assets/fonts/figtree-500.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Figtree";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("./assets/fonts/figtree-600.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Figtree";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("./assets/fonts/figtree-700.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Fraunces";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./assets/fonts/fraunces-400.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Fraunces";
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./assets/fonts/fraunces-500.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Fraunces";
-  font-style: italic;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./assets/fonts/fraunces-italic-400.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Fraunces";
-  font-style: italic;
-  font-weight: 500;
-  font-display: swap;
-  src: url("./assets/fonts/fraunces-italic-500.woff2") format("woff2");
-}
-@font-face {
-  font-family: "JetBrains Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("./assets/fonts/jetbrains-mono-400.woff2") format("woff2");
+  src: url("./assets/fonts/inter-var.woff2") format("woff2");
 }
 @font-face {
   font-family: "JetBrains Mono";
@@ -89,156 +26,206 @@
 :root {
   color-scheme: light;
 
-  /* Surface colors */
-  --color-bg: #f9fafb;
-  --color-bg-muted: #f3f4f6;
+  /* Surfaces — the canvas is cool gray-blue; separation comes from hairlines. */
+  --color-canvas: #f9fafd;
+  --color-bg: #f9fafd;
+  --color-bg-muted: #f2f4f8;
   --color-surface: #ffffff;
-  --color-surface-hover: #f9fafb;
-  --color-border: #e5e7eb;
-  --color-text: #111827;
-  --color-text-secondary: #4b5563;
-  --color-text-muted: #9ca3af;
-  --color-text-strong: #030712;
-  --color-header-bg: #ffffff;
-  --color-code-bg: #f3f4f6;
-  --color-code-text: #374151;
-  --color-highlight: #ecfeff;
-  --color-highlight-green: #ecfdf5;
-  --color-highlight-purple: #f5f3ff;
-  --color-highlight-amber: #fffbeb;
-  --color-highlight-amber-border: #fcd34d;
-  --color-success-text: #047857;
-  --color-warning-text: #b45309;
-  --color-error-bg: #fef2f2;
-  --color-error-border: #fecaca;
-  --color-error-text: #991b1b;
-  --color-error-100: #fee2e2;
-  --color-error-500: #dc2626;
+  --color-surface-hover: #f2f4f8;
+  --color-border: #e6e9ef;
+  --color-border-divider: #dee2e9;
+  --color-border-strong: #d1d7e2;
+  --color-header-bg: #f9fafd;
+  --color-code-bg: #f2f4f8;
+  --color-code-text: #535b6b;
 
-  /* Semantic aliases for commonly-used patterns */
+  /* Text */
+  --color-text: #0b0c0f;
+  --color-text-strong: #0b0c0f;
+  --color-text-secondary: #535b6b;
+  --color-text-muted: #6b7383;
+
+  /* The one loud fill: dark pills, inverted in dark mode. */
+  --color-solid: #0b0c0f;
+  --color-solid-text: #ffffff;
+
+  /* Functional tints */
+  --color-highlight: #f0f1ff;
+  --color-highlight-green: #eefbf2;
+  --color-highlight-purple: #f0f1ff;
+  --color-highlight-amber: #fff8e8;
+  --color-highlight-amber-border: #f2dfb4;
+  --color-success-text: #077a30;
+  --color-warning-text: #a15c07;
+  --color-error-bg: #fef3f2;
+  --color-error-border: #fecdca;
+  --color-error-text: #b42318;
+  --color-error-100: #fee4e2;
+  --color-error-500: #d92d20;
+
+  /* Semantic aliases */
   --color-card-bg: #ffffff;
-  --color-card-bg-hover: #f9fafb;
-  --color-subtle-bg: rgba(249, 250, 251, 0.6);
-  --color-shadow: rgba(0, 0, 0, 0.05);
-  --color-shadow-md: rgba(0, 0, 0, 0.1);
-  --color-running-bg: #eff6ff;
-  --color-running-text: #1d4ed8;
-  --color-running-border: #bfdbfe;
-  --color-blue-700: #1d4ed8;
-  --color-blue-600: #2563eb;
-  --color-blue-50: #eff6ff;
-  --color-purple-700: #7c3aed;
-  --color-purple-600: #9333ea;
-  --color-purple-50: #f5f3ff;
-  --color-purple-400: #c084fc;
-  --color-slate-600: #475569;
-  --color-slate-900: #0f172a;
+  --color-card-bg-hover: #f2f4f8;
+  --color-subtle-bg: #f2f4f8;
+  --color-shadow: rgba(11, 12, 15, 0.042);
+  --color-shadow-md: rgba(11, 12, 15, 0.08);
+  --color-running-bg: #f0f1ff;
+  --color-running-text: #3f3ccc;
+  --color-running-border: #c9caff;
+  --color-blue-700: #3f3ccc;
+  --color-blue-600: #4b48e8;
+  --color-blue-50: #f0f1ff;
+  --color-purple-700: #3f3ccc;
+  --color-purple-600: #5b58ff;
+  --color-purple-50: #f0f1ff;
+  --color-purple-400: #a5a6ff;
+  --color-slate-600: #535b6b;
+  --color-slate-900: #111317;
 
-  /* Primary teal palette */
-  --color-primary-50: #ecfeff;
-  --color-primary-100: #cffafe;
-  --color-primary-200: #a5f3fc;
-  --color-primary-300: #67e8f9;
-  --color-primary-400: #22d3ee;
-  --color-primary-500: #06b6d4;
-  --color-primary-600: #0891b2;
-  --color-primary-700: #0e7490;
-  --color-primary-800: #155e75;
-  --color-primary-900: #164e63;
-  --color-primary-950: #083344;
+  /* Primary — one accent, used as a signal, never a panel fill. */
+  --color-primary: #5b58ff;
+  --color-primary-50: #f0f1ff;
+  --color-primary-100: #e4e5ff;
+  --color-primary-200: #c9caff;
+  --color-primary-300: #a5a6ff;
+  --color-primary-400: #7d7bff;
+  --color-primary-500: #5b58ff;
+  --color-primary-600: #4b48e8;
+  --color-primary-700: #3f3ccc;
+  --color-primary-800: #332fa6;
+  --color-primary-900: #2b2885;
+  --color-primary-950: #1b1954;
 
-  /* Success green palette */
-  --color-success-50: #f0fdf4;
-  --color-success-100: #dcfce7;
-  --color-success-200: #bbf7d0;
-  --color-success-300: #86efac;
-  --color-success-400: #4ade80;
-  --color-success-500: #22c55e;
-  --color-success-600: #16a34a;
-  --color-success-700: #15803d;
-  --color-success-800: #166534;
-  --color-success-900: #14532d;
+  /* Success — confirmation only. */
+  --color-success-50: #eefbf2;
+  --color-success-100: #d8f5e2;
+  --color-success-200: #b3ecc6;
+  --color-success-300: #7fdfa1;
+  --color-success-400: #3ddc84;
+  --color-success-500: #0da740;
+  --color-success-600: #0a8c36;
+  --color-success-700: #077a30;
+  --color-success-800: #066127;
+  --color-success-900: #05491e;
 
-  /* Pathogenicity classification */
-  --color-patho-pathogenic: #B91C1C;
-  --color-patho-likely-pathogenic: #DC2626;
-  --color-patho-uncertain: #6B7280;
-  --color-patho-likely-benign: #0D9488;
-  --color-patho-benign: #0F766E;
+  /* Pathogenicity classification — functional data colours, not brand. */
+  --color-patho-pathogenic: #b42318;
+  --color-patho-likely-pathogenic: #d92d20;
+  --color-patho-uncertain: #707889;
+  --color-patho-likely-benign: #0f766e;
+  --color-patho-benign: #115e59;
 
-  /* Typography */
-  --font-sans: Figtree, "Noto Sans", system-ui, -apple-system, sans-serif;
-  --font-display: Fraunces, Georgia, serif;
-  --font-mono: "JetBrains Mono", Menlo, monospace;
+  /* Type */
+  --font-sans: Inter, "PingFang SC", "Noto Sans SC", -apple-system, system-ui,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: "JetBrains Mono", "PingFang SC", ui-monospace, monospace;
+  --tracking-cn: 0.4px;
+  --tracking-title: 0.5px;
+  --tracking-num: -0.24px;
+
+  /* Radii — pill / card / panel / decorative / tooltip / control */
+  --radius-card: 18px;
+  --radius-panel: 24px;
+  --radius-deco: 12px;
+  --radius-tip: 6px;
+  --radius-control: 10px;
+
+  /* The only shadow in the system. */
+  --shadow-light: 0 12px 28px rgb(11 12 15 / 0.042);
 }
 
 /* ── Dark mode overrides ── */
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Surface colors */
-  --color-bg: #0f0f1a;
-  --color-bg-muted: #1a1a2e;
-  --color-surface: #16162a;
-  --color-surface-hover: #1e1e36;
-  --color-border: #2a2a42;
-  --color-text: #e4e4ef;
-  --color-text-secondary: #a0a0b8;
-  --color-text-muted: #6b6b85;
-  --color-text-strong: #f0f0f8;
-  --color-header-bg: #16162a;
-  --color-code-bg: #1a1a2e;
-  --color-code-text: #a0a0b8;
-  --color-highlight: #0c3545;
-  --color-highlight-green: #052e16;
-  --color-highlight-purple: #1e1040;
-  --color-highlight-amber: #422006;
-  --color-highlight-amber-border: #92400e;
-  --color-success-text: #34d399;
-  --color-warning-text: #fbbf24;
-  --color-error-bg: #2a1215;
-  --color-error-border: #5c2025;
-  --color-error-text: #fca5a5;
-  --color-error-100: #5c2025;
-  --color-error-500: #f87171;
+  /* Surfaces — derived from the light neutral ramp, not a second palette. */
+  --color-canvas: #0f1014;
+  --color-bg: #0f1014;
+  --color-bg-muted: #1e2027;
+  --color-surface: #17181d;
+  --color-surface-hover: #1e2027;
+  --color-border: #262932;
+  --color-border-divider: #2f323c;
+  --color-border-strong: #3a3e49;
+  --color-header-bg: #0f1014;
+  --color-code-bg: #1e2027;
+  --color-code-text: #a9b0be;
 
-  /* Primary teal palette — inverted for dark */
-  --color-primary-50: #083344;
-  --color-primary-100: #155e75;
-  --color-primary-200: #0e7490;
-  --color-primary-300: #22d3ee;
-  --color-primary-400: #67e8f9;
-  --color-primary-500: #06b6d4;
-  --color-primary-600: #0891b2;
-  --color-primary-700: #67e8f9;
-  --color-primary-800: #a5f3fc;
-  --color-primary-900: #cffafe;
+  /* Text */
+  --color-text: #f2f3f6;
+  --color-text-strong: #f7f8fa;
+  --color-text-secondary: #a9b0be;
+  --color-text-muted: #8e96a7;
 
-  /* Pathogenicity — softer in dark */
-  --color-patho-pathogenic: #fca5a5;
-  --color-patho-likely-pathogenic: #f87171;
-  --color-patho-uncertain: #9ca3af;
+  /* Inverted solid fill keeps the dark pill visible on a dark canvas. */
+  --color-solid: #f2f3f6;
+  --color-solid-text: #0b0c0f;
+
+  /* Functional tints */
+  --color-highlight: #1b1c33;
+  --color-highlight-green: #10251a;
+  --color-highlight-purple: #1b1c33;
+  --color-highlight-amber: #2a2110;
+  --color-highlight-amber-border: #5c4a1f;
+  --color-success-text: #3ddc84;
+  --color-warning-text: #f0b357;
+  --color-error-bg: #2a1412;
+  --color-error-border: #5c2320;
+  --color-error-text: #fda29b;
+  --color-error-100: #5c2320;
+  --color-error-500: #f97066;
+
+  --color-card-bg: #17181d;
+  --color-card-bg-hover: #1e2027;
+  --color-subtle-bg: #1e2027;
+  --color-shadow: rgba(0, 0, 0, 0.24);
+  --color-shadow-md: rgba(0, 0, 0, 0.36);
+  --color-running-bg: #1b1c33;
+  --color-running-text: #a5a6ff;
+  --color-running-border: #332fa6;
+  --color-blue-700: #a5a6ff;
+  --color-blue-600: #7d7bff;
+  --color-blue-50: #1b1c33;
+  --color-purple-700: #c9caff;
+  --color-purple-600: #a5a6ff;
+  --color-purple-50: #1b1c33;
+  --color-purple-400: #c9caff;
+  --color-slate-600: #a9b0be;
+  --color-slate-900: #f7f8fa;
+
+  /* Primary ramp stays brand-anchored; light steps invert for text on dark. */
+  --color-primary: #7d7bff;
+  --color-primary-50: #1b1c33;
+  --color-primary-100: #23244a;
+  --color-primary-200: #332fa6;
+  --color-primary-300: #4b48e8;
+  --color-primary-400: #7d7bff;
+  --color-primary-500: #5b58ff;
+  --color-primary-600: #a5a6ff;
+  --color-primary-700: #c9caff;
+  --color-primary-800: #e4e5ff;
+  --color-primary-900: #f0f1ff;
+  --color-primary-950: #f7f8ff;
+
+  /* Success ramp — light steps become text colours on dark. */
+  --color-success-50: #10251a;
+  --color-success-100: #143a26;
+  --color-success-200: #1e4d33;
+  --color-success-300: #2f6b47;
+  --color-success-400: #3ddc84;
+  --color-success-500: #0da740;
+  --color-success-600: #5ce39b;
+  --color-success-700: #3ddc84;
+  --color-success-800: #7fe8b0;
+  --color-success-900: #a7f3c8;
+
+  /* Pathogenicity — softened for dark surfaces. */
+  --color-patho-pathogenic: #fda29b;
+  --color-patho-likely-pathogenic: #f97066;
+  --color-patho-uncertain: #a9b0be;
   --color-patho-likely-benign: #5eead4;
-  --color-patho-benign: #2dd4bf;
-
-  /* Semantic aliases — dark */
-  --color-card-bg: #16162a;
-  --color-card-bg-hover: #1e1e36;
-  --color-subtle-bg: rgba(26, 26, 46, 0.6);
-  --color-shadow: rgba(0, 0, 0, 0.2);
-  --color-shadow-md: rgba(0, 0, 0, 0.3);
-  --color-running-bg: #0c3545;
-  --color-running-text: #67e8f9;
-  --color-running-border: #155e75;
-  --color-blue-700: #93c5fd;
-  --color-blue-600: #60a5fa;
-  --color-blue-50: #0c3545;
-  --color-purple-700: #c4b5fd;
-  --color-purple-600: #a78bfa;
-  --color-purple-50: #1e1040;
-  --color-purple-400: #c4b5fd;
-  --color-slate-600: #a0a0b8;
-  --color-slate-900: #f0f0f8;
+  --color-patho-benign: #99f6e4;
 }
 
 /* ── Base styles ── */
@@ -246,31 +233,45 @@ body {
   margin: 0;
   background-color: var(--color-bg);
   color: var(--color-text);
-  font-family: var(--font-sans);
+  font: 400 14px/20px var(--font-sans);
+  letter-spacing: var(--tracking-cn);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-/* ── Dark mode: scrollbar ── */
-[data-theme="dark"] ::-webkit-scrollbar {
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: var(--tracking-title);
+}
+
+::selection {
+  background-color: var(--color-primary-100);
+  color: var(--color-text-strong);
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
-[data-theme="dark"] ::-webkit-scrollbar-track {
-  background: var(--color-bg);
+::-webkit-scrollbar-track {
+  background: transparent;
 }
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
-  background: #3e3e50;
-  border-radius: 4px;
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 999px;
 }
-[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
-  background: #4e4e60;
-}
-
-/* ── Dark mode: text selection ── */
-[data-theme="dark"] ::selection {
-  background-color: rgba(6, 182, 212, 0.3);
-  color: var(--color-text-strong);
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-text-muted);
 }
 
 /* ── Dark mode: smooth theme transition ── */
@@ -281,11 +282,11 @@ html.theme-transitioning *::after {
   transition: background-color 300ms ease, color 300ms ease, border-color 300ms ease, box-shadow 300ms ease !important;
 }
 
-/* Accessible focus ring */
-*:focus-visible {
-  outline: 2px solid var(--color-primary-600);
+/* Accessible focus ring — antd portals (drawers, dropdowns) live outside #root.
+   :is() carries the id's specificity so component focus rules cannot win. */
+:is(#root, body) :focus-visible {
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-  border-radius: 4px;
 }
 
 /* Respect reduced motion preference */
@@ -314,12 +315,12 @@ html.theme-transitioning *::after {
 }
 
 .skeleton-shimmer {
-  background-color: #f1f5f9;
+  background-color: var(--color-bg-muted);
   background-image: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0) 30%,
-    rgba(255, 255, 255, 0.85) 50%,
-    rgba(255, 255, 255, 0) 70%
+    transparent 30%,
+    color-mix(in srgb, var(--color-surface) 70%, transparent) 50%,
+    transparent 70%
   );
   background-size: 250% 100%;
   background-repeat: no-repeat;
@@ -466,4 +467,455 @@ html.theme-transitioning *::after {
   @page {
     margin: 1.5cm;
   }
+}
+
+/* ── Design language primitives ──────────────────────────────
+   Shared vocabulary for console screens. Numbers are measured:
+   pill 999, card 18, panel 24, decorative 12, tooltip/control 6/10.
+   Do not add a second radius or a second shadow. */
+
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ls-panel {
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  padding: 28px;
+  min-width: 0;
+}
+
+.ls-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.ls-section-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  color: var(--color-text-strong);
+}
+
+.ls-section-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--color-text-muted);
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 8px 4px 12px;
+}
+
+.page-header-main {
+  min-width: 0;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  color: var(--color-text-strong);
+}
+
+.page-desc {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-secondary);
+}
+
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Pills: buttons and nav rows are fully rounded; containers are not. */
+.ls-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-cn);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out,
+    opacity 150ms ease-out;
+}
+
+.ls-pill-outline {
+  border-color: var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.ls-pill-outline:hover {
+  border-color: #c9cfdb;
+}
+
+[data-theme="dark"] .ls-pill-outline:hover {
+  border-color: var(--color-text-muted);
+}
+
+.ls-pill-ghost {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.ls-pill-ghost:hover {
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+}
+
+.ls-pill[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ls-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.ls-icon-btn:hover {
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+}
+
+.lg-switcher {
+  padding: 0 12px;
+  gap: 6px;
+  color: var(--color-text-secondary);
+}
+
+/* ── Ant Design alignment ────────────────────────────────────
+   antd ships its own radii and shadows. These selectors are
+   deliberately more specific than antd's :where() rules so the
+   measured tokens win without !important. */
+
+button.ant-btn {
+  border-radius: 999px;
+  letter-spacing: var(--tracking-cn);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+button.ant-btn.ant-btn-primary {
+  background: var(--color-solid);
+  border-color: var(--color-solid);
+  color: var(--color-solid-text);
+}
+
+button.ant-btn.ant-btn-primary:not(:disabled):hover {
+  background: var(--color-solid);
+  border-color: var(--color-solid);
+  color: var(--color-solid-text);
+  opacity: 0.9;
+}
+
+button.ant-btn.ant-btn-primary:disabled {
+  background: var(--color-bg-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+button.ant-btn.ant-btn-default {
+  border-color: var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+button.ant-btn.ant-btn-default:not(:disabled):hover {
+  border-color: var(--color-text-muted);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-select-selector,
+.ant-picker {
+  letter-spacing: var(--tracking-cn);
+}
+
+.ant-table-wrapper .ant-table {
+  background: transparent;
+}
+
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-cn);
+  border-bottom: 1px solid var(--color-border-divider);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ant-table-wrapper .ant-table-tbody > tr.ant-table-row:hover > td {
+  background: var(--color-bg-muted);
+}
+
+.ant-modal .ant-modal-content,
+.ant-drawer .ant-drawer-content,
+.ant-drawer .ant-drawer-section {
+  border-radius: var(--radius-panel);
+}
+
+.ant-drawer .ant-drawer-content,
+.ant-drawer .ant-drawer-section {
+  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
+}
+
+.ant-tag {
+  letter-spacing: var(--tracking-cn);
+}
+
+.ant-typography {
+  letter-spacing: inherit;
+}
+
+/* Full-bleed chat surface: the shell owns the top bar, the chat owns the rest. */
+.chat-page {
+  height: calc(100vh - 84px);
+  margin: 0 -24px -48px;
+}
+
+@media (max-width: 1023px) {
+  .chat-page {
+    height: calc(100vh - 64px);
+    margin: 0 -16px -32px;
+  }
+}
+
+/* Status chip: label first, tint second. */
+.ls-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-tip);
+  background: var(--color-bg-muted);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-cn);
+  white-space: nowrap;
+}
+
+.ls-badge-dot {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.ls-badge--success {
+  background: var(--color-success-50);
+  color: var(--color-success-text);
+}
+
+.ls-badge--warning {
+  background: var(--color-highlight-amber);
+  color: var(--color-warning-text);
+}
+
+.ls-badge--error {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.ls-badge--info {
+  background: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+/* Segmented controls are pill-shaped mode switches, matching buttons. */
+.ant-segmented,
+.ant-segmented-item,
+.ant-segmented-thumb {
+  border-radius: 999px;
+}
+
+/* antd v6 injects table/segmented rules late in the cascade; the root id
+   keeps the measured treatment without !important. */
+#root .ant-table-wrapper .ant-table-thead > tr > th {
+  background: var(--color-surface);
+  padding: 10px 16px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  border-bottom: 1px solid var(--color-border-divider);
+}
+
+#root .ant-table-wrapper .ant-table-tbody > tr > td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+#root .ant-segmented .ant-segmented-item,
+#root .ant-segmented .ant-segmented-thumb {
+  border-radius: 999px;
+}
+
+.ls-field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-cn);
+  color: var(--color-text);
+}
+
+/* Visually hidden but available to assistive technology. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .page-title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}
+
+/* Session-level chat: header plus a viewport-filling conversation. */
+.chat-session-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: calc(100vh - 132px);
+  min-height: 0;
+}
+
+.chat-session-body {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (max-width: 1023px) {
+  .chat-session-page {
+    height: calc(100vh - 96px);
+  }
+}
+
+/* antd keeps elevation on these controls by default; this system does not. */
+html body .ant-sender,
+html body .ant-sender-main,
+html body .ant-segmented-item-selected,
+html body .ant-segmented-thumb,
+html body .ant-tour,
+html body .ant-dropdown-menu {
+  box-shadow: none;
+}
+
+html body .ant-tour,
+html body .ant-dropdown-menu {
+  border: 1px solid var(--color-border);
+}
+
+html body .ant-segmented .ant-segmented-item-selected,
+html body .ant-segmented .ant-segmented-thumb,
+html body .ant-sender.ant-sender-main {
+  box-shadow: none;
+}
+
+/* Compact segmented controls on narrow screens; they are a tab bar, not a wall. */
+@media (max-width: 767px) {
+  html body .ant-segmented {
+    max-width: 100%;
+  }
+  html body .ant-segmented .ant-segmented-item-label {
+    min-height: 28px;
+    line-height: 28px;
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+}
+
+/* Pointer/touch targets: small icon affordances still need a 24px hit area. */
+html body .ant-input-clear-icon {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  margin-inline-end: -4px;
+}
+
+html body .ant-typography-copy {
+  padding: 6px;
+  margin: -6px;
+}
+
+html body .ant-typography .ant-typography-copy {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin: -4px -4px -4px 2px;
 }

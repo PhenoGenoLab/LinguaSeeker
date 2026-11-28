@@ -1,9 +1,9 @@
-import { Button, Tooltip } from "antd";
-import { Sun, Moon } from "lucide-react";
+import { Tooltip } from "antd";
+import { Moon, Sun } from "lucide-react";
 import { useAppStore } from "@/stores/appStore";
 import { useI18n } from "@/lib/i18n";
 
-/** Compact theme toggle button — sun/moon icon, switches light ↔ dark. */
+/** Compact theme toggle — sun/moon icon, switches light ↔ dark. */
 export function ThemeToggle() {
   const mode = useAppStore((s) => s.mode);
   const setMode = useAppStore((s) => s.setMode);
@@ -14,24 +14,25 @@ export function ThemeToggle() {
 
   return (
     <Tooltip title={tooltip}>
-      <Button
-        type="text"
-        size="small"
-        icon={isDark ? <Sun size={15} /> : <Moon size={15} />}
+      <button
+        type="button"
+        className="ls-icon-btn"
+        aria-label={tooltip}
         onClick={() => {
           document.documentElement.classList.add("theme-transitioning");
           setMode(isDark ? "light" : "dark");
-          setTimeout(() => document.documentElement.classList.remove("theme-transitioning"), 350);
+          setTimeout(
+            () => document.documentElement.classList.remove("theme-transitioning"),
+            350,
+          );
         }}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          color: "var(--color-text-secondary)",
-          padding: 0,
-          width: 28,
-          height: 28,
-        }}
-      />
+      >
+        {isDark ? (
+          <Sun size={18} strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <Moon size={18} strokeWidth={1.5} aria-hidden="true" />
+        )}
+      </button>
     </Tooltip>
   );
 }

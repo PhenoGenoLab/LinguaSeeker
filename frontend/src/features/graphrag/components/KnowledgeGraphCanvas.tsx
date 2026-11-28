@@ -82,7 +82,7 @@ function computeScale(nodeCount: number): GraphScale {
 }
 
 const FONT_FAMILY =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  'Inter, "PingFang SC", "Noto Sans SC", -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 /** Truncate long labels so nodes stay legible; full text lives in the tooltip. */
 function truncateLabel(text: string, max = 18): string {
@@ -424,9 +424,8 @@ export function KnowledgeGraphCanvas({
           width: "100%",
           height,
           border: "1px solid var(--color-border)",
-          borderRadius: 8,
-          background:
-            "radial-gradient(circle at 50% 40%, #ffffff 0%, #f6f8fb 100%)",
+          borderRadius: "var(--radius-card)",
+          backgroundColor: "var(--color-surface)",
         }}
       />
       {legendTypes.length > 0 && (
@@ -439,13 +438,12 @@ export function KnowledgeGraphCanvas({
             flexWrap: "wrap",
             gap: 12,
             padding: "8px 12px",
-            background: "rgba(255, 255, 255, 0.9)",
+            background: "var(--color-surface)",
             border: "1px solid var(--color-border)",
-            borderRadius: 6,
+            borderRadius: "var(--radius-deco)",
             fontSize: 12,
             fontFamily: FONT_FAMILY,
             color: "var(--color-text-secondary)",
-            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
           }}
         >
           {legendTypes.map((type) => (
@@ -478,17 +476,16 @@ export function KnowledgeGraphCanvas({
             flexDirection: "column",
             gap: 6,
             padding: "8px 12px",
-            background: "rgba(255, 255, 255, 0.9)",
+            background: "var(--color-surface)",
             border: "1px solid var(--color-border)",
-            borderRadius: 6,
+            borderRadius: "var(--radius-deco)",
             fontSize: 12,
             fontFamily: FONT_FAMILY,
             color: "var(--color-text-secondary)",
-            boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
             maxWidth: 320,
           }}
         >
-          <span style={{ fontWeight: 600, color: "var(--color-text-primary)" }}>
+          <span style={{ fontWeight: 600, color: "var(--color-text)" }}>
             Edge meaning
           </span>
           {legendEdges.map((edge) => (

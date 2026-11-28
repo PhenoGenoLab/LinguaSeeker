@@ -9,3 +9,8 @@ node_modules/
 .test-build/
 *.tsbuildinfo
 next-env.d.ts
+
+# ─── Playwright ───
+test-results/
+playwright-report/
+blob-report/

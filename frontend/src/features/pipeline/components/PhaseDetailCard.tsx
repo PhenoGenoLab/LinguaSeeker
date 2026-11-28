@@ -97,24 +97,24 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
           alignItems: "flex-start",
           justifyContent: "space-between",
           gap: 12,
-          borderBottom: "1px solid var(--color-bg-muted)",
-          padding: "12px 16px",
+          borderBottom: "1px solid var(--color-border)",
+          padding: "16px 20px",
           ...(PHASE_ICON_COLOR[phaseId] ?? DEFAULT_HEADER_STYLE),
         }}
       >
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Layers style={{ width: 14, height: 14 }} aria-hidden />
+            <Layers style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} aria-hidden />
             <h3
               style={{
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
-                fontSize: 10,
+                fontSize: 16,
+                lineHeight: "24px",
                 fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "var(--color-text-secondary)",
+                letterSpacing: "var(--tracking-title)",
+                color: "var(--color-text-strong)",
               }}
             >
               {title}
@@ -127,8 +127,9 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
-                fontSize: 11,
-                color: "var(--color-text-strong)",
+                fontSize: 13,
+                lineHeight: "19px",
+                color: "var(--color-text-muted)",
               }}
             >
               {subtitle}
@@ -138,7 +139,7 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
         <PhaseStatusBadge status={phase.status} t={t} />
       </header>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, padding: "12px 16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, padding: "16px 20px" }}>
         <MetricTile
           label={t("pipeline.phase.duration")}
           value={formatDuration(duration)}
@@ -158,7 +159,7 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
         />
       </div>
 
-      <div style={{ borderTop: "1px solid var(--color-bg-muted)", padding: "12px 16px" }}>
+      <div style={{ borderTop: "1px solid var(--color-border)", padding: "16px 20px" }}>
         {totalNodes > 0 ? (
           <NodeList nodes={nodes} t={t} />
         ) : phase.summary ? (
@@ -166,7 +167,7 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
         ) : isLive ? (
           <EmptyLiveHint phaseId={phaseId} t={t} />
         ) : (
-          <p style={{ fontSize: 11, fontStyle: "italic", color: "var(--color-text-muted)" }}>
+          <p style={{ fontSize: 12, fontStyle: "italic", color: "var(--color-text-muted)" }}>
             {t("pipeline.phase.noDetail")}
           </p>
         )}
@@ -182,13 +183,14 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          borderTop: "1px solid var(--color-bg-muted)",
-          backgroundColor: "var(--color-subtle-bg)",
-          padding: "8px 16px",
-          fontSize: 10,
+          borderTop: "1px solid var(--color-border)",
+          backgroundColor: "transparent",
+          padding: "10px 20px",
+          fontSize: 12,
+          lineHeight: "16px",
           fontFamily: "var(--font-mono, monospace)",
           fontVariantNumeric: "tabular-nums",
-          color: "var(--color-text-secondary)",
+          color: "var(--color-text-muted)",
         }}
       >
         <span>{t("pipeline.phase.started")} {formatTimestamp(phase.started_at)}</span>
@@ -201,7 +203,7 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
             borderTop: "1px solid var(--color-error-border)",
             backgroundColor: "var(--color-error-bg)",
             padding: "8px 16px",
-            fontSize: 11,
+            fontSize: 12,
             color: "var(--color-error-text)",
           }}
         >
@@ -226,7 +228,7 @@ function PhaseStatusBadge({ status, t }: { status: ProcessingStatus; t: TFn }) {
           borderRadius: 9999,
           backgroundColor: "var(--color-card-bg)",
           padding: "2px 8px",
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 500,
           color: "var(--color-primary-700, var(--color-primary-700))",
           border: "1px solid var(--color-running-border)",
@@ -303,7 +305,7 @@ function NodeRow({ node }: { node: PhaseNode }) {
               backgroundColor: "var(--color-card-bg)",
               padding: "2px 6px",
               fontFamily: "var(--font-mono, monospace)",
-              fontSize: 10,
+              fontSize: 12,
               fontVariantNumeric: "tabular-nums",
               color: "var(--color-text-strong)",
             }}
@@ -314,7 +316,7 @@ function NodeRow({ node }: { node: PhaseNode }) {
         <span
           style={{
             fontFamily: "var(--font-mono, monospace)",
-            fontSize: 10,
+            fontSize: 12,
             fontVariantNumeric: "tabular-nums",
             color: "var(--color-text-secondary)",
           }}
@@ -369,7 +371,7 @@ function SummaryBlock({ summary }: { summary: Record<string, unknown> }) {
         display: "grid",
         gridTemplateColumns: "minmax(0, 1fr) auto",
         gap: "4px 12px",
-        fontSize: 11,
+        fontSize: 12,
       }}
     >
       {entries.map(([k, v]) => (
@@ -413,7 +415,7 @@ function SummaryBlock({ summary }: { summary: Record<string, unknown> }) {
 
 function EmptyLiveHint({ phaseId, t }: { phaseId: string; t: TFn }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: "var(--color-text-secondary)" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--color-text-secondary)" }}>
       <Skeleton variant="line" width={128} height={8} />
       <Skeleton variant="line" width={80} height={8} />
       <span style={{ marginLeft: "auto", fontStyle: "italic", color: "var(--color-text-muted)" }}>

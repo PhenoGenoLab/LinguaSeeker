@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Flex, Typography } from "antd";
 
 interface PageHeaderProps {
   title: string;
@@ -8,6 +7,10 @@ interface PageHeaderProps {
   className?: string;
 }
 
+/**
+ * Console masthead. No hero, no eyebrow: the screen opens with its name,
+ * one line of context and the page's actions on the right.
+ */
 export function PageHeader({
   title,
   description,
@@ -15,32 +18,12 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <Flex align="center" justify="space-between" className={className}>
-      <div>
-        <Typography.Text
-          style={{
-            fontSize: 10,
-            fontWeight: 600,
-            letterSpacing: "0.1em",
-            textTransform: "uppercase",
-            color: "var(--color-text-secondary)",
-            display: "block",
-            marginBottom: 2,
-          }}
-        >
-          {title}
-        </Typography.Text>
-        {description && (
-          <Typography.Text type="secondary" style={{ display: "block", fontSize: 13 }}>
-            {description}
-          </Typography.Text>
-        )}
+    <header className={["page-header", className].filter(Boolean).join(" ")}>
+      <div className="page-header-main">
+        <h1 className="page-title">{title}</h1>
+        {description && <p className="page-desc">{description}</p>}
       </div>
-      {actions && (
-        <Flex align="center" gap={12}>
-          {actions}
-        </Flex>
-      )}
-    </Flex>
+      {actions && <div className="page-header-actions">{actions}</div>}
+    </header>
   );
 }

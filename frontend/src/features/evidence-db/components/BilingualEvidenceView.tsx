@@ -658,7 +658,7 @@ export function BilingualEvidenceView({
           display: "flex",
           alignItems: "center",
           gap: 12,
-          borderRadius: 12,
+          borderRadius: "var(--radius-card)",
           border: "1px solid var(--color-error-border)",
           backgroundColor: "var(--color-error-bg)",
           padding: 16,
@@ -673,12 +673,13 @@ export function BilingualEvidenceView({
   }
 
   return (
-    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <style>{bevEmbeddedCSS}</style>
+      <h1 className="sr-only">{t("evidence.bilingual.header")}</h1>
       <FieldReviewMenu onReviewed={handleInlineReviewed} />
 
       {/* Breadcrumb */}
-      <nav style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: "var(--color-text-muted)" }}>
+      <nav style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--color-text-muted)" }}>
         <Link
           to="/evidence-db"
           className="bev-link"
@@ -709,14 +710,14 @@ export function BilingualEvidenceView({
           onClick={() => setGuideOpen(true)}
           aria-label={t("pageGuide.openGuide")}
           style={{
-            display: "flex", alignItems: "center", gap: 4, flexShrink: 0,
-            background: "none", border: "1px solid var(--color-border)",
-            borderRadius: 6, padding: "3px 8px", cursor: "pointer",
-            color: "var(--color-text-secondary)", fontSize: 12,
-            transition: "color 0.15s, border-color 0.15s",
+            display: "flex", alignItems: "center", gap: 6, flexShrink: 0,
+            background: "none", border: "1px solid var(--color-border-strong)",
+            borderRadius: 999, height: 30, padding: "0 12px", cursor: "pointer",
+            color: "var(--color-text)", fontSize: 12, fontWeight: 500,
+            transition: "background-color 150ms ease-out, border-color 150ms ease-out",
           }}
         >
-          <CircleHelp size={14} />
+          <CircleHelp size={16} />
           {t("pageGuide.help")}
         </button>
       </nav>
@@ -830,7 +831,7 @@ export function BilingualEvidenceView({
           {!hasTranslation && factPairs.length > 0 && (
             <div
               style={{
-                borderRadius: 12,
+                borderRadius: "var(--radius-deco)",
                 border: "1px solid var(--color-border)",
                 backgroundColor: "var(--color-surface)",
                 padding: 16,
@@ -852,7 +853,7 @@ export function BilingualEvidenceView({
                     }}
                   >
                     <div>
-                      <p style={{ fontSize: 11, color: "var(--color-text-secondary)", margin: "0 0 4px" }}>
+                      <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: "0 0 4px" }}>
                         {pair.field_name ?? pair.field_id} · {t("evidenceDb.bilingual.originalText")}
                       </p>
                       <p style={{ fontSize: 13, color: "var(--color-text-strong)", margin: 0, lineHeight: 1.6 }}>
@@ -860,7 +861,7 @@ export function BilingualEvidenceView({
                       </p>
                     </div>
                     <div>
-                      <p style={{ fontSize: 11, color: "var(--color-text-secondary)", margin: "0 0 4px" }}>
+                      <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: "0 0 4px" }}>
                         {pair.field_name ?? pair.field_id} · {t("evidenceDb.bilingual.translatedText")}
                       </p>
                       <p style={{ fontSize: 13, color: "var(--color-text-strong)", margin: 0, lineHeight: 1.6 }}>

@@ -80,15 +80,15 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
 
   return (
     <aside
+      className="chat-queue-panel"
       style={{
         display: "flex",
         height: "100%",
         width: 320,
         flexShrink: 0,
         flexDirection: "column",
-        borderLeft: "1px solid var(--color-bg-muted)",
-        backgroundColor: "var(--color-bg)",
-        backdropFilter: "blur(4px)",
+        borderLeft: "1px solid var(--color-border)",
+        backgroundColor: "var(--color-surface)",
       }}
       aria-label={t("pipeline.queue.ariaLabel")}
     >
@@ -98,8 +98,8 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
           display: "flex",
           alignItems: "center",
           gap: 8,
-          borderBottom: "1px solid var(--color-bg-muted)",
-          padding: "12px 16px",
+          borderBottom: "1px solid var(--color-border)",
+          padding: "16px 20px",
         }}
       >
         <span
@@ -109,22 +109,21 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
             width: 28,
             alignItems: "center",
             justifyContent: "center",
-            borderRadius: 6,
-            background:
-              "linear-gradient(to bottom right, var(--color-primary-500, var(--color-primary-500)), var(--color-blue-600))",
-            color: "var(--color-surface)",
-            boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
+            borderRadius: 8,
+            backgroundColor: "var(--color-bg-muted)",
+            color: "var(--color-text-secondary)",
           }}
         >
-          <ListChecks style={{ width: 14, height: 14 }} aria-hidden />
+          <ListChecks style={{ width: 16, height: 16 }} aria-hidden />
         </span>
         <div style={{ minWidth: 0, flex: 1 }}>
           <h2
             style={{
-              fontSize: 13,
+              fontSize: 16,
+              lineHeight: "24px",
               fontWeight: 600,
-              letterSpacing: "-0.025em",
-              color: "var(--color-text)",
+              letterSpacing: "var(--tracking-title)",
+              color: "var(--color-text-strong)",
             }}
           >
             {t("pipeline.queue.title")}
@@ -134,7 +133,7 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
-              fontSize: 10.5,
+              fontSize: 12,
               color: "var(--color-text-secondary)",
             }}
           >
@@ -172,6 +171,7 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
       <div
         style={{
           display: "flex",
+          flexWrap: "wrap",
           alignItems: "center",
           gap: 4,
           padding: "12px 12px 0",
@@ -244,7 +244,7 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
           gap: 8,
           borderTop: "1px solid var(--color-bg-muted)",
           padding: "8px 16px",
-          fontSize: 10,
+          fontSize: 12,
           color: "var(--color-text-muted)",
         }}
       >
@@ -301,11 +301,10 @@ function TabButton({
       style={
         active
           ? {
-              backgroundColor: "var(--color-text)",
-              color: "var(--color-surface)",
-              boxShadow: "0 1px 2px 0 rgba(0,0,0,0.05)",
+              backgroundColor: "var(--color-bg-muted)",
+              color: "var(--color-text)",
             }
-          : { color: "var(--color-text-strong)" }
+          : { color: "var(--color-text-secondary)" }
       }
       onMouseEnter={(e) => {
         if (!active) {
@@ -316,7 +315,7 @@ function TabButton({
       onMouseLeave={(e) => {
         if (!active) {
           e.currentTarget.style.backgroundColor = "";
-          e.currentTarget.style.color = "var(--color-text-strong)";
+          e.currentTarget.style.color = "var(--color-text-secondary)";
         }
       }}
     >
@@ -328,7 +327,7 @@ function TabButton({
             minWidth: 18,
             borderRadius: 9999,
             padding: "1px 4px",
-            fontSize: 9.5,
+            fontSize: 12,
             fontWeight: 600,
             fontVariantNumeric: "tabular-nums",
             backgroundColor: active ? "var(--color-surface)" : "var(--color-border)",
@@ -423,13 +422,13 @@ function ErrorState({ t }: { t: TFn }) {
         textAlign: "center",
       }}
     >
-      <p style={{ fontSize: 11.5, fontWeight: 500, color: "var(--color-error-text)" }}>
+      <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-error-text)" }}>
         {t("pipeline.queue.loadError")}
       </p>
       <p
         style={{
           marginTop: 4,
-          fontSize: 10.5,
+          fontSize: 12,
           lineHeight: 1.625,
           color: "var(--color-error-text)",
         }}
@@ -474,7 +473,7 @@ function EmptyState({ message: msg, t }: { message: string; t: TFn }) {
         style={{
           marginTop: 4,
           maxWidth: 220,
-          fontSize: 10.5,
+          fontSize: 12,
           lineHeight: 1.625,
           color: "var(--color-text-secondary)",
         }}

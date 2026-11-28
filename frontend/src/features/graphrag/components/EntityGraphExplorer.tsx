@@ -21,7 +21,7 @@ import { KnowledgeGraphCanvas } from "./KnowledgeGraphCanvas";
 import { EntityDetailDrawer } from "./EntityDetailDrawer";
 import type { GraphNode } from "../types/graphRag";
 
-const { Title, Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 /**
  * Gene used to seed the default example graph when the page opens without any
@@ -146,10 +146,8 @@ export function EntityGraphExplorer() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Card>
-        <Title level={4}>{t("graphRag.exploreTitle")}</Title>
-        <Paragraph type="secondary">{t("graphRag.exploreDescription")}</Paragraph>
         <Form form={form} layout="vertical" onFinish={handleSubmit}>
           <Row gutter={16}>
             <Col xs={24} sm={12} md={6}>

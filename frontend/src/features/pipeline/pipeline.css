@@ -10,7 +10,10 @@
   padding: 10px 12px;
   text-decoration: none;
   color: inherit;
-  transition: all 150ms ease-out;
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
 }
 .tqr-link:hover {
   border-color: var(--color-border);
@@ -48,7 +51,9 @@
   color: var(--color-text-muted);
   max-height: 0;
   opacity: 0;
-  transition: all 200ms;
+  transition:
+    max-height 200ms ease-out,
+    opacity 200ms ease-out;
 }
 .rli-link:hover .rli-reveal {
   max-height: 16px;
@@ -115,11 +120,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
+  height: 28px;
+  border-radius: 999px;
+  padding: 0 10px;
+  font-size: 12px;
   font-weight: 500;
-  transition: color 150ms, background-color 150ms;
+  letter-spacing: var(--tracking-cn);
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out;
   border: none;
   background: none;
   cursor: pointer;
@@ -164,4 +173,22 @@
 [data-theme="dark"] .tqp-view-all:hover {
   background-color: var(--color-bg-muted);
   color: var(--color-text);
+}
+
+.rli-copy-btn {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.tqp-view-all {
+  min-height: 24px;
+  align-items: center;
+}
+
+.rli-copy-btn {
+  flex: none;
 }
