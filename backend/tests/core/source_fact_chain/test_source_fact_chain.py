@@ -381,6 +381,41 @@ def test_projection_keeps_each_gene_with_its_own_variant() -> None:
     }
 
 
+def test_projection_strips_gene_suffix_from_group_id_and_target_guard() -> None:
+    """Values like "GLA基因" must group as GLA so the target guard keeps them."""
+    from src.core.tools.extraction.contracts import EvidenceStatus
+
+    quote = "患者检测出GLA基因c.92C>A突变。"
+    facts = [
+        {
+            "field_id": "A.gene_symbol",
+            "raw_value": "GLA基因",
+            "polarity": "positive",
+            "subject_status": "unknown",
+            "subject_id": None,
+            "quote": quote,
+        },
+        {
+            "field_id": "A.variant_hgvs_c",
+            "raw_value": "c.92C>A",
+            "polarity": "positive",
+            "subject_status": "unknown",
+            "subject_id": None,
+            "quote": quote,
+        },
+    ]
+    run = run_chain(text=quote, language="zh", provider=StubProvider(facts))
+
+    result = project_dual_result(run, target_gene="GLA")
+
+    assert result.original_result.evidence_chains[0].gene_text == "GLA"
+    assert all(
+        item.group_id == "gene=GLA|variant=c.92C>A"
+        and item.status == EvidenceStatus.FOUND
+        for item in result.original_result.evidence_items
+    )
+
+
 def test_projection_target_guard_keeps_off_target_facts_out_of_phase_four() -> None:
     from src.core.tools.standardization.adapters import DualResultAdapter
     from src.core.tools.standardization.contracts import EntityType

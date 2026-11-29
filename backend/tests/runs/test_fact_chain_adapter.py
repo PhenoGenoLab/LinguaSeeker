@@ -116,6 +116,29 @@ def parsed_state(tmp_path: Path) -> PipelineGraphState:
     )
 
 
+class _TranslatedBlock:
+    """Minimal translated content block with the adapter's expected API."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def to_dict(self) -> dict[str, object]:
+        """Return the persisted block shape."""
+        return {"type": "text", "page_idx": 0, "text": self.text}
+
+
+class StubTranslationService:
+    """Return a deterministic full-document translation without an LLM call."""
+
+    async def run(self, pages, content_blocks=None):
+        del pages, content_blocks
+        return SimpleNamespace(
+            translated_english="TRANSLATED DOCUMENT",
+            translated_blocks=[_TranslatedBlock("TRANSLATED DOCUMENT")],
+            translation_warnings=[],
+        )
+
+
 def build_adapter(
     tmp_path: Path,
     facts: list[dict[str, object]],
@@ -134,7 +157,14 @@ def build_adapter(
         window_chars=window_chars,
         window_overlap=window_overlap,
     )
-    return FactChainAdapter(service, output_root=tmp_path / "runs"), provider
+    return (
+        FactChainAdapter(
+            service,
+            output_root=tmp_path / "runs",
+            translation_service=StubTranslationService(),
+        ),
+        provider,
+    )
 
 
 @pytest.mark.asyncio
@@ -150,7 +180,14 @@ async def test_adapter_runs_chain_and_persists_bilingual_artifacts(
     output = state.fact_chain_output
     assert output is not None
     assert output.source_language == "zh"
-    assert output.translated_text is None
+    assert output.translated_text == "TRANSLATED DOCUMENT"
+    assert output.translated_blocks == [
+        {"type": "text", "page_idx": 0, "text": "TRANSLATED DOCUMENT"}
+    ]
+    translated_json = json.loads(Path(output.translated_json_path).read_text(encoding="utf-8"))
+    assert translated_json["formatted_text"] == "TRANSLATED DOCUMENT"
+    assert translated_json["blocks"][0]["text"] == "TRANSLATED DOCUMENT"
+    assert state.fact_chain_status.summary["full_text_translation"] == "completed"
     assert output.original_text == sample_text()
     assert output.original_blocks
     assert output.bilingual_rows_path and Path(output.bilingual_rows_path).exists()

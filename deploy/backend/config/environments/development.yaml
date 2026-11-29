@@ -23,10 +23,10 @@ chat_llm:
   base_url: "https://api.siliconflow.cn"
 
 translation_llm:
-  local_base_url: "http://localhost:59062/api"
+  local_base_url: ""
   local_target_lang: "en"
   local_timeout: 60
-  base_url: "https://api.siliconflow.cn"
+  base_url: "https://tokenhub.tencentmaas.com/v1"
 
 # ── Inference Services (Local) ────────────────────────────────────────────
 # Embedding: simple-local API at :8099/embed

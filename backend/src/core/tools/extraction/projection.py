@@ -8,6 +8,8 @@ translated twice and English text never becomes an extraction input.
 
 from __future__ import annotations
 
+import re
+
 from src.core.tools.extraction.contracts import (
     DocumentEvidenceMap,
     DualEvidenceExtractionResult,
@@ -40,6 +42,13 @@ _PRESENTED_STATUSES = frozenset(
 
 _GENE_FIELD = "A.gene_symbol"
 _VARIANT_FIELDS = frozenset({"A.variant_hgvs_c", "A.variant_hgvs_p"})
+_GENE_SUFFIX_RE = re.compile(r"(?:基因|gene)$", re.IGNORECASE)
+
+
+def _normalize_gene_label(value: str) -> str:
+    """Strip common labels ("GLA基因", "GLA gene") from an extracted gene value."""
+    text = re.sub(r"\s+", "", str(value or "").strip())
+    return _GENE_SUFFIX_RE.sub("", text).strip()
 
 
 def supported_facts(run: ChainRun) -> list[SourceFact]:
@@ -86,13 +95,13 @@ def _context_gene(fact: SourceFact, gene_facts: list[SourceFact], genes: list[st
     selected = ""
     for gene_fact in gene_facts:
         if gene_fact.span_start <= fact.span_start:
-            selected = gene_fact.raw_value.strip()
+            selected = _normalize_gene_label(gene_fact.raw_value)
         else:
             break
     if selected:
         return selected
     if gene_facts:
-        return gene_facts[0].raw_value.strip()
+        return _normalize_gene_label(gene_facts[0].raw_value)
     return genes[0] if genes else ""
 
 
@@ -110,9 +119,9 @@ def _group_plan(
     gene's variants.
     """
     gene_facts = _ordered([fact for fact in facts if fact.field_id == _GENE_FIELD])
-    genes = _unique_values([fact.raw_value for fact in gene_facts])
+    genes = _unique_values([_normalize_gene_label(fact.raw_value) for fact in gene_facts])
     if not genes and fallback_gene.strip():
-        genes = [fallback_gene.strip()]
+        genes = [_normalize_gene_label(fallback_gene)]
     if not genes:
         genes = [""]
 

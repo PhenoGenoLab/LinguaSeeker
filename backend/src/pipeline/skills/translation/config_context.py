@@ -28,6 +28,7 @@ class TranslationConfigContext:
     temperature: float = 0.0
     max_tokens: int = 8192
     timeout: int = 60
+    self_review_input_budget: int = 24_000
 
     @classmethod
     def from_config(cls, cfg: Any) -> TranslationConfigContext:
@@ -51,4 +52,5 @@ class TranslationConfigContext:
             temperature=tr.temperature if tr.temperature is not None else 0.0,
             max_tokens=tr.max_tokens,
             timeout=tr.timeout,
+            self_review_input_budget=getattr(tr, "self_review_input_budget", 24_000),
         )

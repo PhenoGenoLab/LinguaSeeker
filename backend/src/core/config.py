@@ -102,7 +102,7 @@ class TranslationLLMConfig(_BaseProviderConfig):
     """Dedicated translation model (cross-lingual translation)."""
 
     base_url: str = ""
-    model: str = "tencent/Hunyuan-MT-7B"
+    model: str = "hy-mt3-pro"
     local_base_url: str = ""
     local_target_lang: str = "en"
     local_timeout: float = 60.0
@@ -110,8 +110,9 @@ class TranslationLLMConfig(_BaseProviderConfig):
     remote_api_key: str = ""
     remote_api_keys: list[str] = Field(default_factory=list)
     remote_model: str = ""
-    max_tokens: int = 8192
+    max_tokens: int = 2048
     timeout: int = 60
+    self_review_input_budget: int = 24_000
     temperature: float | None = 0.0
     max_retries: int = 0
 
@@ -414,7 +415,7 @@ class Settings(BaseSettings):
 
     translation_llm_api_key: str = ""
     translation_llm_api_keys: list[str] = Field(default_factory=list)
-    translation_llm_model: str = "tencent/Hunyuan-MT-7B"
+    translation_llm_model: str = "hy-mt3-pro"
     translation_llm_base_url: str = ""
     translation_llm_local_base_url: str = ""
     translation_llm_local_target_lang: str = "en"
@@ -423,8 +424,9 @@ class Settings(BaseSettings):
     translation_llm_remote_api_key: str = ""
     translation_llm_remote_api_keys: list[str] = Field(default_factory=list)
     translation_llm_remote_model: str = ""
-    translation_llm_max_tokens: int = 8192
-    translation_llm_timeout: int = 60
+    translation_llm_max_tokens: int = 2048
+    translation_llm_timeout: int = 120
+    translation_llm_self_review_input_budget: int = 24_000
     translation_llm_temperature: float | None = None
     translation_llm_max_retries: int = 0
 
@@ -640,6 +642,7 @@ class Settings(BaseSettings):
             remote_model=self.translation_llm_remote_model,
             max_tokens=self.translation_llm_max_tokens,
             timeout=self.translation_llm_timeout,
+            self_review_input_budget=self.translation_llm_self_review_input_budget,
             temperature=self.translation_llm_temperature,
             max_retries=self.translation_llm_max_retries,
         )

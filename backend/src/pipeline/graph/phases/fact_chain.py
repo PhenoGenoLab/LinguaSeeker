@@ -1,12 +1,12 @@
 """Fact-chain adapter: source windows -> extraction -> verification -> fact English.
 
-The approved route is a single source-fact chain. Full-document translation is
-no longer part of Phase 3: only presentation fields of verified source facts
-are translated, and English text never becomes extraction input.
+The approved route is a single source-fact chain. Phase 3 also produces a
+full-document English translation for the bilingual reader; the translation is
+presentation-only and never becomes extraction input. Fact-level English views
+remain the authoritative extraction projection.
 
 Outputs per document:
-- ``original.json`` / ``translated.json`` for the existing render layer
-  (the translated document text is intentionally empty in this route)
+- ``original.json`` / ``translated.json`` for the bilingual render layer
 - ``chain_run.json`` and JSONL artifacts (facts, verifications, English views,
   bilingual rows)
 - ``extraction_result.json`` as a dual-track projection for Phase 4
@@ -82,9 +82,33 @@ def _load_chain_run(path: Path) -> ChainRun | None:
 class FactChainAdapter:
     """Run the source fact chain over the Phase 2 parsed document."""
 
-    def __init__(self, chain_service: SourceFactChainService, output_root: Path | None = None):
+    def __init__(
+        self,
+        chain_service: SourceFactChainService,
+        output_root: Path | None = None,
+        translation_service=None,
+    ):
         self._chain = chain_service
         self._output_root = output_root
+        self._translation_service = translation_service
+
+    def _get_translation_service(self):
+        """Lazily build the dedicated full-document translation service."""
+        if self._translation_service is None:
+            from src.core.config import get_config
+            from src.pipeline.skills.translation.api import TranslationService
+
+            self._translation_service = TranslationService(cfg=get_config())
+        return self._translation_service
+
+    async def _translate_full_document(
+        self,
+        pages: list[dict],
+        content_blocks: list[dict],
+    ):
+        """Translate the complete source document to English."""
+        service = self._get_translation_service()
+        return await service.run(pages, content_blocks=content_blocks)
 
     async def run(self, state: PipelineGraphState, *, force_rebuild: bool = False) -> PipelineGraphState:
         """Execute Phase 3 and persist the chain artifacts for Phase 4 and display.
@@ -172,16 +196,47 @@ class FactChainAdapter:
                 ),
                 encoding="utf-8",
             )
+            translated_text: str | None = None
+            translated_blocks: list[dict] | None = None
+            translation_meta: dict[str, object] = {}
+            translation_status = "skipped"
+            if language == "en":
+                # Already English: expose the source as the translated reader.
+                translated_text = source_text
+                translated_blocks = blocks
+                translation_meta["translation_skipped"] = "source_already_english"
+                translation_status = "not_needed"
+            else:
+                try:
+                    translation_result = await self._translate_full_document(pages, content_blocks)
+                    translated_text = translation_result.translated_english
+                    translated_blocks = [
+                        block.to_dict() for block in translation_result.translated_blocks
+                    ]
+                    translation_meta["translation_warnings"] = list(
+                        translation_result.translation_warnings
+                    )
+                    translation_meta["block_count"] = len(translated_blocks)
+                    translation_status = "completed"
+                except Exception as exc:  # translation is presentation-only
+                    translation_status = "failed"
+                    translation_meta["translation_error"] = f"{type(exc).__name__}: {exc}"
+                    logger.warning(
+                        "Full-document translation failed for run={}: {}",
+                        state.processing_run_id,
+                        exc,
+                    )
+
             translated_path.write_text(
                 json.dumps(
                     {
                         "metadata": {
                             "doc_id": state.source_document_id,
                             "source_language": language,
-                            "translation_skipped": "fact_level_presentation_only",
+                            **translation_meta,
                         },
-                        "formatted_text": "",
-                        "blocks": [],
+                        "formatted_text": translated_text or "",
+                        "blocks": translated_blocks or [],
                     },
                     ensure_ascii=False,
                 ),
@@ -203,9 +258,9 @@ class FactChainAdapter:
                 source_language=language,
                 extraction_result_path=str(extraction_path),
                 original_text=source_text,
-                translated_text=None,
+                translated_text=translated_text,
                 original_blocks=blocks,
-                translated_blocks=None,
+                translated_blocks=translated_blocks,
                 bilingual_rows_path=str(doc_dir / "bilingual.jsonl"),
                 source_facts_path=str(doc_dir / "facts.jsonl"),
                 chain_run_path=str(chain_run_path),
@@ -220,6 +275,7 @@ class FactChainAdapter:
                     "supported_facts": supported,
                     "provider_calls": run.provider_calls,
                     "source_language": language,
+                    "full_text_translation": translation_status,
                 },
             )
             logger.info(

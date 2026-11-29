@@ -25,6 +25,27 @@ from src.pipeline.skills.translation.translate.prompts import get_full_document_
 from src.core.tools.translation.translate.validator import _IMAGE_REF_RE, fix_email_placeholder, fix_ocr_truncations, fix_word_boundary_redacted, normalize_cjk_punctuation, normalize_placeholders, strip_inline_artifacts, strip_prompt_artifacts, strip_prompt_echo, strip_source_contamination, summarize_validation_error, validate_image_references_preserved, validate_segment, validate_translation_output
 
 
+def _chunk_blocks(
+    blocks: list[tuple[int, ContentBlock]],
+    max_chars: int,
+) -> list[list[tuple[int, ContentBlock]]]:
+    """Split blocks into ordered batches bounded by source characters."""
+    batches: list[list[tuple[int, ContentBlock]]] = []
+    current: list[tuple[int, ContentBlock]] = []
+    size = 0
+    for item in blocks:
+        text_len = len(item[1].text)
+        if current and size + text_len > max_chars:
+            batches.append(current)
+            current = []
+            size = 0
+        current.append(item)
+        size += text_len
+    if current:
+        batches.append(current)
+    return batches
+
+
 class MultiStageTranslator(BaseTranslator):
     """Translator with a 3-stage pipeline: terminology → translate → validate.
 
@@ -35,6 +56,10 @@ class MultiStageTranslator(BaseTranslator):
 
     _MAX_SEGMENT_RETRIES: int = 3
     _MAX_TERMINOLOGY_ENTRIES: int = 100
+    # Block-mode translation batches source text by characters. A single call
+    # over a full paper can exceed the model's timeout; smaller batches keep
+    # block-level alignment while bounding each request.
+    _BLOCK_BATCH_CHARS: int = 4_000
     # When check_block_language flags >40% untranslated source-language blocks,
     # retry the block-mode translation once with a strict English-only prompt.
     # Capped at 1 to bound LLM cost on pathological inputs.
@@ -93,6 +118,7 @@ class MultiStageTranslator(BaseTranslator):
             local_target_lang=ctx.local_target_lang,
             local_timeout=ctx.local_timeout,
         )
+        self._SELF_REVIEW_INPUT_BUDGET = ctx.self_review_input_budget
 
     @staticmethod
     def _parse_terminology(raw: str, source_language: str = "unknown") -> Dict[str, str]:
@@ -353,93 +379,110 @@ class MultiStageTranslator(BaseTranslator):
         # Merge adjacent short keyword blocks to prevent context pollution
         merged_blocks, merge_map = merge_short_keywords(non_empty)
 
-        # Join blocks with markers (strips prefixes)
-        marked_source, block_indices, stripped_prefixes, english_overrides = join_blocks_with_markers(merged_blocks)
-
+        batches = _chunk_blocks(merged_blocks, self._BLOCK_BATCH_CHARS)
         logger.info(
-            "Translating {} blocks in single call ({} chars), {} English-only blocks preserved, strict={}",
+            "Translating {} blocks in {} batched call(s), strict={}",
             len(merged_blocks),
-            len(marked_source),
-            len(english_overrides),
+            len(batches),
             strict,
         )
 
-        # Single LLM call for the entire document
-        prompt = get_full_document_translate_prompt(
-            marked_source,
-            terminology,
-            strict=strict,
-        )
-        translated = await invoke_with_retry(self._llm, prompt, "translate/full", system_prompt)
+        translated_parts: list[str] = []
+        for batch_index, batch in enumerate(batches, start=1):
+            # Join this batch's blocks with fresh local markers.
+            marked_source, _block_indices, stripped_prefixes, english_overrides = join_blocks_with_markers(batch)
 
-        # Strip prompt artifacts
-        translated = strip_prompt_echo(translated)
-        translated = strip_inline_artifacts(translated)
-        translated = strip_prompt_artifacts(translated)
-        translated = normalize_cjk_punctuation(translated)
-        translated = normalize_placeholders(translated)
+            prompt = get_full_document_translate_prompt(
+                marked_source,
+                terminology,
+                strict=strict,
+            )
+            translated = await invoke_with_retry(
+                self._llm,
+                prompt,
+                f"translate/full/{batch_index}",
+                system_prompt,
+            )
 
-        # Split on markers
-        translated_parts = split_by_markers(translated, len(merged_blocks))
+            # Strip prompt artifacts
+            translated = strip_prompt_echo(translated)
+            translated = strip_inline_artifacts(translated)
+            translated = strip_prompt_artifacts(translated)
+            translated = normalize_cjk_punctuation(translated)
+            translated = normalize_placeholders(translated)
 
-        # Safety: if marker count mismatch, pad/truncate to avoid index errors
+            parts = split_by_markers(translated, len(batch))
+            if len(parts) != len(batch):
+                logger.warning(
+                    "Marker mismatch in batch {}: expected {} parts, got {} — padding with empties",
+                    batch_index,
+                    len(batch),
+                    len(parts),
+                )
+                if len(parts) < len(batch):
+                    parts.extend([""] * (len(batch) - len(parts)))
+                else:
+                    parts = parts[: len(batch)]
+
+            # Fix [REDACTED] incorrectly inserted inside English words
+            parts = [fix_word_boundary_redacted(part) for part in parts]
+
+            # Collect CJK prefix translations for parallel execution
+            prefix_tasks: list[tuple[int, asyncio.Task[str]]] = []
+            for idx, prefix in enumerate(stripped_prefixes):
+                seq = idx + 1  # 1-based sequence number within this batch
+                if seq in english_overrides:
+                    parts[idx] = english_overrides[seq]
+                    logger.debug("Preserved English block {}: {}...", seq, english_overrides[seq][:60])
+                elif prefix and idx < len(parts):
+                    if _CJK_RE.search(prefix):
+                        task = asyncio.create_task(
+                            invoke_with_retry(
+                                self._llm,
+                                f"Translate this label to English (short, 2-5 words): {prefix}",
+                                f"translate/prefix/{batch_index}/{seq}",
+                            )
+                        )
+                        prefix_tasks.append((idx, task))
+                    else:
+                        parts[idx] = f"{prefix}{parts[idx]}"
+
+            if prefix_tasks:
+                results = await asyncio.gather(
+                    *[task for _, task in prefix_tasks],
+                    return_exceptions=True,
+                )
+                for (idx, _), prefix_tr in zip(prefix_tasks, results):
+                    if isinstance(prefix_tr, Exception):
+                        logger.warning("Prefix translation for block {} failed: {}", idx + 1, prefix_tr)
+                        continue
+                    prefix_tr = strip_inline_artifacts(prefix_tr).strip()
+                    part = parts[idx]
+                    parts[idx] = f"{prefix_tr} {part}" if part else prefix_tr
+
+            translated_parts.extend(parts)
+
+        # Safety: keep one translated part per merged block.
         if len(translated_parts) != len(merged_blocks):
             logger.warning(
-                "Marker mismatch: expected {} parts, got {} — padding with empties",
+                "Block count mismatch: expected {}, got {} — padding with empties",
                 len(merged_blocks),
                 len(translated_parts),
             )
             if len(translated_parts) < len(merged_blocks):
                 translated_parts.extend([""] * (len(merged_blocks) - len(translated_parts)))
             else:
-                translated_parts = translated_parts[:len(merged_blocks)]
-
-        # Fix [REDACTED] incorrectly inserted inside English words
-        translated_parts = [fix_word_boundary_redacted(p) for p in translated_parts]
-
-        # Collect CJK prefix translations for parallel execution
-        prefix_tasks: list[tuple[int, asyncio.Task[str]]] = []
-        for idx, prefix in enumerate(stripped_prefixes):
-            seq = idx + 1  # 1-based sequence number
-            if seq in english_overrides:
-                # Preserve original English text — don't use LLM translation
-                translated_parts[idx] = english_overrides[seq]
-                logger.debug("Preserved English block {}: {}...", seq, english_overrides[seq][:60])
-            elif prefix and idx < len(translated_parts):
-                if _CJK_RE.search(prefix):
-                    task = asyncio.create_task(
-                        invoke_with_retry(
-                            self._llm,
-                            f"Translate this label to English (short, 2-5 words): {prefix}",
-                            f"translate/prefix/{idx + 1}",
-                        )
-                    )
-                    prefix_tasks.append((idx, task))
-                else:
-                    translated_parts[idx] = f"{prefix}{translated_parts[idx]}"
-
-        # Await all prefix translations in parallel
-        if prefix_tasks:
-            results = await asyncio.gather(
-                *[t for _, t in prefix_tasks],
-                return_exceptions=True,
-            )
-            for (idx, _), prefix_tr in zip(prefix_tasks, results):
-                if isinstance(prefix_tr, Exception):
-                    logger.warning("Prefix translation for block {} failed: {}", idx + 1, prefix_tr)
-                    continue
-                prefix_tr = strip_inline_artifacts(prefix_tr).strip()
-                part = translated_parts[idx]
-                translated_parts[idx] = f"{prefix_tr} {part}" if part else prefix_tr
+                translated_parts = translated_parts[: len(merged_blocks)]
 
         # Split merged keyword blocks back into individual translations
         translated_parts = split_merged_keywords(translated_parts, merge_map)
 
         joined = _BLOCK_SEP.join(translated_parts)
         logger.info(
-            "Translated {} blocks in single call ({} -> {} chars)",
+            "Translated {} blocks in {} call(s) ({} -> {} chars)",
             len(non_empty),
-            len(marked_source),
+            len(batches),
+            sum(len(block.text) for _, block in merged_blocks),
             len(joined),
         )
         return joined, source_texts, translated_parts

@@ -1,3 +1,4 @@
+import re
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -124,6 +125,50 @@ async def test_translate_one_segment_uses_completeness_retry_prompt(mock_ctx, mo
 
     assert result == full_translation.strip()
     assert any("previous translation was incomplete" in prompt.lower() for prompt in retry_prompts)
+
+
+@pytest.mark.asyncio
+async def test_translate_blocks_batches_large_documents(mock_ctx, monkeypatch):
+    """Block-mode translation splits large documents into bounded LLM calls."""
+    translator = MultiStageTranslator(ctx=mock_ctx)
+    translator._BLOCK_BATCH_CHARS = 30
+
+    blocks = [
+        (i, ContentBlock(type="text", text=f"这是第{i}段中文临床证据文本。"))
+        for i in range(4)
+    ]
+    formatted = FormattedDocument(
+        formatted_markdown="\n\n".join(block.text for _, block in blocks),
+        source_language="zh",
+    )
+    calls: list[str] = []
+
+    async def fake_system_prompt(_formatted):
+        return ""
+
+    async def fake_invoke(_llm, prompt, stage, system_prompt=""):
+        calls.append(stage)
+        markers = re.findall(r"\[BLOCK_(\d+)\]", prompt)
+        return "\n\n".join(f"[BLOCK_{marker}] English block {marker}" for marker in markers)
+
+    monkeypatch.setattr(translator, "_generate_system_prompt", fake_system_prompt)
+    monkeypatch.setattr(
+        "src.pipeline.skills.translation.translate.translator.invoke_with_retry",
+        fake_invoke,
+    )
+
+    joined, source_texts, translated_parts = await translator._translate_blocks(
+        formatted,
+        "",
+        blocks,
+    )
+
+    assert len(calls) >= 2
+    assert all(stage.startswith("translate/full/") for stage in calls)
+    assert len(source_texts) == 4
+    assert len(translated_parts) == 4
+    assert all(part.startswith("English block") for part in translated_parts)
+    assert "BLOCK_" not in joined
 
 
 def test_providers_create_llm():

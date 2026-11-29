@@ -12,7 +12,6 @@ import {
   EVIDENCE_CATEGORIES,
   buildEvidenceDocument,
   buildBlockHighlightsFromValues,
-  hasTranslatedDocumentText,
   countEvidenceCategories,
 } from "@/features/evidence-search/utils/evidenceDocument";
 import {
@@ -489,8 +488,15 @@ export function BilingualEvidenceView({
     [alignmentState, groupDetail, translatedDoc],
   );
 
-  const hasTranslation = groupDetail
-    ? hasTranslatedDocumentText(groupDetail)
+  // The source-fact route translates facts, not whole documents. Only render
+  // the dual document readers when a translated document actually exists;
+  // otherwise the translated reader would fall back to the Chinese original
+  // under an "English" heading.
+  const hasTranslatedDocument = groupDetail
+    ? Boolean(
+        groupDetail.translated_document_text?.trim() ||
+        (groupDetail.translated_blocks?.length ?? 0) > 0,
+      )
     : false;
   // The source-fact route translates facts, not whole documents. When no
   // translated document exists, render the fact-level bilingual pairs that
@@ -760,7 +766,7 @@ export function BilingualEvidenceView({
             />
           )}
           {/* Sync control + bilingual panels */}
-          {hasTranslation && (
+          {hasTranslatedDocument && (
             <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8 }}>
               <Tooltip title={t("evidenceDb.bilingual.syncScroll")}>
                 <span style={{ fontSize: 13, color: "var(--color-text-secondary)", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -775,7 +781,7 @@ export function BilingualEvidenceView({
             </div>
           )}
 
-          <div className={`bev-bilingual-grid${hasTranslation ? " bev-bilingual-grid--dual" : ""}`}>
+          <div className={`bev-bilingual-grid${hasTranslatedDocument ? " bev-bilingual-grid--dual" : ""}`}>
             <DocumentReader
               title={t("evidenceDb.bilingual.originalText")}
               track="original"
@@ -799,7 +805,7 @@ export function BilingualEvidenceView({
               onAssignField={handleAssignField}
               fieldTypes={fieldTypes}
             />
-            {hasTranslation && (
+            {hasTranslatedDocument && (
               <DocumentReader
                 title={t("evidenceDb.bilingual.translatedText")}
                 track="translated"
@@ -828,7 +834,7 @@ export function BilingualEvidenceView({
             )}
           </div>
 
-          {!hasTranslation && factPairs.length > 0 && (
+          {!hasTranslatedDocument && factPairs.length > 0 && (
             <div
               style={{
                 borderRadius: "var(--radius-deco)",

@@ -44,12 +44,14 @@ chat_llm:
 # Uses local TranslateGemma first when local_base_url is set, then falls back
 # to the OpenAI-compatible remote endpoint.
 translation_llm:
+  base_url: "https://tokenhub.tencentmaas.com/v1"
   local_base_url: ""
   local_target_lang: "en"
   local_timeout: 60
-  model: "tencent/Hunyuan-MT-7B"
-  timeout: 60
-  max_tokens: 8192
+  model: "hy-mt3-pro"
+  timeout: 120
+  max_tokens: 2048
+  self_review_input_budget: 7000
   temperature: 0.0
   remote_base_url: ""
   remote_model: ""
