@@ -14,6 +14,8 @@ from src.core.foundation.auth.contracts import AuthContext
 from src.ports.review import EvidenceQueryStore, FeedbackStore, LiteratureStore
 from src.utils.exceptions import RecordNotFoundError
 from src.core.tools.review.contracts import (
+    BulkReviewRequest,
+    BulkReviewResult,
     EvidenceGroupDetailResponse,
     EvidencePatchRequest,
     EvidenceSearchResponse,
@@ -53,6 +55,34 @@ async def get_evidence_group_detail(
         )
     except RecordNotFoundError:
         raise HTTPException(status_code=404, detail="Evidence group not found")
+
+
+@router.post("/bulk-review", response_model=BulkReviewResult)
+@limiter.limit("10/minute")
+async def bulk_review_evidence(
+    request: Request,
+    body: BulkReviewRequest,
+    feedback: FeedbackStore = Depends(get_feedback_store),
+    account: AuthContext = Depends(get_current_account),
+) -> BulkReviewResult:
+    """Apply one review status to multiple evidence mentions.
+
+    Field-level review spans every mention of a field, so the client sends the
+    aggregated canonical ids. All ids are patched in one transaction; a
+    missing id is reported without aborting the other updates.
+    """
+    patch = EvidencePatchRequest(
+        fields={},
+        new_status=body.new_status,
+        change_reason=body.change_reason,
+    )
+    result = await feedback.patch_evidence_bulk(
+        canonical_evidence_ids=body.canonical_evidence_ids,
+        patch=patch,
+        reviewer_id=account.owner_user_id,
+        owner_user_id=account.owner_user_id,
+    )
+    return BulkReviewResult(updated=result.updated, failed=result.failed)
 
 
 @router.patch("/{canonical_evidence_id}", response_model=PatchResultResponse)

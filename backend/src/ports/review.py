@@ -50,8 +50,16 @@ class AuditEventRecord:
     created_at: datetime | None
 
 
+@dataclass
+class BulkPatchResult:
+    """Outcome of applying one patch to several evidence mentions."""
+
+    updated: int
+    failed: list[UUID]
+
+
 class FeedbackStore(Protocol):
-    """Apply one evidence patch as a single transaction."""
+    """Apply evidence patches as transactions."""
 
     async def patch_evidence(
         self,
@@ -61,6 +69,15 @@ class FeedbackStore(Protocol):
         reviewer_id: UUID | None = None,
         owner_user_id: UUID | str | None = None,
     ) -> PatchResult: ...
+
+    async def patch_evidence_bulk(
+        self,
+        *,
+        canonical_evidence_ids: list[UUID],
+        patch: EvidencePatchRequest,
+        reviewer_id: UUID | None = None,
+        owner_user_id: UUID | str | None = None,
+    ) -> BulkPatchResult: ...
 
 
 class LiteratureStore(Protocol):

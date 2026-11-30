@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
@@ -7,10 +8,14 @@ import {
   AlertCircle,
   ChevronRight,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { App } from "antd";
 import { useVariantDetail } from "../hooks/useVariantDetail";
 import { VariantDetailSkeleton } from "./VariantDetailSkeleton";
 import type { LiteratureReference, VariantIndexEntry, ClassificationLevel } from "../types/variantDb";
-import type { EvidenceGroupItem } from "@/features/evidence-search/types/evidenceSearch";
+import type { ReviewStatusValue } from "@/features/evidence-search/types/evidenceSearch";
+import { bulkReviewEvidence } from "@/features/evidence-search/services/evidenceCorrection";
+import { aggregateEvidenceFields, type AggregatedEvidenceField } from "../utils/fieldAggregation";
 import {
   classificationColor,
   classificationLabel,
@@ -26,6 +31,7 @@ import {
   formatReviewedCount,
 } from "../utils/fieldLabels";
 import { useI18n } from "@/lib/i18n";
+import { extractErrorMessage } from "@/lib/api/error";
 
 /* ── Style helpers (replace Tailwind-based classificationBadgeClasses / categoryChipStyle) ── */
 
@@ -152,24 +158,48 @@ function ConfidenceRing({ value, size = 56 }: { value: number; size?: number }) 
 
 /* ── Evidence Item Card ─────────────────────────────────── */
 
-function EvidenceItemCard({ item, t }: { item: EvidenceGroupItem; t: (key: string, params?: Record<string, unknown>) => string }) {
-  const cat = item.category ?? (item.field_id.includes(".") ? item.field_id.split(".")[0] : null);
+function statusColor(status: ReviewStatusValue): string {
+  if (status === "approved") return "#077a30";
+  if (status === "rejected") return "#b42318";
+  if (status === "corrected") return "#a15c07";
+  return "#64748B";
+}
+
+function AggregatedEvidenceCard({
+  group,
+  selected,
+  onToggleSelected,
+  t,
+}: {
+  group: AggregatedEvidenceField;
+  selected: boolean;
+  onToggleSelected: () => void;
+  t: (key: string, params?: Record<string, unknown>) => string;
+}) {
+  const cat = group.category;
   const catHex = cat ? CATEGORY_COLORS[cat]?.hex ?? "#64748B" : "#64748B";
-  const confidence = item.confidence ?? 0;
+  const confidence = group.confidence ?? 0;
   const confColor = confidence >= 0.7 ? "#077a30" : confidence >= 0.4 ? "#a15c07" : "#b42318";
+  const reviewColor = statusColor(group.reviewStatus);
 
   return (
     <div className="vdv-evidence-item" style={{
       display: "flex",
       alignItems: "flex-start",
-      gap: 12,
+      gap: 10,
       borderRadius: "var(--radius-deco)",
-      border: "1px solid var(--color-border)",
+      border: selected ? "1px solid var(--color-primary-600)" : "1px solid var(--color-border)",
       backgroundColor: "var(--color-surface)",
       padding: 12,
       transition: "border-color 150ms ease-out",
     }}>
-      {/* Category accent */}
+      <input
+        type="checkbox"
+        checked={selected}
+        onChange={onToggleSelected}
+        aria-label={`Select ${group.fieldName}`}
+        style={{ marginTop: 6, flexShrink: 0, cursor: "pointer" }}
+      />
       <div
         style={{
           marginTop: 2,
@@ -182,11 +212,11 @@ function EvidenceItemCard({ item, t }: { item: EvidenceGroupItem; t: (key: strin
       />
       <div style={{ minWidth: 0, flex: 1 }}>
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <p style={{ fontSize: 14, fontWeight: 500, color: "var(--color-text)", lineHeight: 1.375, margin: 0 }}>
-              {item.field_name ?? item.field_id}
+              {group.fieldName}
             </p>
-            {item.value && (
+            {group.values.length > 0 && (
               <p style={{
                 marginTop: 2,
                 fontSize: 14,
@@ -199,33 +229,44 @@ function EvidenceItemCard({ item, t }: { item: EvidenceGroupItem; t: (key: strin
                 margin: 0,
                 paddingTop: 2,
               }}>
-                {typeof item.value === "string"
-                  ? item.value
-                  : JSON.stringify(item.value)}
+                {group.values.slice(0, 3).join(" · ")}
+                {group.values.length > 3 ? ` +${group.values.length - 3}` : ""}
               </p>
             )}
           </div>
-          {cat && (
-            <span
-              style={{
-                ...chipInlineStyle(cat),
-                flexShrink: 0,
-              }}
-            >
-              {cat}
+          <div style={{ display: "flex", flexShrink: 0, alignItems: "center", gap: 6 }}>
+            <span style={{
+              display: "inline-flex",
+              alignItems: "center",
+              borderRadius: 999,
+              border: `1px solid ${reviewColor}40`,
+              padding: "1px 7px",
+              fontSize: 11,
+              fontWeight: 500,
+              color: reviewColor,
+              backgroundColor: `${reviewColor}12`,
+            }}>
+              {t(`evidenceDb.review.${group.reviewStatus}`)}
             </span>
-          )}
+            {cat && (
+              <span style={{ ...chipInlineStyle(cat), flexShrink: 0 }}>
+                {cat}
+              </span>
+            )}
+          </div>
         </div>
-        <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 12, fontSize: 12, color: "var(--color-text-secondary)" }}>
-          <span style={{ fontFamily: "var(--font-mono)" }}>{item.field_id}</span>
+        <div style={{ marginTop: 6, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12, color: "var(--color-text-secondary)" }}>
+          <span style={{ fontFamily: "var(--font-mono)" }}>{group.fieldId}</span>
+          <span>&middot;</span>
+          <span>{t("evidenceDb.card.mentions", { count: String(group.mentionCount) })}</span>
           <span>&middot;</span>
           <span style={{ fontWeight: 500, color: confColor }}>
             {formatConfidencePercent(confidence)} {t("evidenceDb.card.confidence")}
           </span>
-          {item.track && (
+          {group.pages.length > 0 && (
             <>
               <span>&middot;</span>
-              <span style={{ textTransform: "capitalize" }}>{item.track}</span>
+              <span>{group.pages.map((page) => `p.${page}`).join(", ")}</span>
             </>
           )}
         </div>
@@ -237,22 +278,23 @@ function EvidenceItemCard({ item, t }: { item: EvidenceGroupItem; t: (key: strin
 /* ── Evidence Category Panel ────────────────────────────── */
 
 function EvidenceCategoryPanel({
-  items,
+  groups,
   category,
+  selectedKeys,
+  onToggleSelected,
   t,
 }: {
-  items: EvidenceGroupItem[];
+  groups: AggregatedEvidenceField[];
   category: string;
+  selectedKeys: Set<string>;
+  onToggleSelected: (key: string) => void;
   t: (key: string, params?: Record<string, unknown>) => string;
 }) {
   const hex = CATEGORY_COLORS[category]?.hex ?? "#64748B";
   const label = categoryLabel(category);
-  const catItems = items.filter((item) => {
-    const itemCat = item.category ?? (item.field_id.includes(".") ? item.field_id.split(".")[0] : null);
-    return itemCat === category;
-  });
+  const catGroups = groups.filter((group) => group.category === category);
 
-  if (catItems.length === 0) return null;
+  if (catGroups.length === 0) return null;
 
   return (
     <div className="edb-card" style={{ borderRadius: "var(--radius-card)", overflow: "hidden" }}>
@@ -279,16 +321,18 @@ function EvidenceCategoryPanel({
           <span style={{ fontFamily: "var(--font-mono)" }}>{category}</span>: {label}
         </h3>
         <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--color-text-muted)" }}>
-          {t("evidenceDb.detail.fieldCount", { count: String(catItems.length) })}
+          {t("evidenceDb.detail.fieldCount", { count: String(catGroups.length) })}
         </span>
       </div>
 
       {/* Items */}
       <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-        {catItems.map((item) => (
-          <EvidenceItemCard
-            key={item.canonical_evidence_id}
-            item={item}
+        {catGroups.map((group) => (
+          <AggregatedEvidenceCard
+            key={group.key}
+            group={group}
+            selected={selectedKeys.has(group.key)}
+            onToggleSelected={() => onToggleSelected(group.key)}
             t={t}
           />
         ))}
@@ -518,6 +562,77 @@ export function VariantDetailView({
       ? routeState.variantEntry
       : undefined;
   const { detail, isLoading, error } = useVariantDetail(variantSlug, seededEntry);
+  const queryClient = useQueryClient();
+  const { message } = App.useApp();
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [bulkReviewSubmitting, setBulkReviewSubmitting] =
+    useState<ReviewStatusValue | null>(null);
+  const fieldGroups = useMemo(
+    () => (detail ? aggregateEvidenceFields(detail.displayItems) : []),
+    [detail],
+  );
+
+  useEffect(() => {
+    setSelectedKeys((current) => {
+      const available = new Set(fieldGroups.map((group) => group.key));
+      return new Set([...current].filter((key) => available.has(key)));
+    });
+  }, [fieldGroups]);
+
+  const toggleSelected = (key: string) => {
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    setSelectedKeys(
+      selectedKeys.size === fieldGroups.length
+        ? new Set()
+        : new Set(fieldGroups.map((group) => group.key)),
+    );
+  };
+
+  const handleBulkReview = useCallback(async (status: ReviewStatusValue) => {
+    const selectedGroups = fieldGroups.filter((group) =>
+      selectedKeys.has(group.key),
+    );
+    const evidenceIds = selectedGroups.flatMap((group) => group.itemIds);
+    if (!evidenceIds.length) return;
+    setBulkReviewSubmitting(status);
+    try {
+      const result = await bulkReviewEvidence(evidenceIds, status);
+      const failed = new Set(result.failed);
+      await queryClient.invalidateQueries({ queryKey: ["evidence-db"] });
+      setSelectedKeys((current) => {
+        const next = new Set<string>();
+        for (const key of current) {
+          const group = fieldGroups.find((candidate) => candidate.key === key);
+          if (group?.itemIds.some((id) => failed.has(id))) next.add(key);
+        }
+        return next;
+      });
+      const updated = evidenceIds.length - failed.size;
+      if (failed.size) {
+        message.warning(t("evidence.bulkReview.partial", {
+          updated: String(updated),
+          failed: String(failed.size),
+        }));
+      } else {
+        message.success(t("evidence.bulkReview.success", {
+          count: String(updated),
+          status: t(`evidenceDb.review.${status}`),
+        }));
+      }
+    } catch (bulkError) {
+      message.error(extractErrorMessage(bulkError, t("evidence.review.error")));
+    } finally {
+      setBulkReviewSubmitting(null);
+    }
+  }, [fieldGroups, message, queryClient, selectedKeys, t]);
 
   if (isLoading) {
     return <VariantDetailSkeleton />;
@@ -559,19 +674,15 @@ export function VariantDetailView({
     );
   }
 
-  const { entry, literature, reconciledItems, displayItems, quality } = detail;
+  const { entry, literature, reconciledItems, quality } = detail;
 
   const categoriesWithItems = [
     ...new Set(
-      displayItems.map(
-        (item) =>
-          item.category ??
-          (item.field_id.includes(".") ? item.field_id.split(".")[0] : null),
-      ),
+      fieldGroups
+        .map((group) => group.category)
+        .filter((category): category is string => Boolean(category)),
     ),
-  ]
-    .filter(Boolean)
-    .sort() as string[];
+  ].sort();
 
   return (
     <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -683,7 +794,7 @@ export function VariantDetailView({
                 </div>
                 <div>
                   <p style={{ fontFamily: "var(--font-mono)", fontSize: 20, lineHeight: "28px", fontWeight: 500, fontVariantNumeric: "tabular-nums", letterSpacing: "var(--tracking-num)", color: "var(--color-text-strong)", margin: 0 }}>
-                    {entry.fieldCount}
+                    {fieldGroups.length}
                   </p>
                   <p style={{ fontSize: 12, color: "var(--color-text-secondary)", margin: 0 }}>{labels.evidenceFields}</p>
                 </div>
@@ -724,14 +835,68 @@ export function VariantDetailView({
             <span style={{ fontSize: 14, color: "var(--color-text-secondary)" }}>
               {reconciledItems.length > 0
                 ? t("evidenceDb.detail.reconciled", {
-                    fields: String(displayItems.length),
+                    fields: String(fieldGroups.length),
                     categories: String(categoriesWithItems.length),
                   })
                 : t("evidenceDb.detail.extracted", {
-                    fields: String(displayItems.length),
+                    fields: String(fieldGroups.length),
                     categories: String(categoriesWithItems.length),
                   })}
             </span>
+          </div>
+
+          <div style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 8,
+            borderRadius: "var(--radius-deco)",
+            border: "1px solid var(--color-border)",
+            backgroundColor: "var(--color-surface)",
+            padding: "8px 12px",
+          }}>
+            <span style={{ fontSize: 12, color: "var(--color-text-secondary)" }}>
+              {selectedKeys.size > 0
+                ? t("evidenceDb.bulk.selected", { count: String(selectedKeys.size) })
+                : t("evidenceDb.bulk.hint")}
+            </span>
+            <button
+              type="button"
+              onClick={toggleAll}
+              style={{
+                border: "none",
+                background: "none",
+                padding: 0,
+                cursor: "pointer",
+                fontSize: 12,
+                color: "var(--color-primary-600)",
+              }}
+            >
+              {selectedKeys.size === fieldGroups.length
+                ? t("evidenceDb.bulk.clear")
+                : t("evidenceDb.bulk.selectAll")}
+            </button>
+            <span style={{ flex: 1 }} />
+            {(["approved", "rejected", "provisional"] as ReviewStatusValue[]).map((status) => (
+              <button
+                key={status}
+                type="button"
+                disabled={!selectedKeys.size || bulkReviewSubmitting !== null}
+                onClick={() => void handleBulkReview(status)}
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: 6,
+                  backgroundColor: "var(--color-surface)",
+                  padding: "3px 8px",
+                  cursor: bulkReviewSubmitting !== null ? "wait" : "pointer",
+                  fontSize: 12,
+                  color: "var(--color-text-strong)",
+                  opacity: selectedKeys.size ? 1 : 0.5,
+                }}
+              >
+                {t(`evidence.review.action.${status}`)}
+              </button>
+            ))}
           </div>
 
           {categoriesWithItems.length === 0 ? (
@@ -751,8 +916,10 @@ export function VariantDetailView({
               {categoriesWithItems.map((cat) => (
                 <EvidenceCategoryPanel
                   key={cat}
-                  items={displayItems}
+                  groups={fieldGroups}
                   category={cat}
+                  selectedKeys={selectedKeys}
+                  onToggleSelected={toggleSelected}
                   t={t}
                 />
               ))}

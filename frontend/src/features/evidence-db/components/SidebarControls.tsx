@@ -1,6 +1,6 @@
 import { CATEGORY_COLORS } from "@/features/evidence-search/utils/evidenceDocument";
-import type { EvidenceGroupItem } from "@/features/evidence-search/types/evidenceSearch";
 import { categoryLabel } from "@/features/evidence-search/utils/categoryStyles";
+import type { AggregatedEvidenceField } from "../utils/fieldAggregation";
 
 /* ── Category Toggle ────────────────────────────────────── */
 
@@ -88,69 +88,119 @@ export function CategoryToggle({
 /* ── Evidence Navigator ─────────────────────────────────── */
 
 export function EvidenceNavigator({
-  items,
+  groups,
   selectedId,
   onSelect,
+  selectedKeys,
+  onToggleSelected,
 }: {
-  items: EvidenceGroupItem[];
+  groups: AggregatedEvidenceField[];
   selectedId?: string;
   onSelect: (id: string) => void;
+  selectedKeys: Set<string>;
+  onToggleSelected: (key: string) => void;
 }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      {items.map((item) => {
-        const cat =
-          item.category ??
-          (item.field_id.includes(".") ? item.field_id.split(".")[0] : null);
-        const hex = cat ? CATEGORY_COLORS[cat]?.hex ?? "#64748B" : "#64748B";
-        const isSelected = item.canonical_evidence_id === selectedId;
-        const confidence = item.confidence ?? 0;
+      {groups.map((group) => {
+        const hex = group.category
+          ? CATEGORY_COLORS[group.category]?.hex ?? "#64748B"
+          : "#64748B";
+        const isSelected = selectedId
+          ? group.itemIds.includes(selectedId)
+          : false;
+        const confidence = group.confidence ?? 0;
         const confColor = confidence >= 0.7 ? "#059669" : confidence >= 0.4 ? "#D97706" : "#EF4444";
+        const statusColor =
+          group.reviewStatus === "approved"
+            ? "#059669"
+            : group.reviewStatus === "rejected"
+              ? "#EF4444"
+              : group.reviewStatus === "corrected"
+                ? "#D97706"
+                : "#64748B";
 
         return (
-          <button
-            key={item.canonical_evidence_id}
-            type="button"
-            onClick={() => onSelect(item.canonical_evidence_id)}
+          <div
+            key={group.key}
             className={isSelected ? "bev-nav-item bev-nav-item--selected" : "bev-nav-item"}
             style={{
               display: "flex",
-              width: "100%",
               alignItems: "center",
               gap: 8,
               borderRadius: 8,
-              padding: "8px 10px",
-              textAlign: "left",
+              padding: "6px 8px",
               fontSize: 12,
               transition: "background-color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out",
-              cursor: "pointer",
               border: isSelected ? undefined : "1px solid transparent",
-              backgroundColor: isSelected ? undefined : undefined,
             }}
           >
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                flexShrink: 0,
-                borderRadius: "50%",
-                backgroundColor: hex,
-              }}
+            <input
+              type="checkbox"
+              checked={selectedKeys.has(group.key)}
+              onChange={() => onToggleSelected(group.key)}
+              aria-label={`Select ${group.fieldName}`}
+              style={{ flexShrink: 0, cursor: "pointer" }}
             />
-            <span style={{
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              flex: 1,
-              color: "var(--color-text-strong)",
-              fontWeight: 500,
-            }}>
-              {item.field_name ?? item.field_id}
-            </span>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: confColor }}>
-              {Math.round(confidence * 100)}%
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onSelect(group.itemIds[0])}
+              title={`${group.fieldName} · ${group.mentionCount} mentions`}
+              style={{
+                display: "flex",
+                minWidth: 0,
+                flex: 1,
+                alignItems: "center",
+                gap: 8,
+                padding: 0,
+                textAlign: "left",
+                cursor: "pointer",
+                border: "none",
+                background: "none",
+              }}
+            >
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  backgroundColor: hex,
+                }}
+              />
+              <span style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                flex: 1,
+                color: "var(--color-text-strong)",
+                fontWeight: 500,
+              }}>
+                {group.fieldName}
+              </span>
+              <span style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 11,
+                color: "var(--color-text-muted)",
+              }}>
+                ×{group.mentionCount}
+              </span>
+              <span
+                aria-label={group.reviewStatus}
+                title={group.reviewStatus}
+                style={{
+                  width: 6,
+                  height: 6,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  backgroundColor: statusColor,
+                }}
+              />
+              <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: confColor }}>
+                {Math.round(confidence * 100)}%
+              </span>
+            </button>
+          </div>
         );
       })}
     </div>

@@ -492,6 +492,13 @@ const en = {
   "evidenceDb.sidebar.statusApproved": "Approved",
   "evidenceDb.sidebar.statusCorrected": "Corrected",
   "evidenceDb.sidebar.statusRejected": "Rejected",
+  "evidenceDb.bulk.selected": "Selected {count} field(s)",
+  "evidenceDb.bulk.hint": "Select fields for bulk review",
+  "evidenceDb.card.mentions": "{count} mention(s)",
+  "evidenceDb.bulk.selectAll": "Select all",
+  "evidenceDb.bulk.clear": "Clear",
+  "evidence.bulkReview.success": "Updated {count} mention(s) to {status}",
+  "evidence.bulkReview.partial": "{updated} updated, {failed} failed",
   "evidenceDb.sidebar.evidenceFields": "Evidence Fields",
 
   // ── Evidence DB — fieldLabels ──

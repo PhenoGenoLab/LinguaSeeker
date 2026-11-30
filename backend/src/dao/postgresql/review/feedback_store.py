@@ -18,7 +18,7 @@ from src.core.tools.review.contracts import (
 from src.core.tools.review.delta_audit_service import DeltaAuditService
 from src.dao.postgresql.models import CanonicalEvidenceItem
 from src.dao.postgresql.review.audit_store import record_audit_event
-from src.ports.review import PatchResult
+from src.ports.review import BulkPatchResult, PatchResult
 from src.utils.exceptions import RecordNotFoundError
 
 
@@ -35,6 +35,7 @@ class FeedbackService:
         patch: EvidencePatchRequest,
         reviewer_id: UUID | None = None,
         owner_user_id: UUID | str | None = None,
+        refresh_index: bool = True,
     ) -> PatchResult:
         """Apply a patch and record an audit event in the current session."""
         owner_id = UUID(str(owner_user_id)) if owner_user_id else None
@@ -90,7 +91,8 @@ class FeedbackService:
                 change_reason=patch.change_reason,
             )
             await self._refresh_literature_profile(evidence.source_document_id, owner_user_id=owner_id)
-            await self._refresh_search_index()
+            if refresh_index:
+                await self._refresh_search_index()
 
         return PatchResult(
             canonical_evidence_id=canonical_evidence_id,
@@ -143,3 +145,35 @@ class PostgresFeedbackStore:
                 raise RecordNotFoundError(f"Evidence {canonical_evidence_id} not found") from exc
             await session.commit()
             return result
+
+    async def patch_evidence_bulk(
+        self,
+        *,
+        canonical_evidence_ids: list[UUID],
+        patch: EvidencePatchRequest,
+        reviewer_id: UUID | None = None,
+        owner_user_id: UUID | str | None = None,
+    ) -> BulkPatchResult:
+        """Patch many mentions in one transaction and rebuild the index once."""
+        from src.dao.postgresql.search_index_repo import SearchIndexRepository
+
+        failed: list[UUID] = []
+        updated = 0
+        async with self._session_factory() as session:
+            service = FeedbackService(session)
+            for evidence_id in canonical_evidence_ids:
+                try:
+                    await service.patch_evidence(
+                        canonical_evidence_id=evidence_id,
+                        patch=patch,
+                        reviewer_id=reviewer_id,
+                        owner_user_id=owner_user_id,
+                        refresh_index=False,
+                    )
+                    updated += 1
+                except NoResultFound:
+                    failed.append(evidence_id)
+            if updated:
+                await SearchIndexRepository(session).refresh()
+            await session.commit()
+        return BulkPatchResult(updated=updated, failed=failed)

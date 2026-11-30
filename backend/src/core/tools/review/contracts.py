@@ -262,6 +262,21 @@ class EvidencePatchRequest(BaseModel):
         return self
 
 
+class BulkReviewRequest(BaseModel):
+    """Request body for bulk review of multiple evidence mentions."""
+
+    canonical_evidence_ids: list[UUID] = Field(min_length=1, max_length=500)
+    new_status: ReviewStatus
+    change_reason: str | None = None
+
+
+class BulkReviewResult(BaseModel):
+    """Result of a bulk review operation."""
+
+    updated: int
+    failed: list[UUID] = Field(default_factory=list)
+
+
 class EvidenceSearchResult(BaseModel):
     """A single evidence search result row (pivoted from field-level extractions)."""
 

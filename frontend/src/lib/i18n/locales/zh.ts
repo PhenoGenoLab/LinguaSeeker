@@ -475,6 +475,13 @@ const zh: Record<EnKeys, string> = {
   "evidenceDb.sidebar.statusApproved": "已批准",
   "evidenceDb.sidebar.statusCorrected": "已修正",
   "evidenceDb.sidebar.statusRejected": "已驳回",
+  "evidenceDb.bulk.selected": "已选 {count} 个字段",
+  "evidenceDb.bulk.hint": "选择字段以批量审核",
+  "evidenceDb.card.mentions": "{count} 条提及",
+  "evidenceDb.bulk.selectAll": "全选",
+  "evidenceDb.bulk.clear": "清空",
+  "evidence.bulkReview.success": "已将 {count} 条提及更新为{status}",
+  "evidence.bulkReview.partial": "{updated} 条已更新，{failed} 条失败",
   "evidenceDb.sidebar.evidenceFields": "证据字段",
 
   // ── 证据数据库 — fieldLabels ──

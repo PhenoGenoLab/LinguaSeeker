@@ -110,3 +110,34 @@ async def test_get_evidence_group_detail_returns_404(async_client: AsyncClient):
         response = await async_client.get("/api/v1/evidence/groups/detail", params={"group_id": "missing-group"})
 
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_bulk_review_updates_all_ids_and_reports_missing(async_client: AsyncClient):
+    """POST /evidence/bulk-review patches ids in one store call."""
+    from src.ports.review import BulkPatchResult
+
+    good_a, good_b, missing = uuid4(), uuid4(), uuid4()
+
+    with patch("src.api.wiring.PostgresFeedbackStore") as mock_store_cls:
+        mock_service = MagicMock()
+        mock_service.patch_evidence_bulk = AsyncMock(
+            return_value=BulkPatchResult(updated=2, failed=[missing]),
+        )
+        mock_store_cls.return_value = mock_service
+
+        response = await async_client.post(
+            "/api/v1/evidence/bulk-review",
+            json={
+                "canonical_evidence_ids": [str(good_a), str(missing), str(good_b)],
+                "new_status": "approved",
+            },
+        )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["updated"] == 2
+    assert data["failed"] == [str(missing)]
+    kwargs = mock_service.patch_evidence_bulk.await_args.kwargs
+    assert kwargs["canonical_evidence_ids"] == [good_a, missing, good_b]
+    assert kwargs["patch"].new_status.value == "approved"

@@ -1,5 +1,10 @@
 import { apiClient } from "@/lib/api/client";
-import type { EvidencePatchRequest, PatchResultResponse } from "../types/evidenceSearch";
+import type {
+  BulkReviewResponse,
+  EvidencePatchRequest,
+  PatchResultResponse,
+  ReviewStatusValue,
+} from "../types/evidenceSearch";
 import type { ReviewAuditEventResponse } from "@/lib/types/evidence";
 
 export async function patchEvidence(
@@ -28,6 +33,23 @@ export async function listAuditEvents(
   const { data } = await apiClient.get<ReviewAuditEventResponse[]>(
     "/delta-audit/",
     { params },
+  );
+  return data;
+}
+
+/** Approve/reject every mention of one aggregated evidence field. */
+export async function bulkReviewEvidence(
+  canonicalEvidenceIds: string[],
+  newStatus: ReviewStatusValue,
+  changeReason?: string,
+): Promise<BulkReviewResponse> {
+  const { data } = await apiClient.post<BulkReviewResponse>(
+    "/evidence/bulk-review",
+    {
+      canonical_evidence_ids: canonicalEvidenceIds,
+      new_status: newStatus,
+      change_reason: changeReason,
+    },
   );
   return data;
 }

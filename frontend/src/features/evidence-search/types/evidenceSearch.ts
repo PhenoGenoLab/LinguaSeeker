@@ -40,6 +40,17 @@ export interface EvidenceSearchResponse {
   page_size: number;
 }
 
+export interface BulkReviewRequest {
+  canonical_evidence_ids: string[];
+  new_status: ReviewStatusValue;
+  change_reason?: string | null;
+}
+
+export interface BulkReviewResponse {
+  updated: number;
+  failed: string[];
+}
+
 export interface EvidenceFieldDistribution {
   by_category: Record<string, number>;
   by_field: Record<string, number>;

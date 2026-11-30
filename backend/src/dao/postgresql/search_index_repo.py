@@ -164,6 +164,9 @@ class SearchIndexRepository:
 
     async def refresh(self) -> None:
         """Truncate then rebuild the search index from canonical evidence."""
+        bind = self._session.get_bind()
+        if bind.dialect.name == "postgresql":
+            await self._session.execute(text("SELECT pg_advisory_xact_lock(hashtext('frontend_search_index_refresh'))"))
         try:
             await self._session.execute(text("DELETE FROM frontend_search_index"))
         except Exception as exc:

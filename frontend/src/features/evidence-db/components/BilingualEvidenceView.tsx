@@ -34,6 +34,7 @@ import { BilingualSidebar } from "./BilingualSidebar";
 import { bevEmbeddedCSS } from "./bevStyles";
 import { PageGuide, type GuideSection } from "@/components/ui/PageGuide";
 import { ExportReportDrawer } from "@/features/evidence-search/components/ExportReportDrawer";
+import { aggregateEvidenceFields } from "../utils/fieldAggregation";
 import { computeLiteratureQuality } from "../utils/fieldModel";
 import {
   createScrollSyncHandler,
@@ -56,11 +57,10 @@ import type {
 import type {
   EvidenceChainHighlight,
   EvidenceGroupDetailResponse,
-  EvidenceGroupItem,
   EvidenceTrackTrace,
   ReviewStatusValue,
 } from "@/features/evidence-search/types/evidenceSearch";
-import { patchEvidence } from "@/features/evidence-search/services/evidenceCorrection";
+import { bulkReviewEvidence, patchEvidence } from "@/features/evidence-search/services/evidenceCorrection";
 import { App } from "antd";
 import { useI18n } from "@/lib/i18n";
 import { extractErrorMessage } from "@/lib/api/error";
@@ -83,10 +83,6 @@ const REVIEW_STATUSES: ReviewStatusValue[] = [
   "corrected",
   "rejected",
 ];
-
-function categoryFromItem(item: EvidenceGroupItem): string | null {
-  return item.category ?? (item.field_id.includes(".") ? item.field_id.split(".")[0] : null);
-}
 
 function hasSourceSpan(highlight?: EvidenceChainHighlight | null): boolean {
   return Boolean(
@@ -146,6 +142,8 @@ export function BilingualEvidenceView({
     string | undefined
   >(undefined);
   const [reviewSubmittingStatus, setReviewSubmittingStatus] =
+    useState<ReviewStatusValue | null>(null);
+  const [bulkReviewSubmittingStatus, setBulkReviewSubmittingStatus] =
     useState<ReviewStatusValue | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -379,6 +377,54 @@ export function BilingualEvidenceView({
     }
   }, [applyReviewStatusToCache, groupDetail, message, refreshEvidenceReviewData, t]);
 
+  const handleBulkReview = useCallback(async (
+    evidenceIds: string[],
+    status: ReviewStatusValue,
+  ) => {
+    if (!evidenceIds.length) return;
+    setBulkReviewSubmittingStatus(status);
+    try {
+      const result = await bulkReviewEvidence(evidenceIds, status);
+      const failed = new Set(result.failed);
+      const updatedIds = evidenceIds.filter((id) => !failed.has(id));
+      if (groupDetail && updatedIds.length) {
+        setLocalGroupDetail((current) => {
+          let next = current ?? groupDetail;
+          for (const evidenceId of updatedIds) {
+            next = applyReviewStatusToDetail(next, evidenceId, status) ?? next;
+          }
+          return next;
+        });
+      }
+      for (const evidenceId of updatedIds) {
+        applyReviewStatusToCache(evidenceId, status);
+      }
+      void refreshEvidenceReviewData({ refetchGroupDetail: false });
+      if (failed.size) {
+        message.warning(t("evidence.bulkReview.partial", {
+          updated: String(updatedIds.length),
+          failed: String(failed.size),
+        }));
+      } else {
+        message.success(t("evidence.bulkReview.success", {
+          count: String(updatedIds.length),
+          status: t(`evidenceDb.review.${status}`),
+        }));
+      }
+    } catch (error) {
+      message.error(extractErrorMessage(error, t("evidence.review.error")));
+      throw error;
+    } finally {
+      setBulkReviewSubmittingStatus(null);
+    }
+  }, [
+    applyReviewStatusToCache,
+    groupDetail,
+    message,
+    refreshEvidenceReviewData,
+    t,
+  ]);
+
   const handleAssignField = useCallback(async (selectedText: string, fieldType: string) => {
     if (!groupDetail) return;
     const assignment = buildFieldAssignmentPatch(groupDetail.items, selectedText, fieldType);
@@ -557,12 +603,13 @@ export function BilingualEvidenceView({
     return counts;
   }, [groupDetail]);
 
-  const navigatorItems = useMemo(() => {
+  const fieldGroups = useMemo(() => {
     if (!groupDetail) return [];
-    return groupDetail.items.filter((item) => {
-      const cat = categoryFromItem(item);
-      const categoryEnabled = cat ? enabledCategories.has(cat) : true;
-      return categoryEnabled && enabledStatuses.has(item.review_status);
+    return aggregateEvidenceFields(groupDetail.items).filter((group) => {
+      const categoryEnabled = group.category
+        ? enabledCategories.has(group.category)
+        : true;
+      return categoryEnabled && enabledStatuses.has(group.reviewStatus);
     });
   }, [enabledCategories, enabledStatuses, groupDetail]);
 
@@ -747,9 +794,11 @@ export function BilingualEvidenceView({
           enabledStatuses={enabledStatuses}
           toggleStatus={toggleStatus}
           toggleAllStatuses={toggleAllStatuses}
-          items={navigatorItems}
+          groups={fieldGroups}
           selectedEvidenceId={selectedEvidenceId}
           onSelectEvidence={setSelectedEvidenceId}
+          onBulkReview={handleBulkReview}
+          bulkReviewSubmitting={bulkReviewSubmittingStatus}
         />
 
         {/* Main: bilingual document readers */}
