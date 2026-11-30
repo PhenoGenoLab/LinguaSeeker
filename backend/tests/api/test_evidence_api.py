@@ -141,3 +141,43 @@ async def test_bulk_review_updates_all_ids_and_reports_missing(async_client: Asy
     kwargs = mock_service.patch_evidence_bulk.await_args.kwargs
     assert kwargs["canonical_evidence_ids"] == [good_a, missing, good_b]
     assert kwargs["patch"].new_status.value == "approved"
+
+
+@pytest.mark.asyncio
+async def test_variant_index_forwards_unmapped_filter(async_client: AsyncClient):
+    """GET /evidence/variants forwards the unmapped-only view to the store."""
+    from src.core.tools.review.contracts import (
+        VariantSearchCandidatesResponse,
+        VariantSearchResponse,
+        VariantSearchStatsResponse,
+    )
+
+    with patch("src.api.wiring.PostgresEvidenceStore") as mock_store_cls:
+        mock_store = MagicMock()
+        mock_store.search_variants = AsyncMock(
+            return_value=VariantSearchResponse(
+                items=[],
+                total=0,
+                page=1,
+                page_size=24,
+                stats=VariantSearchStatsResponse(
+                    total_variants=0,
+                    total_evidence_groups=0,
+                    total_literature=0,
+                    avg_confidence=0.0,
+                    unmapped_variants=0,
+                    classification_distribution={},
+                ),
+                candidates=VariantSearchCandidatesResponse(),
+            )
+        )
+        mock_store_cls.return_value = mock_store
+
+        response = await async_client.get(
+            "/api/v1/evidence/variants",
+            params={"unmapped_only": "true", "page": 1, "page_size": 24},
+        )
+
+    assert response.status_code == 200
+    kwargs = mock_store.search_variants.await_args.kwargs
+    assert kwargs["unmapped_only"] is True

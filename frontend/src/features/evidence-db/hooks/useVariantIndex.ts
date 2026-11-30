@@ -102,6 +102,7 @@ function normalizeFilters(value: unknown): VariantIndexFilters {
     classification,
     reviewStatus,
     sourceLanguage,
+    unmappedOnly: candidate.unmappedOnly === true ? true : undefined,
     sortBy,
     sortOrder,
   };

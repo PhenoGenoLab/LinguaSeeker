@@ -156,6 +156,7 @@ interface VariantSearchResponseRaw {
     total_evidence_groups: number;
     total_literature: number;
     avg_confidence: number;
+    unmapped_variants: number;
     classification_distribution: Record<ClassificationLevel, number>;
   };
   candidates: { genes: string[]; variants: string[]; diseases: string[] };
@@ -174,6 +175,7 @@ function buildVariantIndexParams(
   if (filters.classification) params.classification = filters.classification;
   if (filters.reviewStatus) params.review_status = filters.reviewStatus;
   if (filters.sourceLanguage) params.source_language = filters.sourceLanguage;
+  if (filters.unmappedOnly) params.unmapped_only = "true";
   if (filters.sortBy) params.sort_by = filters.sortBy;
   if (filters.sortOrder) params.sort_order = filters.sortOrder;
   return params;
@@ -226,6 +228,7 @@ function mapVariantSearchResponse(raw: VariantSearchResponseRaw): VariantIndexDa
       totalEvidenceGroups: raw.stats.total_evidence_groups,
       totalLiterature: raw.stats.total_literature,
       avgConfidence: raw.stats.avg_confidence,
+      unmappedVariants: raw.stats.unmapped_variants,
       classificationDistribution: raw.stats.classification_distribution,
     },
     candidates: {

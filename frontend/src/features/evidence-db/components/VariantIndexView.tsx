@@ -365,6 +365,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
     filters.classification ||
     filters.reviewStatus ||
     filters.sourceLanguage ||
+    filters.unmappedOnly ||
     activeClassification
   );
   const allPageSelected = effectiveItems.length > 0 && selectedSlugs.size === effectiveItems.length;
@@ -461,16 +462,28 @@ export function VariantIndexView({ activeClassification, onClearClassification }
               {formatConfidencePercent(stats?.avgConfidence ?? 0)}
             </span>
           </p>
-          {hasAnyFilter && (
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button
               type="button"
-              onClick={() => { clearFilters(); onClearClassification?.(); }}
-              className="ls-pill ls-pill-outline viv-clear-btn"
+              onClick={() => updateFilter("unmappedOnly", !filters.unmappedOnly || undefined)}
+              className="ls-pill ls-pill-outline"
               style={{ height: 30, padding: "0 12px", fontSize: 12 }}
             >
-              {t("evidenceDb.clearAll")}
+              {filters.unmappedOnly
+                ? t("evidenceDb.filter.mapped")
+                : `${t("evidenceDb.filter.unmapped")} (${(stats?.unmappedVariants ?? 0).toLocaleString()})`}
             </button>
-          )}
+            {hasAnyFilter && (
+              <button
+                type="button"
+                onClick={() => { clearFilters(); onClearClassification?.(); }}
+                className="ls-pill ls-pill-outline viv-clear-btn"
+                style={{ height: 30, padding: "0 12px", fontSize: 12 }}
+              >
+                {t("evidenceDb.clearAll")}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="viv-filter-grid">

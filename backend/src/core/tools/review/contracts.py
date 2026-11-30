@@ -528,6 +528,7 @@ class VariantSearchStatsResponse(BaseModel):
     total_evidence_groups: int
     total_literature: int
     avg_confidence: float
+    unmapped_variants: int = 0
     classification_distribution: dict[str, int]
 
 

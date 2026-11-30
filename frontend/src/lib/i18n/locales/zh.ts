@@ -350,6 +350,8 @@ const zh: Record<EnKeys, string> = {
   "evidenceDb.language.fr": "法语",
   "evidenceDb.language.ru": "俄语",
   "evidenceDb.language.unknown": "未知",
+  "evidenceDb.filter.unmapped": "未映射",
+  "evidenceDb.filter.mapped": "已映射",
   "evidenceDb.clearAll": "清除全部",
   "evidenceDb.clearSearch": "清除搜索",
   "evidenceDb.summary.variants": "变异",

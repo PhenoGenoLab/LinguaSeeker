@@ -24,6 +24,7 @@ from functools import cmp_to_key
 from typing import Any, Iterable
 from uuid import UUID
 
+from src.core.shared.identity import canonicalize_gene, canonicalize_variant
 from src.core.tools.review.contracts import EvidenceSearchResult
 
 UNKNOWN_SLUG_VALUE = "unknown"
@@ -70,15 +71,11 @@ def classify_level(classification: str | None) -> str:
     lower = (classification or "").lower().strip()
     if not lower or lower in ("not specified", "unknown"):
         return "uncertain"
-    if lower == "pathogenic" or (
-        "pathogenic" in lower and "likely" not in lower and "benign" not in lower
-    ):
+    if lower == "pathogenic" or ("pathogenic" in lower and "likely" not in lower and "benign" not in lower):
         return "pathogenic"
     if "likely pathogenic" in lower or lower == "lp":
         return "likely_pathogenic"
-    if lower == "benign" or (
-        "benign" in lower and "likely" not in lower and "pathogenic" not in lower
-    ):
+    if lower == "benign" or ("benign" in lower and "likely" not in lower and "pathogenic" not in lower):
         return "benign"
     if "likely benign" in lower or lower == "lb":
         return "likely_benign"
@@ -136,12 +133,8 @@ def compute_review_progress(items: list[dict[str, Any]]) -> dict[str, Any]:
             progress["rejected"] += 1
         else:
             progress["provisional"] += 1
-    progress["reviewed"] = (
-        progress["approved"] + progress["corrected"] + progress["rejected"]
-    )
-    progress["reviewedPercent"] = (
-        progress["reviewed"] / progress["total"] if progress["total"] > 0 else 0.0
-    )
+    progress["reviewed"] = progress["approved"] + progress["corrected"] + progress["rejected"]
+    progress["reviewedPercent"] = progress["reviewed"] / progress["total"] if progress["total"] > 0 else 0.0
     return progress
 
 
@@ -190,8 +183,8 @@ def _result_to_dict(result: EvidenceSearchResult) -> dict[str, Any]:
         "pmid": result.pmid,
         "doi": result.doi,
         "source_language": result.source_language,
-        "gene": result.gene,
-        "variant": result.variant,
+        "gene": canonicalize_gene(result.gene),
+        "variant": canonicalize_variant(result.variant),
         "disease": result.disease,
         "classification": result.classification,
         "field_count": result.field_count,
@@ -219,7 +212,7 @@ def build_variant_group_document_pairs(
             )
             if slug != variant_slug:
                 continue
-            key = f'{row.get("group_id")}\0{row.get("source_document_id")}'
+            key = f"{row.get('group_id')}\0{row.get('source_document_id')}"
             if key in seen:
                 continue
             seen.add(key)
@@ -288,22 +281,14 @@ def aggregate_variants(results: list[EvidenceSearchResult]) -> list[VariantIndex
         classification = first.get("classification") or ""
 
         group_ids = list({r.get("group_id") for r in items if r.get("group_id")})
-        source_document_ids = list(
-            {r.get("source_document_id") for r in items if r.get("source_document_id")}
-        )
+        source_document_ids = list({r.get("source_document_id") for r in items if r.get("source_document_id")})
         source_languages = sorted(
-            {
-                normalized
-                for r in items
-                if (normalized := normalize_source_language(r.get("source_language")))
-            }
+            {normalized for r in items if (normalized := normalize_source_language(r.get("source_language")))}
         )
         group_document_pairs = build_variant_group_document_pairs(items, slug)
 
         total_fields = sum(r.get("field_count") or 0 for r in items)
-        weighted_confidence = sum(
-            (r.get("avg_confidence") or 0) * (r.get("field_count") or 0) for r in items
-        )
+        weighted_confidence = sum((r.get("avg_confidence") or 0) * (r.get("field_count") or 0) for r in items)
         avg_confidence = weighted_confidence / total_fields if total_fields > 0 else 0
 
         # Category distribution - approximate from field_count, matching the
@@ -320,9 +305,7 @@ def aggregate_variants(results: list[EvidenceSearchResult]) -> list[VariantIndex
         review_statuses = [r.get("review_status") for r in items]
         classification_level = classify_level(classification)
 
-        created_values = [
-            _created_at_iso(r.get("created_at")) for r in items if r.get("created_at")
-        ]
+        created_values = [_created_at_iso(r.get("created_at")) for r in items if r.get("created_at")]
         created_at = sorted(created_values)[-1] if created_values else None
 
         entries.append(
@@ -371,6 +354,7 @@ class VariantIndexFilters:
     classification: str | None = None
     review_status: str | None = None
     source_language: str | None = None
+    unmapped_only: bool = False
     sort_by: str | None = None
     sort_order: str = "desc"
     page: int = 1
@@ -383,6 +367,7 @@ class VariantIndexStats:
     total_evidence_groups: int = 0
     total_literature: int = 0
     avg_confidence: float = 0.0
+    unmapped_variants: int = 0
     classification_distribution: dict[str, int] = field(
         default_factory=lambda: {
             "pathogenic": 0,
@@ -450,10 +435,7 @@ def _sort_entries(
         if sort_by == "disease":
             return mul * _cmp_str(a.disease or "", b.disease or "")
         if sort_by == "classification":
-            return mul * (
-                severity_rank(a.classification_level)
-                - severity_rank(b.classification_level)
-            )
+            return mul * (severity_rank(a.classification_level) - severity_rank(b.classification_level))
         if sort_by == "evidence":
             return mul * (a.evidence_group_count - b.evidence_group_count)
         if sort_by == "refs":
@@ -467,6 +449,11 @@ def _sort_entries(
     return sorted(entries, key=cmp_to_key(comparator))
 
 
+def is_unmapped_entry(entry: VariantIndexEntry) -> bool:
+    """True when both canonical gene and variant labels are absent."""
+    return not entry.gene and not entry.variant
+
+
 def filter_and_paginate_variants(
     entries: list[VariantIndexEntry],
     filters: VariantIndexFilters,
@@ -477,7 +464,12 @@ def filter_and_paginate_variants(
     and candidates are computed over the *full* entry set (pre-filter), matching
     the TypeScript behaviour.
     """
-    filtered = entries
+    unmapped_entries = [entry for entry in entries if is_unmapped_entry(entry)]
+    if filters.unmapped_only:
+        scoped = unmapped_entries
+    else:
+        scoped = [entry for entry in entries if not is_unmapped_entry(entry)]
+    filtered = scoped
 
     if filters.gene:
         q = filters.gene.lower()
@@ -502,8 +494,9 @@ def filter_and_paginate_variants(
     start = (filters.page - 1) * filters.page_size
     page_items = filtered[start : start + filters.page_size]
 
-    stats = _compute_stats(entries)
-    candidates = _compute_candidates(entries)
+    stats = _compute_stats(scoped)
+    stats.unmapped_variants = len(unmapped_entries)
+    candidates = _compute_candidates(scoped)
 
     return VariantIndexData(
         items=page_items,
@@ -549,15 +542,9 @@ def _compute_stats(entries: list[VariantIndexEntry]) -> VariantIndexStats:
         "benign": 0,
     }
     for entry in entries:
-        distribution[entry.classification_level] = distribution.get(
-            entry.classification_level, 0
-        ) + 1
+        distribution[entry.classification_level] = distribution.get(entry.classification_level, 0) + 1
 
-    avg_confidence = (
-        sum(group_confidences.values()) / len(group_confidences)
-        if group_confidences
-        else 0.0
-    )
+    avg_confidence = sum(group_confidences.values()) / len(group_confidences) if group_confidences else 0.0
 
     return VariantIndexStats(
         total_variants=len(entries),

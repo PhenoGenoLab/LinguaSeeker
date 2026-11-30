@@ -358,6 +358,8 @@ const en = {
   "evidenceDb.language.fr": "French",
   "evidenceDb.language.ru": "Russian",
   "evidenceDb.language.unknown": "Unknown",
+  "evidenceDb.filter.unmapped": "Unmapped",
+  "evidenceDb.filter.mapped": "Mapped",
   "evidenceDb.clearAll": "Clear all",
   "evidenceDb.clearSearch": "Clear search",
   "evidenceDb.summary.variants": "variants",

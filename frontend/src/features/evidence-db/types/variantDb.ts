@@ -61,6 +61,8 @@ export interface VariantIndexData {
     totalEvidenceGroups: number;
     totalLiterature: number;
     avgConfidence: number;
+    /** Rows excluded from the mapped default view. */
+    unmappedVariants: number;
     classificationDistribution: Record<ClassificationLevel, number>;
   };
   /** Distinct gene/variant/disease values for autocomplete dropdowns.
@@ -132,6 +134,8 @@ export interface VariantIndexFilters {
   classification?: ClassificationLevel;
   reviewStatus?: ReviewStatusFilter;
   sourceLanguage?: SourceLanguageFilter;
+  /** Show only rows without a canonical gene and variant. */
+  unmappedOnly?: boolean;
   page: number;
   pageSize: number;
   sortBy?: SortBy;

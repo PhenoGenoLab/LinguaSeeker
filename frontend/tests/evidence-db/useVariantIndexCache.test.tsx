@@ -75,6 +75,7 @@ function variantIndexData(variant: string): VariantIndexData {
       totalEvidenceGroups: 1,
       totalLiterature: 1,
       avgConfidence: 0.9,
+      unmappedVariants: 0,
       classificationDistribution: {
         pathogenic: 1,
         likely_pathogenic: 0,

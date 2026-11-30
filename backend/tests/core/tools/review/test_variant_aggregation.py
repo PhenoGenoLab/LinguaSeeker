@@ -216,6 +216,48 @@ def test_gene_only_evidence_becomes_unknown_variant_row() -> None:
     ]
 
 
+def test_fully_unknown_rows_are_hidden_by_default() -> None:
+    entries = aggregate_variants(
+        [
+            make_result(gene="", variant="", disease=""),
+            make_result(group_id="gene=MECP2|variant=c.316C>T"),
+        ]
+    )
+    data = filter_and_paginate_variants(entries, VariantIndexFilters(page=1, page_size=50))
+
+    assert [e.gene for e in data.items] == ["MECP2"]
+    assert data.stats.total_variants == 1
+    assert data.stats.unmapped_variants == 1
+
+
+def test_unmapped_only_returns_unknown_rows_and_stats() -> None:
+    entries = aggregate_variants(
+        [
+            make_result(gene="", variant="", disease=""),
+            make_result(group_id="gene=MECP2|variant=c.316C>T"),
+        ]
+    )
+    data = filter_and_paginate_variants(
+        entries,
+        VariantIndexFilters(page=1, page_size=50, unmapped_only=True),
+    )
+
+    assert len(data.items) == 1
+    assert data.items[0].gene == ""
+    assert data.items[0].variant == ""
+    assert data.stats.total_variants == 1
+    assert data.stats.unmapped_variants == 1
+
+
+def test_projection_labels_are_canonical_before_aggregation() -> None:
+    entries = aggregate_variants(
+        [make_result(gene="GLA基因", variant="c.92C > A", disease="Fabry disease")]
+    )
+
+    assert entries[0].gene == "GLA"
+    assert entries[0].variant == "c.92C>A"
+
+
 def test_stats_not_inflated_by_split_rows() -> None:
     entries = aggregate_variants(
         [make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)]

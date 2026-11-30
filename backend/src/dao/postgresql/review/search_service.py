@@ -189,6 +189,7 @@ class SearchService:
         classification: str | None = None,
         review_status: str | None = None,
         source_language: str | None = None,
+        unmapped_only: bool = False,
         sort_by: str | None = None,
         sort_order: str | None = None,
         page: int = 1,
@@ -227,6 +228,7 @@ class SearchService:
             classification=classification,
             review_status=review_status,
             source_language=source_language,
+            unmapped_only=unmapped_only,
             sort_by=sort_by,
             sort_order=sort_order or "desc",
             page=max(page, 1),
@@ -283,6 +285,7 @@ class SearchService:
                 total_evidence_groups=data.stats.total_evidence_groups,
                 total_literature=data.stats.total_literature,
                 avg_confidence=data.stats.avg_confidence,
+                unmapped_variants=data.stats.unmapped_variants,
                 classification_distribution=data.stats.classification_distribution,
             ),
             candidates=VariantSearchCandidatesResponse(

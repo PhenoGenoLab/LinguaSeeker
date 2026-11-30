@@ -8,8 +8,6 @@ translated twice and English text never becomes an extraction input.
 
 from __future__ import annotations
 
-import re
-
 from src.core.tools.extraction.contracts import (
     DocumentEvidenceMap,
     DualEvidenceExtractionResult,
@@ -24,6 +22,7 @@ from src.core.tools.extraction.contracts import (
     SourcePrecision,
     Track,
 )
+from src.core.shared.identity import canonicalize_gene, canonicalize_variant
 from src.core.tools.extraction.core.grouping import make_group_id, normalize_group_token
 from src.core.tools.extraction.domain.catalog import get_field_spec
 
@@ -42,13 +41,11 @@ _PRESENTED_STATUSES = frozenset(
 
 _GENE_FIELD = "A.gene_symbol"
 _VARIANT_FIELDS = frozenset({"A.variant_hgvs_c", "A.variant_hgvs_p"})
-_GENE_SUFFIX_RE = re.compile(r"(?:基因|gene)$", re.IGNORECASE)
 
 
 def _normalize_gene_label(value: str) -> str:
-    """Strip common labels ("GLA基因", "GLA gene") from an extracted gene value."""
-    text = re.sub(r"\s+", "", str(value or "").strip())
-    return _GENE_SUFFIX_RE.sub("", text).strip()
+    """Strip labels and normalize case for a stable gene group key."""
+    return canonicalize_gene(value)
 
 
 def supported_facts(run: ChainRun) -> list[SourceFact]:
@@ -131,10 +128,14 @@ def _group_plan(
         gene = _context_gene(fact, gene_facts, genes)
         fact_gene[fact.fact_id] = gene
         if fact.field_id in _VARIANT_FIELDS:
-            variants_by_gene.setdefault(gene, []).append(fact.raw_value)
-    variants_by_gene = {gene: _unique_values(values) for gene, values in variants_by_gene.items()}
-    if fallback_variant.strip() and not any(variants_by_gene.values()):
-        variants_by_gene[genes[0]] = [fallback_variant.strip()]
+            variants_by_gene.setdefault(gene, []).append(canonicalize_variant(fact.raw_value))
+    variants_by_gene = {
+        gene: _unique_values([canonicalize_variant(value) for value in values])
+        for gene, values in variants_by_gene.items()
+    }
+    fallback_variant = canonicalize_variant(fallback_variant)
+    if fallback_variant and not any(variants_by_gene.values()):
+        variants_by_gene[genes[0]] = [fallback_variant]
 
     group_ids: list[str] = []
     groups: dict[str, tuple[str, str]] = {}
@@ -150,7 +151,7 @@ def _group_plan(
     for fact in facts:
         gene = fact_gene[fact.fact_id]
         if fact.field_id in _VARIANT_FIELDS:
-            group_id = make_group_id(gene, fact.raw_value)
+            group_id = make_group_id(gene, canonicalize_variant(fact.raw_value))
             if group_id in groups:
                 fact_group[fact.fact_id] = group_id
                 continue

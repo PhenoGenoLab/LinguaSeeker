@@ -197,6 +197,37 @@ describe("aggregateVariants — one row per variant site", () => {
   });
 });
 
+describe("filterAndPaginateVariants — unmapped isolation", () => {
+  it("hides fully unknown rows by default and reports their count", () => {
+    const entries = aggregateVariants([
+      makeResult({ gene: "", variant: "", disease: "" }),
+      makeResult(),
+    ]);
+    const data = filterAndPaginateVariants(entries, { page: 1, pageSize: 50 });
+
+    expect(data.items.map((entry) => entry.gene)).toEqual(["MECP2"]);
+    expect(data.stats.totalVariants).toBe(1);
+    expect(data.stats.unmappedVariants).toBe(1);
+  });
+
+  it("returns only unknown rows in unmappedOnly mode", () => {
+    const entries = aggregateVariants([
+      makeResult({ gene: "", variant: "", disease: "" }),
+      makeResult(),
+    ]);
+    const data = filterAndPaginateVariants(entries, {
+      page: 1,
+      pageSize: 50,
+      unmappedOnly: true,
+    });
+
+    expect(data.items).toHaveLength(1);
+    expect(data.items[0].gene).toBe("");
+    expect(data.stats.totalVariants).toBe(1);
+    expect(data.stats.unmappedVariants).toBe(1);
+  });
+});
+
 describe("filterAndPaginateVariants — stats not inflated by split rows", () => {
   it("counts distinct evidence groups and literature, not per-row sums", () => {
     const entries = aggregateVariants([

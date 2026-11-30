@@ -235,6 +235,7 @@ class EvidenceQueryStore(Protocol):
         classification: str | None = None,
         review_status: str | None = None,
         source_language: str | None = None,
+        unmapped_only: bool = False,
         sort_by: str | None = None,
         sort_order: str | None = None,
         page: int = 1,

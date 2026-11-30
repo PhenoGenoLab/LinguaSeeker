@@ -234,7 +234,11 @@ export function filterAndPaginateVariants(
   entries: VariantIndexEntry[],
   filters: VariantIndexFilters,
 ): VariantIndexData {
-  let filtered = entries;
+  const unmappedEntries = entries.filter((entry) => !entry.gene && !entry.variant);
+  const scopedEntries = filters.unmappedOnly
+    ? unmappedEntries
+    : entries.filter((entry) => entry.gene || entry.variant);
+  let filtered = scopedEntries;
 
   if (filters.gene) {
     const q = filters.gene.toLowerCase();
@@ -304,7 +308,7 @@ export function filterAndPaginateVariants(
   const groupDocPairs = new Set<string>();
   const distinctDocs = new Set<string>();
   const groupConfidences = new Map<string, number>();
-  for (const e of entries) {
+  for (const e of scopedEntries) {
     for (const gid of e.groupIds) {
       if (!groupConfidences.has(gid)) groupConfidences.set(gid, e.avgConfidence);
       for (const docId of e.sourceDocumentIds) {
@@ -315,13 +319,14 @@ export function filterAndPaginateVariants(
   }
 
   const stats = {
-    totalVariants: entries.length,
+    totalVariants: scopedEntries.length,
     totalEvidenceGroups: groupDocPairs.size,
     totalLiterature: distinctDocs.size,
     avgConfidence:
       groupConfidences.size > 0
         ? [...groupConfidences.values()].reduce((s, c) => s + c, 0) / groupConfidences.size
         : 0,
+    unmappedVariants: unmappedEntries.length,
     classificationDistribution: {
       pathogenic: 0,
       likely_pathogenic: 0,
@@ -331,7 +336,7 @@ export function filterAndPaginateVariants(
     } as Record<ClassificationLevel, number>,
   };
 
-  for (const e of entries) {
+  for (const e of scopedEntries) {
     stats.classificationDistribution[e.classificationLevel]++;
   }
 

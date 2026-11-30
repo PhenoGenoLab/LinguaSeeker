@@ -161,6 +161,10 @@ async def search_variants(
         None,
         description="Filter by source language code (en|zh|ja|de|fr|ru)",
     ),
+    unmapped_only: bool = Query(
+        False,
+        description="Return only rows with neither a canonical gene nor variant",
+    ),
     sort_by: str | None = Query(
         None,
         description="Sort key (gene|variant|disease|classification|evidence|refs|confidence|updated)",
@@ -183,6 +187,7 @@ async def search_variants(
         classification=classification,
         review_status=review_status,
         source_language=source_language,
+        unmapped_only=unmapped_only,
         sort_by=sort_by,
         sort_order=sort_order,
         page=page,
