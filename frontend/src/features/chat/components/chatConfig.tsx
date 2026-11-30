@@ -36,19 +36,21 @@ export const roles = {
 
 // ─── Per-session ephemeral UI state shape ──────────────────────────────
 
+export interface ChatPipelineStatus {
+  runId: string;
+  status: string;
+  phases?: Record<
+    string,
+    { status: string; duration_seconds?: number | null }
+  >;
+}
+
 export interface PerSessionUIState {
   activeForm: ChatActionIntent | null;
   activeFormSlots: ChatAction["slots"] | null;
   activeUploadFile: File | null;
   dispatchedActions: Set<string>;
-  pipelineStatus: {
-    runId: string;
-    status: string;
-    phases?: Record<
-      string,
-      { status: string; duration_seconds?: number | null }
-    >;
-  } | null;
+  pipelineStatus: ChatPipelineStatus | null;
   /** Inline knowledge-graph Q&A result, auto-dispatched from a graph-qa action. */
   graphResult: {
     dispatchKey: string;

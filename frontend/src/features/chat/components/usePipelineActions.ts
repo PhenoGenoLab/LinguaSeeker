@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { App } from "antd";
 import { extractErrorMessage } from "@/lib/api/error";
 import { getPipelineStatus, startPipelineRun } from "@/features/pipeline/services/pipeline";
@@ -40,8 +40,12 @@ export function usePipelineActions({
 }: UsePipelineActionsParams) {
   const { message } = App.useApp();
   const [isPipelineSubmitting, setPipelineSubmitting] = useState(false);
+  const pollingRunsRef = useRef<Set<string>>(new Set());
   const pollPipelineStatus = useCallback(
     async (runId: string) => {
+      if (pollingRunsRef.current.has(runId)) return;
+      pollingRunsRef.current.add(runId);
+      const stopPolling = () => pollingRunsRef.current.delete(runId);
       const TERMINAL = new Set(["completed", "failed", "cancelled"]);
       const MAX_POLL_MS = 30 * 60 * 1000; // 30 min safety cap
       const startedAt = Date.now();
@@ -61,11 +65,15 @@ export function usePipelineActions({
             Date.now() - startedAt < MAX_POLL_MS
           ) {
             setTimeout(poll, 2000);
+          } else {
+            stopPolling();
           }
         } catch {
           consecutiveErrors++;
           if (consecutiveErrors < 10 && Date.now() - startedAt < MAX_POLL_MS) {
             setTimeout(poll, 2000);
+          } else {
+            stopPolling();
           }
         }
       };

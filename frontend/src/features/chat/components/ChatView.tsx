@@ -399,6 +399,7 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
 
   // ── Pipeline actions ──
   const {
+    pollPipelineStatus,
     handlePipelineConfirm,
     handleLocalUploadSubmit,
     isPipelineSubmitting,
@@ -409,6 +410,13 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
     setActiveFormSlots,
     setPipelineStatus,
   });
+
+  // Resume polling for a persisted, non-terminal run after a page reload.
+  useEffect(() => {
+    if (!pipelineStatus) return;
+    if (["completed", "failed", "cancelled"].includes(pipelineStatus.status)) return;
+    pollPipelineStatus(pipelineStatus.runId);
+  }, [activeConversationKey, pipelineStatus, pollPipelineStatus]);
 
   // ── Build bubble items ──
   const { items: bubbleItems, followUp } = useBubbleItems({

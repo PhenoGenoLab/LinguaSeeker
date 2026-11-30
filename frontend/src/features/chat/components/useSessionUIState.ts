@@ -1,6 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ChatAction, ChatActionIntent } from "../types/actions";
 import { type PerSessionUIState, createEmptySessionUI } from "./chatConfig";
+import {
+  readPersistedPipelineStatuses,
+  writePersistedPipelineStatuses,
+} from "./pipelineStatusStorage";
 
 /**
  * Manages per-session ephemeral UI state (active form, pipeline status,
@@ -8,8 +12,24 @@ import { type PerSessionUIState, createEmptySessionUI } from "./chatConfig";
  */
 export function useSessionUIState(activeConversationKey: string | undefined) {
   const [sessionUI, setSessionUI] = useState<Record<string, PerSessionUIState>>(
-    {},
+    () => {
+      const persisted = readPersistedPipelineStatuses();
+      return Object.fromEntries(
+        Object.entries(persisted).map(([key, status]) => [
+          key,
+          { ...createEmptySessionUI(), pipelineStatus: status },
+        ]),
+      );
+    },
   );
+
+  useEffect(() => {
+    const persisted: Record<string, NonNullable<PerSessionUIState["pipelineStatus"]>> = {};
+    for (const [key, ui] of Object.entries(sessionUI)) {
+      if (ui.pipelineStatus) persisted[key] = ui.pipelineStatus;
+    }
+    writePersistedPipelineStatuses(persisted);
+  }, [sessionUI]);
 
   const activeUI: PerSessionUIState = activeConversationKey
     ? (sessionUI[activeConversationKey] ?? createEmptySessionUI())
