@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { AlertCircle, CheckCircle2, Circle, FileText, Hash, Layers, Loader2 } from "lucide-react";
 import { Card } from "antd";
 import { Badge } from "@/components/ui/Badge";
@@ -78,6 +79,48 @@ const PHASE_DESC_KEYS: Record<string, string> = {
   standardization: "pipeline.phase.standardizationDesc",
 };
 
+function metricValue(summary: Record<string, unknown>, key: string): string {
+  const value = summary[key];
+  if (typeof value === "number") return value.toLocaleString();
+  if (typeof value === "string" && value.trim()) return value;
+  return "—";
+}
+
+function buildPhaseMetrics(
+  phaseId: string,
+  summary: Record<string, unknown>,
+  t: (key: string) => string,
+): Array<{ label: string; value: string; tone?: "default" | "success" | "primary" }> {
+  if (phaseId === "acquisition") {
+    return [
+      { label: t("pipeline.metric.documents"), value: summary.pdf_path ? "1" : "—", tone: "primary" },
+      {
+        label: t("pipeline.metric.source"),
+        value: summary.pre_parsed_by_acquisition ? t("pipeline.metric.preParsed") : t("pipeline.metric.pdf"),
+      },
+    ];
+  }
+  if (phaseId === "parsing") {
+    return [
+      { label: t("pipeline.metric.pages"), value: metricValue(summary, "pages") },
+      { label: t("pipeline.metric.blocks"), value: metricValue(summary, "blocks") },
+    ];
+  }
+  if (phaseId === "fact_chain") {
+    return [
+      { label: t("pipeline.metric.facts"), value: metricValue(summary, "facts"), tone: "primary" },
+      { label: t("pipeline.metric.windows"), value: metricValue(summary, "windows") },
+    ];
+  }
+  if (phaseId === "standardization") {
+    return [
+      { label: t("pipeline.metric.standardized"), value: metricValue(summary, "standardized_count"), tone: "success" },
+      { label: t("pipeline.metric.unmapped"), value: metricValue(summary, "unmapped_count") },
+    ];
+  }
+  return [];
+}
+
 export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetailCardProps) {
   const { t } = useI18n();
   const titleKey = PHASE_TITLE_KEYS[phaseId];
@@ -89,8 +132,8 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
   const duration = phase.duration_seconds ?? (isLive ? elapsed : elapsed);
   const nodes = phase.nodes ?? [];
   const totalNodes = nodes.length;
-  const doneNodes = nodes.filter((n) => n.status === "completed").length;
-  const totalCount = nodes.reduce((acc, n) => acc + (n.count ?? 0), 0) + (phase.count ?? 0);
+  const metricEntries = buildPhaseMetrics(phaseId, phase.summary ?? {}, t);
+  const [showEntities, setShowEntities] = useState(false);
   const showStandardizationDetails = phaseId === "standardization" && phase.status === "completed" && Boolean(runId);
   const translation = phaseId === "fact_chain" ? readTranslationSummary(phase.summary) : null;
 
@@ -154,24 +197,28 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
         <PhaseStatusBadge status={phase.status} t={t} />
       </header>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, padding: "16px 20px" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${Math.max(1, metricEntries.length + 1)}, minmax(0, 1fr))`,
+          gap: 8,
+          padding: "16px 20px",
+        }}
+      >
         <MetricTile
           label={t("pipeline.phase.duration")}
           value={formatDuration(duration)}
           icon={<FileText style={{ width: 12, height: 12 }} aria-hidden />}
         />
-        <MetricTile
-          label={t("pipeline.phase.nodes")}
-          value={totalNodes > 0 ? `${doneNodes}/${totalNodes}` : "—"}
-          tone={totalNodes > 0 && doneNodes === totalNodes ? "success" : "default"}
-          icon={<Hash style={{ width: 12, height: 12 }} aria-hidden />}
-        />
-        <MetricTile
-          label={t("pipeline.phase.items")}
-          value={totalCount > 0 ? totalCount.toLocaleString() : "—"}
-          tone="primary"
-          icon={<Layers style={{ width: 12, height: 12 }} aria-hidden />}
-        />
+        {metricEntries.map((metric) => (
+          <MetricTile
+            key={metric.label}
+            label={metric.label}
+            value={metric.value}
+            tone={metric.tone}
+            icon={<Hash style={{ width: 12, height: 12 }} aria-hidden />}
+          />
+        ))}
       </div>
 
       <div style={{ borderTop: "1px solid var(--color-border)", padding: "16px 20px" }}>
@@ -189,7 +236,17 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
         {translation && <TranslationStagePanel translation={translation} t={t} />}
         {showStandardizationDetails && runId && (
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--color-border)" }}>
-            <StandardizationEntityTable runId={runId} />
+            <button
+              type="button"
+              onClick={() => setShowEntities((value) => !value)}
+              className="ls-pill ls-pill-outline"
+              style={{ height: 28, padding: "0 10px", fontSize: 12 }}
+            >
+              {showEntities
+                ? t("pipeline.phase.hideEntities")
+                : t("pipeline.phase.showEntities")}
+            </button>
+            {showEntities && <StandardizationEntityTable runId={runId} />}
           </div>
         )}
       </div>

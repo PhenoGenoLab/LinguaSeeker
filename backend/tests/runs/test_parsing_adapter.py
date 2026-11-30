@@ -161,6 +161,9 @@ async def test_parsing_adapter_writes_pre_parsed_markdown(tmp_path):
     assert result.parsing_output is not None
     assert result.parsing_output.md_path.endswith("output.md")
     assert result.parsing_status.status == PhaseStatus.COMPLETED
+    assert result.parsing_status.summary is not None
+    assert result.parsing_status.summary["pages"] == 1
+    assert result.parsing_status.summary["characters"] == len(markdown)
 
     written = Path(result.parsing_output.md_path).read_text(encoding="utf-8")
     assert "MECP2 c.473C>T" in written

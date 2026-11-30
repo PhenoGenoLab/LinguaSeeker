@@ -95,7 +95,37 @@ class ParsingAdapter:
                 images_dir=str(first_file.images_dir) if first_file.images_dir else None,
             )
 
-            complete_phase(state, 2)
+            parsed_document = next(
+                iter(parse_result.parse_result.results.values()),
+                None,
+            )
+            pages_count: int | None = None
+            blocks_count: int | None = None
+            characters: int | None = None
+            parser_used: str | None = None
+            if parsed_document is not None:
+                pages_count = len(parsed_document.pages)
+                blocks_count = len(parsed_document.content_blocks)
+                characters = len(parsed_document.full_markdown)
+                parser_used = str(getattr(parsed_document.parser_used, "value", parsed_document.parser_used))
+            else:
+                try:
+                    metadata = json.loads(Path(first_file.metadata_path).read_text(encoding="utf-8"))
+                    pages_count = len(metadata.get("pages") or [])
+                    blocks_count = len(metadata.get("content_blocks") or [])
+                    characters = len(Path(first_file.md_path).read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
+            complete_phase(
+                state,
+                2,
+                summary={
+                    "pages": pages_count,
+                    "blocks": blocks_count,
+                    "characters": characters,
+                    "parser": parser_used,
+                },
+            )
 
             logger.info("Phase 2 completed: run={}", state.processing_run_id)
             return state
@@ -157,7 +187,16 @@ class ParsingAdapter:
             images_dir=None,
         )
 
-        complete_phase(state, 2, summary={"source": "pre_parsed_markdown"})
+        complete_phase(
+            state,
+            2,
+            summary={
+                "source": "pre_parsed_markdown",
+                "pages": 1,
+                "blocks": 0,
+                "characters": len(markdown_text),
+            },
+        )
 
         logger.info(
             "Phase 2 completed (pre-parsed): run={}, {} chars",
