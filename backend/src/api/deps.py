@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from src.api.wiring import (
-    get_neo4j_repository as _get_wiring_neo4j_repository,
+    get_graph_repository as _get_wiring_graph_repository,
     make_annotation_store,
     make_audit_store,
     make_evidence_store,
@@ -29,11 +29,11 @@ from src.ports.users import UserStore
 _review_factory: ReviewServiceFactory | None = None
 
 
-def get_neo4j_repository() -> GraphRepository:
+def get_graph_repository() -> GraphRepository:
     """Return the global graph repository (raises if not initialized)."""
-    repository = _get_wiring_neo4j_repository()
+    repository = _get_wiring_graph_repository()
     if repository is None:
-        raise RuntimeError("Neo4j repository not initialized")
+        raise RuntimeError("Graph repository not initialized")
     return repository
 
 

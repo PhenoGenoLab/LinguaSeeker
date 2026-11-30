@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Backfill Neo4j with historical literature evidence from PostgreSQL.
+"""Backfill the PostgreSQL knowledge graph with historical literature evidence.
 
 Iterates over completed processing runs and writes their evidence items,
-entity bindings, and normalized entities into Neo4j. The script is
+entity bindings, and normalized entities into the ``graph_nodes``/``graph_edges`` tables. The script is
 idempotent: nodes and edges are merged by identity.
 
 Usage:
     cd backend
-    uv run python ../database/migration/backfill_neo4j_literature.py [--run-id <uuid>]
+    uv run python ../database/migration/backfill_graph_literature.py [--run-id <uuid>]
 """
 
 from __future__ import annotations
@@ -30,9 +30,7 @@ from src.core.tools.graph_retrieval.contracts import (
     GraphRelationType,
     LiteratureGraphBatch,
 )
-from src.core.tools.graph_retrieval.providers import Neo4jGraphProvider
-from src.dao.neo4j.connection import build_neo4j_driver
-from src.dao.neo4j.repository import Neo4jRepository
+from src.dao.postgresql.graph_repository import PostgresGraphRepository
 from src.dao.postgresql.connection import async_session_factory, build_async_engine
 from src.dao.postgresql.models import (
     EvidenceEntityBinding,
@@ -155,7 +153,7 @@ def _build_batch_for_run(
 
 async def _backfill_run(
     session: Any,
-    provider: Neo4jGraphProvider,
+    provider: PostgresGraphRepository,
     run: ProcessingRun,
 ) -> dict[str, int]:
     result = await session.execute(
@@ -188,7 +186,7 @@ async def _backfill_run(
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Backfill Neo4j with historical literature evidence")
+    parser = argparse.ArgumentParser(description="Backfill the PostgreSQL graph with historical literature evidence")
     parser.add_argument("--run-id", type=str, help="Backfill a single processing run UUID")
     parser.add_argument("--batch-size", type=int, default=1, help="Runs per commit batch")
     parser.add_argument("--limit", type=int, default=0, help="Maximum runs to process (0 = unlimited)")
@@ -198,9 +196,7 @@ async def main() -> None:
     engine = build_async_engine(cfg)
     session_factory = async_session_factory(engine)
 
-    driver = build_neo4j_driver(cfg)
-    repository = Neo4jRepository(driver, database=cfg.neo4j.database)
-    provider = Neo4jGraphProvider(repository)
+    provider = PostgresGraphRepository(session_factory)
 
     async with session_factory() as session:
         query = select(ProcessingRun).where(ProcessingRun.run_status == "completed")
@@ -212,7 +208,7 @@ async def main() -> None:
         if args.limit:
             runs = runs[: args.limit]
 
-        logger.info("Backfilling {} completed processing runs into Neo4j", len(runs))
+        logger.info("Backfilling {} completed processing runs into the graph", len(runs))
 
         total_nodes = 0
         total_edges = 0
@@ -235,7 +231,6 @@ async def main() -> None:
 
         await session.commit()
 
-    await repository.close()
     await engine.dispose()
 
     logger.info(

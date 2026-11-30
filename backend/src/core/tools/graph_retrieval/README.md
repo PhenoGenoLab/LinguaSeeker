@@ -1,21 +1,19 @@
 # GraphRAG 模块
 
-> 构建、查询和利用 Neo4j 知识图谱，增强证据抽取并提供自然语言问答能力。
+> 构建、查询和利用知识图谱（PostgreSQL 存储），增强证据抽取并提供自然语言问答能力。
 
 ## 快速开始
 
 ```python
 from src.core.config import get_config
-from src.dao.neo4j.connection import build_neo4j_driver
-from src.dao.neo4j.repository import Neo4jRepository
+from src.api.wiring import get_graph_repository
 from src.pipeline.skills.graph_retrieval.api import GraphRagService
 
 cfg = get_config()
-driver = build_neo4j_driver(cfg)
-repo = Neo4jRepository(driver)
-from src.dao.neo4j.graph_provider import Neo4jGraphProvider
+repo = get_graph_repository()
 
-service = GraphRagService(repo, writer=Neo4jGraphProvider(repo))
+
+service = GraphRagService(repo, writer=repo)
 
 # 为抽取目标检索图上下文
 context = await service.retrieve_context_for_target(
@@ -35,7 +33,7 @@ GraphContextRetrievalStage ──► GraphRagService.retrieve_context_for_target
 EvidenceExtractionState   SubgraphRetriever + ContextFormatter
                                    │
                                    ▼
-                           Neo4jRepository.get_subgraph()
+                           PostgresGraphRepository.get_subgraph()
 
 PostgresStandardizationRunner.run_dual_result()
     │
@@ -43,7 +41,7 @@ PostgresStandardizationRunner.run_dual_result()
 GraphRagService.write_literature_graph()
     │
     ▼
-EvidenceGraphBuilder ──► Neo4jGraphProvider (dao/neo4j) ──► Neo4jRepository
+EvidenceGraphBuilder ──► PostgresGraphRepository (dao/postgresql) ──► graph_nodes/graph_edges
 ```
 
 ## 公共 API
@@ -53,7 +51,7 @@ EvidenceGraphBuilder ──► Neo4jGraphProvider (dao/neo4j) ──► Neo4jRep
 | 方法 | 签名 | 说明 |
 |---|---|---|
 | `retrieve_context_for_target` | `(target, hops=2, mode="full") -> str` | 为抽取目标返回格式化图上下文 |
-| `write_literature_graph` | `(input_data, matches, dual_result) -> dict` | 将标准化结果写入 Neo4j |
+| `write_literature_graph` | `(input_data, matches, dual_result) -> dict` | 将标准化结果写入知识图谱 |
 | `write_standardization_graph` | `(input_data, matches) -> dict` | 仅写标准化实体 |
 | `write_evidence_chains_graph` | `(doc_id, run_id, chains) -> dict` | 写证据链关系 |
 
@@ -77,5 +75,5 @@ EvidenceGraphBuilder ──► Neo4jGraphProvider (dao/neo4j) ──► Neo4jRep
 ## 测试
 
 ```bash
-uv run pytest tests/core/graph_rag/ tests/dao/neo4j/ -v
+uv run pytest tests/core/graph_rag/ tests/dao/postgresql/test_graph_repository.py -v
 ```

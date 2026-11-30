@@ -1,4 +1,5 @@
-# ── Dev 数据库（Postgres/pgvector + Redis + Neo4j）已统一到 06_Docker ─────────
+# ── Dev 数据库（Postgres/pgvector + Redis）已统一到 06_Docker ───────────────
+# Neo4j 已从应用移除（图数据改为 PostgreSQL graph_nodes/graph_edges）。
 # 真正的定义在：
 #   /data/yangzs/Projects/06_Docker/database/docker-compose.yml   (compose 项目 database)
 # 凭据在：
@@ -9,7 +10,7 @@
 #   make dev-up / make dev-down / make dev-logs / make dev-ps
 #   ./scripts/dev/start_backend_dev.sh --with-infra
 #
-# 容器名（pg18 / redis8 / neo4j5）、端口（127.0.0.1:5432/6379/7474/7687）与数据卷
+# 容器名（pg18 / redis8）、端口（127.0.0.1:5432/6379）与数据卷
 # （dev-infra_*）均未变，所以连接串和脚本都不需要改。
 # ─────────────────────────────────────────────────────────────────────────────
 name: database

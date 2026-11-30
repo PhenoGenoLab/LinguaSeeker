@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Protocol
 
 from src.core.tools.graph_retrieval.contracts import (
     GraphNode,
@@ -14,8 +14,6 @@ from src.core.tools.graph_retrieval.contracts import (
 
 class GraphRepository(Protocol):
     """Read and write rows in the knowledge graph store."""
-
-    async def execute_write(self, query: str, **parameters: Any) -> list[dict[str, Any]]: ...
 
     async def get_subgraph(
         self,

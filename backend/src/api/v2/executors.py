@@ -59,13 +59,13 @@ class AgentExecutor:
         cfg: "Settings",
         *,
         session_factory: Callable[[], Any] | None = None,
-        neo4j_repository: "GraphRepository | None" = None,
+        graph_repository: "GraphRepository | None" = None,
         review_factory: "ReviewServiceFactory | None" = None,
         state_store: "RunStateStore | None" = None,
     ):
         self._cfg = cfg
         self._session_factory = session_factory
-        self._neo4j = neo4j_repository
+        self._graph = graph_repository
         self._review_factory = review_factory
         self._state_store = state_store
 
@@ -264,13 +264,13 @@ class AgentExecutor:
 
     async def _graph_retrieval(self, job: AgentJob) -> dict[str, object]:
         request = GraphRetrievalRequest.model_validate(job.request_data)
-        if self._neo4j is None:
-            raise AgentJobFailure("Neo4j repository is not configured", kind="transient")
+        if self._graph is None:
+            raise AgentJobFailure("Graph repository is not configured", kind="transient")
 
         if request.mode == "qa":
             from src.pipeline.skills.graph_retrieval.core.qa_engine import GraphRagQaEngine
 
-            response = await GraphRagQaEngine(self._neo4j).query(request.query, hops=request.hops)
+            response = await GraphRagQaEngine(self._graph).query(request.query, hops=request.hops)
             return GraphRetrievalResult(
                 answer=response.answer,
                 nodes=[
@@ -298,7 +298,7 @@ class AgentExecutor:
             raise AgentJobFailure("mode='retrieve' requires extraction_target")
         from src.pipeline.skills.graph_retrieval.api import GraphRagService
 
-        context = await GraphRagService(self._neo4j).retrieve_context_for_target(
+        context = await GraphRagService(self._graph).retrieve_context_for_target(
             request.extraction_target, hops=request.hops
         )
         return GraphRetrievalResult(context=context).model_dump(mode="json")

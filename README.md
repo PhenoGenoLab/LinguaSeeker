@@ -19,7 +19,7 @@
 | 后端 | Python 3.12、FastAPI、SQLAlchemy 2.0（async）、Alembic、LangGraph、AgentScope |
 | 原生 I/O | Rust 扩展 `rust-io`（PyPI wheel，含 `rust_io.net` / `rust_io.files`） |
 | 推理 | 外部 Docker 容器：Embedding(:8002)、Rerank(:8003)；文档解析使用远程 MinerU API |
-| 存储 | PostgreSQL 18（pgvector）、Redis 8.0、Neo4j 5.26（图检索） |
+| 存储 | PostgreSQL 18（pgvector + 知识图谱表）、Redis 8.0 |
 | 基础设施 | Docker Compose、GitHub Actions |
 
 ## 项目结构
@@ -36,7 +36,7 @@
 │   │   ├── api/                    # FastAPI 路由：v1（业务）、v2（目录 run / 批处理 agent job）
 │   │   ├── core/                   # 配置 + 基础层（foundation、shared 契约与确定性工具、tools、adapters）
 │   │   ├── ports/                  # 外部服务端口定义
-│   │   ├── dao/                    # 数据访问（PostgreSQL、Redis、Neo4j）
+│   │   ├── dao/                    # 数据访问（PostgreSQL、Redis）
 │   │   └── utils/                  # 共享工具
 │   ├── libs/                       # 本地库（config-loader、lit-acquisition 源码）
 │   ├── tests/                      # 后端测试
@@ -85,7 +85,7 @@
 ### 本地开发
 
 ```bash
-# 1) 启动开发基础设施（Postgres 18 + Redis 8 + Neo4j 5.26）
+# 1) 启动开发基础设施（Postgres 18 + Redis 8）
 ./scripts/dev/start_backend_dev.sh --infra up -d
 
 # 2) 后端（:8000）
@@ -111,7 +111,6 @@ bun run dev     # http://localhost:3000
 | 后端 API | `http://localhost:8000` |
 | PostgreSQL | `localhost:5432` |
 | Redis | `localhost:6379` |
-| Neo4j | `http://localhost:7474`、`bolt://localhost:7687` |
 
 **推理服务（外部）：**
 
@@ -144,10 +143,10 @@ CI（`.github/workflows/ci.yml`）执行后端 Ruff + Mypy + 确定性单测，�
 
 ### 后端容器 + 前端静态文件
 
-后端（FastAPI）以容器部署；前端不打镜像，`bun run build` 产出 `frontend/dist/`，由静态服务器 / nginx 托管并把 `/api/v1` 反代到后端。Postgres、Redis、Neo4j 为外部容器服务。
+后端（FastAPI）以容器部署；前端不打镜像，`bun run build` 产出 `frontend/dist/`，由静态服务器 / nginx 托管并把 `/api/v1` 反代到后端。Postgres、Redis 为外部容器服务。
 
 ```bash
-make dev-up          # 本地 Postgres/Redis/Neo4j
+make dev-up          # 本地 Postgres/Redis
 make dev-backend     # 本机启动 FastAPI（热重载）
 
 make staging-up      # 预发布后端

@@ -25,7 +25,7 @@ tools/
 ├── standardization/   # 匹配、导入、投影、hgvs、similarity_match 等
 ├── translation/       # 契约、artifact 持久化、语言检测
 ├── review/            # 检索、反馈、delta audit、source link、variant 聚合
-└── graph_retrieval/   # 图契约、builder、retrieval、Neo4j provider
+└── graph_retrieval/   # 图契约、builder、retrieval（存储由 PostgreSQL 承载）
 ```
 
 各子包按需导入；`import src.core.tools` 本身不加载任何阶段 SDK。

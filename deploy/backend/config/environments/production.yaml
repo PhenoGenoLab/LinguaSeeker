@@ -73,12 +73,6 @@ redis:
   host: "redis"
   port: 6379
 
-neo4j:
-  host: "neo4j"
-  bolt_port: 7687
-  user: "neo4j"
-  database: "neo4j"
-
 pipeline:
   cache_enabled: true
   dedup_enabled: true

@@ -36,8 +36,6 @@ def _patch_wire_deps(stack: ExitStack):
         "src.api.wiring.async_session_factory",
         "src.api.wiring._configure_lit_acquisition",
         "src.api.wiring.build_redis_client",
-        "src.api.wiring.build_neo4j_driver",
-        "src.api.wiring.Neo4jRepository",
     ]:
         stack.enter_context(patch(mod_path))
 
@@ -117,8 +115,6 @@ def test_wire_dependencies_initializes_session_factory_before_use():
             "src.api.deps.set_review_factory",
             "src.api.wiring._configure_lit_acquisition",
             "src.api.wiring.build_redis_client",
-            "src.api.wiring.build_neo4j_driver",
-            "src.api.wiring.Neo4jRepository",
         ]:
             stack.enter_context(patch(mod_path))
         stack.enter_context(patch(_REMOTE_PARSER_MOD))

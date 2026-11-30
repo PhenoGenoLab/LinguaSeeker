@@ -29,7 +29,7 @@ require_env_file() {
     if [[ ! -f "$ENV_FILE" ]]; then
         echo "Error: $ENV_FILE not found." >&2
         echo "Copy deploy/backend/dev/.env.example to .env and set" >&2
-        echo "POSTGRES_PASSWORD and NEO4J_AUTH to match deploy/backend/config/vault/development.yaml." >&2
+        echo "POSTGRES_PASSWORD to match deploy/backend/config/vault/development.yaml." >&2
         exit 1
     fi
 }
@@ -61,7 +61,7 @@ start_infra() {
 
     require_env_file
 
-    echo "Starting dev infrastructure (Postgres + Redis + Neo4j)..."
+    echo "Starting dev infrastructure (Postgres + Redis)..."
     $compose_cmd -f "$COMPOSE_FILE" up -d
 
     # Wait for both services to become healthy

@@ -10,7 +10,7 @@ from loguru import logger
 from starlette.requests import Request
 
 from src.api.auth import get_current_account
-from src.api.deps import get_neo4j_repository
+from src.api.deps import get_graph_repository
 from src.api.rate_limit import limiter
 from src.core.foundation.auth.contracts import AuthContext
 from src.core.config import get_config
@@ -31,9 +31,9 @@ router = APIRouter()
 
 
 def _build_qa_engine(repository: GraphRepository | None) -> GraphRagQaEngine:
-    """Build a GraphRagQaEngine from the global Neo4j repository."""
+    """Build a GraphRagQaEngine from the global graph repository."""
     if repository is None:
-        raise HTTPException(status_code=503, detail="Neo4j repository is not available")
+        raise HTTPException(status_code=503, detail="Graph repository is not available")
     cfg = get_config()
     graph_rag_cfg = cfg.graph_rag
     return GraphRagQaEngine(
@@ -52,7 +52,7 @@ def _build_qa_engine(repository: GraphRepository | None) -> GraphRagQaEngine:
 async def query_graph_rag(
     request: Request,
     body: GraphRagQueryRequest,
-    repository: GraphRepository | None = Depends(get_neo4j_repository),
+    repository: GraphRepository | None = Depends(get_graph_repository),
     account: AuthContext = Depends(get_current_account),
 ) -> GraphRagQueryResponse:
     """Answer a natural-language question using the knowledge graph."""
@@ -73,15 +73,15 @@ async def get_knowledge_graph(
     hops: int = Query(2, ge=1, le=4, description="Subgraph expansion hops"),
     mode: str = Query("full", description="terminology_only or full"),
     limit: int = Query(200, ge=1, le=500, description="Maximum nodes to return"),
-    repository: GraphRepository | None = Depends(get_neo4j_repository),
+    repository: GraphRepository | None = Depends(get_graph_repository),
     account: AuthContext = Depends(get_current_account),
 ) -> GraphSubgraphResponse:
     """Return a subgraph centered on the provided biomedical entities."""
     if repository is None:
-        raise HTTPException(status_code=503, detail="Neo4j repository is not available")
+        raise HTTPException(status_code=503, detail="Graph repository is not available")
 
     # Fan out the per-entity name lookups in parallel instead of awaiting
-    # each Neo4j round-trip sequentially - the four label lookups are
+    # each graph round-trip sequentially - the four label lookups are
     # independent and previously dominated subgraph latency.
     lookup_tasks: list[Awaitable[list[str]]] = []
     if gene_symbol:
@@ -221,7 +221,7 @@ def _slugify_level(level: str) -> str:
 
 
 def _serialize_subgraph(subgraph: SubgraphContext) -> GraphSubgraphResponse:
-    """Convert a Neo4j subgraph to the API response model."""
+    """Convert a graph subgraph to the API response model."""
     nodes = [
         GraphNodeResponse(
             node_id=n.node_id,

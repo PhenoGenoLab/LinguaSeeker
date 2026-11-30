@@ -52,10 +52,6 @@ postgres:
 redis:
   host: "localhost"
 
-neo4j:
-  uri: "bolt://localhost:7687"
-  database: "neo4j"
-
 graph_rag:
   enabled: true
   hops: 2

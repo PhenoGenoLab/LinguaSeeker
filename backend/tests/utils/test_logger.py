@@ -51,7 +51,7 @@ def test_setup_logging_silences_noisy_third_party_loggers():
 
     setup_logging()
 
-    for name in ("openai", "httpcore", "httpx", "neo4j"):
+    for name in ("openai", "httpcore", "httpx"):
         assert logging.getLogger(name).level == logging.WARNING, (
             f"Expected {name} logger at WARNING, got {logging.getLogger(name).level}"
         )

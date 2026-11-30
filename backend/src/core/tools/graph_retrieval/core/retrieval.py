@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 
 class SubgraphRetriever:
-    """Retrieve relevant subgraphs from Neo4j for a given extraction target."""
+    """Retrieve relevant subgraphs from the graph store for a given extraction target."""
 
     def __init__(self, repository: GraphRepository) -> None:
         self._repository = repository
@@ -59,7 +59,7 @@ class SubgraphRetriever:
         return subgraph
 
     async def _find_seed_node_ids(self, target: ExtractionTarget) -> list[str]:
-        """Look up Neo4j node IDs by display name for the target entities."""
+        """Look up graph node IDs by display name for the target entities."""
         seeds: list[str] = []
 
         if target.gene_symbol:

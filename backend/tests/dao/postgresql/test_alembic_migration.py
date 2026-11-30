@@ -183,7 +183,7 @@ def test_head_revision_points_to_terminology_schema() -> None:
 
 
 def test_head_revision_chain_is_current() -> None:
-    """The Alembic head reaches the latest migration (API v2 agent jobs)."""
+    """The Alembic head reaches the latest migration (graph tables)."""
     backend_str = str(BACKEND_DIR)
     if backend_str not in sys.path:
         sys.path.insert(0, backend_str)
@@ -198,8 +198,8 @@ def test_head_revision_chain_is_current() -> None:
     head = script.get_revision("head")
 
     assert head is not None
-    assert head.revision == "api_v2_batch_agent_jobs_20261124"
-    assert head.down_revision == "source_language_20260803"
+    assert head.revision == "graph_tables_20261130"
+    assert head.down_revision == "api_v2_batch_agent_jobs_20261124"
 
 
 def test_pipeline_run_leases_migration_chain() -> None:

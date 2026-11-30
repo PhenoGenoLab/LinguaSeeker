@@ -65,10 +65,6 @@ postgres:
 redis:
   password: ""
 
-# ── Neo4j Credentials ─────────────────────────────────────────────────────
-neo4j:
-  password: "your-neo4j-password"
-
 # -- Inference Service Auth --------------------------------------------------
 inference_api_key: "your-inference-service-api-key"
 

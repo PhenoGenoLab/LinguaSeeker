@@ -102,7 +102,7 @@ SUPERVISOR_CAPABILITIES_PROMPT = (
     "   slots: { run_id?: str }. No slots required (navigates to task list). "
     "If the user provides a run ID, include it.\n\n"
     "6. graph-qa — answer a knowledge question about genes, diseases, "
-    "variants, phenotypes, and their relationships using the Neo4j knowledge "
+    "variants, phenotypes, and their relationships using the knowledge "
     "graph (terminology baseline + literature evidence). Use this whenever the "
     "user asks WHAT/WHICH/HOW entities relate (e.g. 'What diseases are "
     "associated with COL2A1?', 'COL2A1 与哪些疾病相关?', '哪些变异导致 Stickler "

@@ -6,7 +6,7 @@ from src.core.tools.graph_retrieval.contracts import GraphEdge, SubgraphContext
 
 
 class ContextFormatter:
-    """Convert a Neo4j subgraph into a concise textual context block."""
+    """Convert a graph-store subgraph into a concise textual context block."""
 
     def __init__(self, max_nodes: int = 100, max_edges: int = 150) -> None:
         self._max_nodes = max_nodes

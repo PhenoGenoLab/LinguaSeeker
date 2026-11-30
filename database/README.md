@@ -4,7 +4,7 @@
 
 ## 概述
 
-本目录管理 Lingua Seeker 的数据库基础设施，包括 Alembic 异步迁移系统、PostgreSQL/Redis/Qdrant/Neo4j 的容器环境配置、以及生物医学参考术语数据。数据库配置通过 `backend/src/core/config.py` 的 pydantic-settings 加载，迁移脚本使用 SQLAlchemy 2.0 异步引擎。
+本目录管理 Lingua Seeker 的数据库基础设施，包括 Alembic 异步迁移系统、PostgreSQL/Redis/Qdrant 的容器环境配置（知识图谱已迁到 PostgreSQL）、以及生物医学参考术语数据。数据库配置通过 `backend/src/core/config.py` 的 pydantic-settings 加载，迁移脚本使用 SQLAlchemy 2.0 异步引擎。
 
 ## 目录结构
 
@@ -12,9 +12,8 @@
 database/
 ├── alembic.ini                        Alembic 启动配置（script_location、日志、文件模板）
 ├── config/
-│   ├── .env                           容器环境变量（PostgreSQL、Redis、Neo4j、Qdrant）
+│   ├── .env                           容器环境变量（PostgreSQL、Redis、Qdrant）
 │   ├── .env.example                   带内联文档的完整模板
-│   ├── .env.neo4j                     Neo4j 认证字符串
 │   ├── containers.conf                Podman 运行时配置：代理绕过、cgroup v2、子网保留
 │   └── qdrant_config.json             Qdrant TLS 配置（默认禁用）
 ├── migrations/
@@ -60,7 +59,7 @@ database/
 
 ```
 database/config/.env ──► podman-compose.yml（容器环境变量）
-                         注入 PostgreSQL、Redis、Neo4j、Qdrant
+                         注入 PostgreSQL、Redis、Qdrant
 
 backend/.env / .env.local ──► backend/src/core/config.py（pydantic-settings）
                               │

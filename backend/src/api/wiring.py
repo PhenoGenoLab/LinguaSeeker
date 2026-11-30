@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
@@ -12,10 +11,8 @@ from redis.asyncio import Redis as AsyncRedis
 from loguru import logger
 
 from src.core.config import Settings, get_config
-from src.dao.neo4j.connection import build_neo4j_driver
-from src.dao.neo4j.graph_provider import Neo4jGraphProvider
-from src.dao.neo4j.repository import Neo4jRepository
 from src.dao.postgresql.connection import async_session_factory, build_async_engine
+from src.dao.postgresql.graph_repository import PostgresGraphRepository
 from src.dao.postgresql.job_queue import JobQueueRepository
 from src.dao.postgresql.review.annotation_store import PostgresAnnotationStore
 from src.dao.postgresql.review.audit_store import PostgresAuditStore
@@ -28,7 +25,6 @@ from src.dao.postgresql.users import PostgresUserStore
 from src.dao.redis.connection import build_redis_client
 
 if TYPE_CHECKING:
-    from neo4j import AsyncDriver
     from src.runs import AgentJobStore, RunJobQueue, SingleJobDispatcher
     from src.core.tools.parsing.remote.parser import MinerURemoteParser
 
@@ -48,11 +44,9 @@ _session_factory: async_sessionmaker[AsyncSession] | None = None
 _redis_client: AsyncRedis | None = None
 _remote_parser: MinerURemoteParser | None = None
 _dispatcher: SingleJobDispatcher | None = None
-_neo4j_driver: AsyncDriver | None = None
-_neo4j_repository: Neo4jRepository | None = None
+_graph_repository: PostgresGraphRepository | None = None
 _agent_job_store: "AgentJobStore | None" = None
 _startup_lock_raw_conn: Any = None
-_neo4j_init_task: asyncio.Task[None] | None = None
 
 
 def set_agent_job_store(store: "AgentJobStore") -> None:
@@ -106,24 +100,9 @@ async def dispose_redis() -> None:
         _redis_client = None
 
 
-def get_neo4j_driver() -> AsyncDriver | None:
-    """Return the singleton Neo4j driver (or None if not yet initialized)."""
-    return _neo4j_driver
-
-
-def get_neo4j_repository() -> Neo4jRepository | None:
-    """Return the singleton Neo4j repository (or None if not yet initialized)."""
-    return _neo4j_repository
-
-
-async def dispose_neo4j() -> None:
-    """Teardown the Neo4j driver (called from lifespan shutdown)."""
-    global _neo4j_driver, _neo4j_repository
-    if _neo4j_repository is not None:
-        _neo4j_repository = None
-    if _neo4j_driver is not None:
-        await _neo4j_driver.close()
-        _neo4j_driver = None
+def get_graph_repository() -> PostgresGraphRepository | None:
+    """Return the singleton graph repository (None for memory-only persistence)."""
+    return _graph_repository
 
 
 async def create_search_index_tables() -> None:
@@ -249,28 +228,6 @@ def register_health_checks() -> None:
 
     register_health_check("postgres", check_postgres)
     register_health_check("redis", check_redis)
-
-
-async def initialize_neo4j() -> None:
-    """Ensure graph indexes and lowercase search fields exist."""
-    repository = _neo4j_repository
-    if repository is None:
-        return
-    try:
-        await repository.ensure_indexes()
-        logger.info("Neo4j indexes and lowercase fields ready")
-    except Exception as exc:
-        logger.warning("Neo4j index initialization failed: {}", exc)
-
-
-def start_neo4j_initialization() -> None:
-    """Run graph index/backfill work in the background without blocking startup."""
-    global _neo4j_init_task
-    if _neo4j_repository is None:
-        return
-    if _neo4j_init_task is not None and not _neo4j_init_task.done():
-        return
-    _neo4j_init_task = asyncio.create_task(initialize_neo4j())
 
 
 async def acquire_startup_lock() -> bool:
@@ -403,7 +360,7 @@ def wire_dependencies() -> None:
     from src.pipeline.skills.parsing.service import ParsingSkill
     from src.pipeline.skills.standardization.service import StandardizationSkill
 
-    global _engine, _session_factory, _redis_client, _remote_parser, _dispatcher, _neo4j_driver, _neo4j_repository
+    global _engine, _session_factory, _redis_client, _remote_parser, _dispatcher, _graph_repository
 
     cfg = get_config()
 
@@ -442,18 +399,10 @@ def wire_dependencies() -> None:
 
     session_factory = get_session_factory()
 
-    # ── Neo4j driver/repository singleton (optional) ──────────────────
-    if _neo4j_driver is None:
-        try:
-            _neo4j_driver = build_neo4j_driver(cfg)
-            _neo4j_repository = Neo4jRepository(
-                _neo4j_driver,
-                database=cfg.neo4j.database,
-            )
-        except Exception as exc:
-            logger.warning("Neo4j unavailable ({}); graph features are disabled", exc)
-            _neo4j_driver = None
-            _neo4j_repository = None
+    # ── Knowledge-graph repository (PostgreSQL-backed) ───────────────
+    _graph_repository = (
+        None if backend == "memory" else PostgresGraphRepository(session_factory)
+    )
 
     # ── Document processing cache is built with the persistence backend above.
 
@@ -473,10 +422,10 @@ def wire_dependencies() -> None:
     parsing_skill = ParsingSkill(cfg=cfg, service=parse_service)
     graph_rag_service = (
         GraphRagService(
-            _neo4j_repository,
-            writer=Neo4jGraphProvider(_neo4j_repository),
+            _graph_repository,
+            writer=_graph_repository,
         )
-        if _neo4j_repository is not None
+        if _graph_repository is not None
         else None
     )
     source_fact_chain = SourceFactChainService(cfg=cfg)

@@ -1,10 +1,10 @@
 # DAO — 数据访问层
 
-> 按存储后端组织的统一数据访问层，为管道各阶段提供 PostgreSQL、Redis、Neo4j、MinIO 的持久化和缓存抽象。
+> 按存储后端组织的统一数据访问层，为管道各阶段提供 PostgreSQL、Redis、MinIO 的持久化和缓存抽象。
 
 ## 概述
 
-`dao` 包是 Lingua Seeker 的持久化基础设施层，按存储后端划分为四个子包。当前实际实现包括 PostgreSQL（主存储）和 Redis（读缓存），Neo4j 和 MinIO 为预留占位。
+`dao` 包是 Lingua Seeker 的持久化基础设施层，按存储后端划分子包。当前实际实现包括 PostgreSQL（主存储，含知识图谱 `graph_nodes`/`graph_edges`）和 Redis（读缓存），MinIO 为预留占位。
 
 ### 存储后端状态
 
@@ -12,7 +12,6 @@
 |------|------|------|
 | **PostgreSQL** | ✅ 完整实现 | ORM 模型、连接管理、术语/证据/审查/任务队列仓储 |
 | **Redis** | ✅ 完整实现 | 异步读缓存，事务性失效 |
-| **Neo4j** | 📌 占位 | 图数据库（预留） |
 | **MinIO** | 📌 占位 | S3 兼容对象存储（预留） |
 
 ## 目录结构
@@ -25,6 +24,7 @@ dao/
 │   ├── connection.py     # 异步 SQLAlchemy 引擎和会话工厂
 │   ├── contracts.py      # DAO 基础设施契约
 │   ├── models.py         # SQLAlchemy ORM 模型（20+ 表）
+│   ├── graph_repository.py # 知识图谱仓储（节点/边、有界 BFS、evidence bridge）
 │   ├── job_queue.py      # 持久化任务队列（SELECT FOR UPDATE SKIP LOCKED）
 │   ├── literature_profile_repo.py  # 文献档案聚合仓储
 │   ├── search_index_repo.py        # 前端搜索索引仓储
@@ -33,8 +33,6 @@ dao/
 │   ├── __init__.py       # 懒加载导出
 │   ├── connection.py     # 异步 Redis 客户端构建
 │   └── cache_repo.py     # CacheRepository：JSON 缓存 + 事务性失效
-├── neo4j/                # 图数据库（占位）
-│   └── __init__.py
 └── minio/                # 对象存储（占位）
     └── __init__.py
 ```

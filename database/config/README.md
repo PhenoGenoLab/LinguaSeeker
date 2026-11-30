@@ -1,10 +1,10 @@
 # database/config
 
-> Lingua Seeker 数据库基础设施的配置文件：PostgreSQL、Redis、Qdrant 和 Neo4j。
+> Lingua Seeker 数据库基础设施的配置文件：PostgreSQL、Redis 和 Qdrant（知识图谱已迁移到 PostgreSQL，不再使用 Neo4j）。
 
 ## 概述
 
-本目录存放容器级环境变量和运行时配置文件，供 Podman/Docker Compose 服务使用。敏感文件（`.env`、`.env.neo4j`）已 git 忽略，绝不应提交到版本控制。
+本目录存放容器级环境变量和运行时配置文件，供 Podman/Docker Compose 服务使用。敏感文件（`.env`）已 git 忽略，绝不应提交到版本控制。
 
 ## 文件列表
 
@@ -12,7 +12,6 @@
 |------|------|------|
 | `.env.example` | 已跟踪 | 包含所有必需环境变量和内联文档的模板 |
 | `.env` | **git 忽略** | 本地活跃环境配置（含密钥） |
-| `.env.neo4j` | **git 忽略** | Neo4j 认证字符串（`user/password` 格式） |
 | `containers.conf` | 已跟踪 | Podman 容器运行时配置：代理绕过、cgroup v2、保留子网 `10.89.0.0/16` |
 | `qdrant_config.json` | 已跟踪 | Qdrant 向量数据库 TLS 配置（默认禁用 TLS） |
 
@@ -55,7 +54,6 @@
 
 | 变量 | 服务 | 描述 |
 |------|------|------|
-| `NEO4J_AUTH` | Neo4j | `user/password` 单变量格式 |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | MinIO | 对象存储凭证 |
 
 ## 设置
@@ -67,12 +65,10 @@ cp .env.example .env
 # 2. 编辑本地凭证
 vi .env
 
-# 3. Neo4j（如使用图功能）
-# 编辑 .env.neo4j，格式为 user/password
 ```
 
 ## 安全
 
-- `.env` 和 `.env.neo4j` 已 git 忽略——**绝不提交密钥**
+- `.env` 已 git 忽略——**绝不提交密钥**
 - 生产环境密钥应通过环境变量、`deploy/backend/production/.env` 或 `deploy/backend/config/vault/production.yaml` 注入
 - 生产密钥模板见 `deploy/backend/config/vault/production.yaml.example`

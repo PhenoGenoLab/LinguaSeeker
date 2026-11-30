@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Seed Neo4j with the terminology baseline from PostgreSQL.
+"""Seed the PostgreSQL knowledge graph with the terminology baseline.
 
 Reads ``terminology_entries`` and ``terminology_relationships`` from PostgreSQL
-and writes them as nodes and edges into Neo4j. The script is idempotent:
+and writes them as nodes and edges into the PostgreSQL graph tables. The script is idempotent:
 entities are merged by their ``external_id`` and relationships by their
 subject/object/type/source_db identity.
 
 Usage:
     cd backend
-    uv run python ../database/migration/seed_neo4j_terminology.py
+    uv run python ../database/migration/seed_graph_terminology.py
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from src.core.config import get_config
 from src.core.tools.graph_retrieval.contracts import (
@@ -30,9 +30,7 @@ from src.core.tools.graph_retrieval.contracts import (
     GraphRelationType,
     LiteratureGraphBatch,
 )
-from src.core.tools.graph_retrieval.providers import Neo4jGraphProvider
-from src.dao.neo4j.connection import build_neo4j_driver
-from src.dao.neo4j.repository import Neo4jRepository
+from src.dao.postgresql.graph_repository import PostgresGraphRepository
 from src.dao.postgresql.connection import async_session_factory, build_async_engine
 from src.dao.postgresql.models import TerminologyEntry, TerminologyRelationship
 
@@ -157,7 +155,7 @@ async def _fetch_relationship_batches(
 
 async def _build_and_write_nodes(
     session: Any,
-    provider: Neo4jGraphProvider,
+    provider: PostgresGraphRepository,
     batch_size: int,
     skip_types: frozenset[str] | None = None,
 ) -> int:
@@ -190,7 +188,7 @@ async def _build_and_write_nodes(
 
 async def _build_and_write_edges(
     session: Any,
-    provider: Neo4jGraphProvider,
+    provider: PostgresGraphRepository,
     batch_size: int,
     skip_types: frozenset[str] | None = None,
 ) -> int:
@@ -250,13 +248,13 @@ async def _build_and_write_edges(
 async def main() -> None:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Seed Neo4j terminology baseline from PostgreSQL")
+    parser = argparse.ArgumentParser(description="Seed the PostgreSQL graph with the terminology baseline")
     parser.add_argument(
         "--include-variants",
         action="store_true",
         help="Include variant entities (4M+ rows, very slow). Skipped by default.",
     )
-    parser.add_argument("--batch-size", type=int, default=1000, help="Batch size for Neo4j writes")
+    parser.add_argument("--batch-size", type=int, default=1000, help="Batch size for graph writes")
     parser.add_argument("--clear", action="store_true", help="Clear existing terminology nodes/edges before seeding")
     args = parser.parse_args()
 
@@ -267,9 +265,7 @@ async def main() -> None:
     engine = build_async_engine(cfg)
     session_factory = async_session_factory(engine)
 
-    driver = build_neo4j_driver(cfg)
-    repository = Neo4jRepository(driver, database=cfg.neo4j.database)
-    provider = Neo4jGraphProvider(repository)
+    provider = PostgresGraphRepository(session_factory)
 
     if skip_types:
         logger.info("Skipping entity types: {}", sorted(skip_types))
@@ -289,17 +285,18 @@ async def main() -> None:
         logger.info("Total terminology entries to seed: {}", total_entries)
 
     if args.clear:
-        logger.info("Clearing existing terminology nodes from Neo4j ...")
-        await repository.execute_write("MATCH (n:Node) DETACH DELETE n")
+        logger.info("Clearing existing graph nodes ...")
+        async with session_factory() as clear_session:
+            await clear_session.execute(text("TRUNCATE graph_edges, graph_nodes"))
+            await clear_session.commit()
         logger.info("Cleared.")
 
     async with session_factory() as session:
-        logger.info("Seeding Neo4j terminology nodes ...")
+        logger.info("Seeding graph terminology nodes ...")
         nodes_written = await _build_and_write_nodes(session, provider, batch_size, skip_types=skip_types)
-        logger.info("Seeding Neo4j terminology edges ...")
+        logger.info("Seeding graph terminology edges ...")
         edges_written = await _build_and_write_edges(session, provider, batch_size, skip_types=skip_types)
 
-    await repository.close()
     await engine.dispose()
 
     logger.info(

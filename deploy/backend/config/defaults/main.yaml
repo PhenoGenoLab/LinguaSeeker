@@ -109,18 +109,9 @@ redis:
   db: 0
   max_connections: 20
 
-# ── Neo4j Graph Database ────────────────────────────────────────────────
-# Community edition: single user DB. Isolate services by instance (NEO4J_URI).
-neo4j:
-  uri: "bolt://localhost:7687"
-  user: "neo4j"
-  password: ""
-  database: "neo4j"
-  max_connection_pool_size: 10
-
 # ── GraphRAG Context Augmentation ───────────────────────────────────────
-# Feature flag for injecting Neo4j subgraph context into Phase 2 extraction.
-# enabled: false keeps existing behavior; set to true after seeding Neo4j.
+# Feature flag for injecting knowledge-graph context into Phase 2 extraction.
+# enabled: false keeps existing behavior; set to true after seeding the graph.
 graph_rag:
   enabled: false
   hops: 2

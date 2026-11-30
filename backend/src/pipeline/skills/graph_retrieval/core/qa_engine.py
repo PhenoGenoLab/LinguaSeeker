@@ -58,7 +58,7 @@ class QaEngineConfig:
 
 
 class GraphRagQaEngine:
-    """Answer natural-language questions using the Neo4j knowledge graph."""
+    """Answer natural-language questions using the knowledge graph."""
 
     def __init__(
         self,
@@ -135,9 +135,9 @@ class GraphRagQaEngine:
             return _ExtractedEntities()
 
     async def _find_seed_ids(self, entities: _ExtractedEntities) -> list[str]:
-        """Look up Neo4j node IDs by display name for the extracted entities.
+        """Look up graph node IDs by display name for the extracted entities.
 
-        Each entity value triggers an independent Neo4j round-trip; fanning
+        Each entity value triggers an independent graph round-trip; fanning
         them out with ``asyncio.gather`` collapses the serial await chain
         into a single batch of concurrent lookups.
         """
@@ -221,7 +221,7 @@ class GraphRagQaEngine:
 
 
 def _serialize_subgraph(subgraph: SubgraphContext) -> GraphSubgraphResponse:
-    """Convert a Neo4j subgraph to the API response model."""
+    """Convert a graph-store subgraph to the API response model."""
     nodes = [
         GraphNodeResponse(
             node_id=n.node_id,

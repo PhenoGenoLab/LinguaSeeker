@@ -180,7 +180,7 @@ COPY --chown=deploy:deploy deploy/backend/config /app/deploy/backend/config
 # We need: backend/src, backend/app, database/migrations all under repo root
 COPY --chown=deploy:deploy backend/ /app/backend/
 COPY --chown=deploy:deploy database/ /app/database/
-# Operational scripts (ensure_neo4j_indexes, backfill_source_language, etc.)
+# Operational scripts (graph backfill/seed, backfill_source_language, etc.)
 # so they can run inside the container via `docker compose run/exec`.
 COPY --chown=deploy:deploy scripts/ /app/scripts/
 # Strip the host venv and create required directories.

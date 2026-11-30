@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from src.api.deps import get_review_factory
 from src.api.v2.executors import AgentExecutor
-from src.api.wiring import get_agent_job_store, get_neo4j_repository, get_session_factory
+from src.api.wiring import get_agent_job_store, get_graph_repository, get_session_factory
 from src.core.config import get_config
 from src.runs import AgentJobWorker
 
@@ -20,7 +20,7 @@ def get_agent_worker() -> AgentJobWorker:
         executor = AgentExecutor(
             get_config(),
             session_factory=get_session_factory(),
-            neo4j_repository=get_neo4j_repository(),
+            graph_repository=get_graph_repository(),
             review_factory=get_review_factory(),
             state_store=get_pipeline_runner().state_store,
         )

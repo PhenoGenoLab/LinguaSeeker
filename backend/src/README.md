@@ -36,9 +36,8 @@ src/
 │   ├── rate_limit.py            # Redis 限流
 │   └── v1/                      # V1 API 路由
 ├── dao/                 # 数据访问层
-│   ├── postgresql/              # SQLAlchemy ORM 和仓储
+│   ├── postgresql/              # SQLAlchemy ORM、仓储与知识图谱
 │   ├── redis/                   # Redis 缓存操作
-│   ├── neo4j/                   # 图数据库（预留）
 └── utils/               # 通用工具函数
     ├── logger.py                # 日志配置（loguru）
     ├── exceptions.py            # 统一异常层次

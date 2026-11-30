@@ -91,9 +91,8 @@ Internet
     |
     +── /api/v1, /health ──────────→ Backend (FastAPI :8000)
                                           |
-                                          +→ PostgreSQL :5432
+                                          +→ PostgreSQL :5432（含图存储 graph_nodes/graph_edges）
                                           +→ Redis :6379
-                                          +→ Neo4j :7687
                                           +→ 外部推理服务（独立项目）
 ```
 

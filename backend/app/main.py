@@ -98,7 +98,6 @@ async def lifespan(app: FastAPI):
 
     wire_dependencies()
     register_health_checks()
-    _wiring.start_neo4j_initialization()
     logger.info("Pipeline orchestrator initialized")
 
     # Start the job dispatcher (background polling for queued jobs)
@@ -190,10 +189,6 @@ async def lifespan(app: FastAPI):
     except Exception as exc:
         logger.debug("ReviewServiceFactory close failed during shutdown: {}", exc)
     finally:
-        try:
-            await _wiring.dispose_neo4j()
-        except Exception as exc:
-            logger.debug("Neo4j disposal failed during shutdown: {}", exc)
         try:
             await _wiring.dispose_redis()
         except Exception as exc:

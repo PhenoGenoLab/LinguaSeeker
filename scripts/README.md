@@ -7,7 +7,7 @@
 | 范围 | 位置 | 内容 |
 |------|------|------|
 | 部署 | `deploy/scripts/` | 后端镜像构建推送、前端 dist 部署 |
-| 数据迁移/同步 | `database/migration/` | `sync_dev_to_prod.sh`、`sync_neo4j.sh`、backfill、seed、索引、读模型、业务表重置 |
+| 数据迁移/同步 | `database/migration/` | `sync_dev_to_prod.sh`、graph seed/backfill、读模型、业务表重置 |
 | 数据导入/清理/导出 | `database/scripts/{import,cleanup,export}/` | 术语/基准导入、未映射实体清理、业务数据导出 |
 | 基准测试 | `benchmark/scripts/` | 分片运行、B8 评估、ground-truth PDF 生成、数据集转换 |
 | CI | `.github/scripts/` | `check_hardcoded_secrets.sh`（secret-scan workflow 调用） |
@@ -25,7 +25,6 @@ make staging-up / prod-up
 make frontend-build / frontend-deploy
 
 # 数据迁移
-bash database/migration/sync_neo4j.sh --dry-run
 bash database/migration/sync_dev_to_prod.sh --help
 
 # 数据导入
