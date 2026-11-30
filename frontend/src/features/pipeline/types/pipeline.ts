@@ -154,6 +154,8 @@ export interface PipelineRunSummary {
   total_phases?: number;
   /** Number of runs collapsed into this row when grouping duplicates. */
   duplicate_count?: number;
+  /** Phase that failed and can be retried. */
+  error_phase?: number | null;
 }
 
 /** GET /pipeline/runs response body. */

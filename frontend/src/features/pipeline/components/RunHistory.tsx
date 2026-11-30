@@ -1,12 +1,13 @@
-import { useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Activity, RefreshCcw, Search, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Button, Input } from "antd";
+import { App, Button, Input } from "antd";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useI18n } from "@/lib/i18n";
 import { usePagination } from "@/lib/hooks/usePagination";
 import { RunListItem } from "./RunListItem";
 import { usePipelineRuns } from "../hooks/usePipelineRuns";
+import { startPipelineRun } from "../services/pipeline";
 import type { ProcessingStatus } from "../types/pipeline";
 
 const PAGE_SIZE = 20;
@@ -49,6 +50,9 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
   const [search, setSearch] = useState("");
   const [jumpValue, setJumpValue] = useState("");
   const [groupDuplicates, setGroupDuplicates] = useState(true);
+  const [selectedRunIds, setSelectedRunIds] = useState<Set<string>>(new Set());
+  const [bulkRetrying, setBulkRetrying] = useState(false);
+  const { message } = App.useApp();
 
   const { data, isLoading, error, refetch, isFetching } = usePipelineRuns({
     page,
@@ -61,6 +65,10 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PAGE_SIZE);
+
+  useEffect(() => {
+    setSelectedRunIds(new Set());
+  }, [page, search, statusFilter, groupDuplicates]);
 
   const { pageNumbers, canPrev, canNext, goPrev, goNext, goTo } = usePagination({
     page,
@@ -80,6 +88,55 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     setSearch(value);
     setPage(1);
   }, []);
+
+  const failedItems = items.filter((run) => run.pipeline_status === "failed");
+  const selectedFailed = failedItems.filter((run) => selectedRunIds.has(run.processing_run_id));
+  const toggleSelected = useCallback((runId: string) => {
+    setSelectedRunIds((current) => {
+      const next = new Set(current);
+      if (next.has(runId)) next.delete(runId);
+      else next.add(runId);
+      return next;
+    });
+  }, []);
+  const toggleAllFailed = useCallback(() => {
+    setSelectedRunIds((current) => {
+      if (failedItems.every((run) => current.has(run.processing_run_id))) return new Set();
+      return new Set(failedItems.map((run) => run.processing_run_id));
+    });
+  }, [failedItems]);
+  const handleBulkRetry = useCallback(async () => {
+    if (selectedFailed.length === 0) return;
+    setBulkRetrying(true);
+    try {
+      const results = await Promise.allSettled(
+        selectedFailed.map((run) =>
+          startPipelineRun({
+            source_type: "online",
+            mode: "phase",
+            processing_run_id: run.processing_run_id,
+            target_phase: run.error_phase ?? Math.min((run.completed_phases ?? 0) + 1, 4),
+          }),
+        ),
+      );
+      const succeeded = results.filter((result) => result.status === "fulfilled").length;
+      const failed = results.length - succeeded;
+      if (failed > 0) {
+        message.warning(t("pipeline.history.bulkRetryPartial", {
+          success: String(succeeded),
+          failed: String(failed),
+        }));
+      } else {
+        message.success(t("pipeline.history.bulkRetrySuccess", { count: String(succeeded) }));
+      }
+      setSelectedRunIds(new Set());
+      void refetch();
+    } catch {
+      message.error(t("pipeline.history.retryFailed"));
+    } finally {
+      setBulkRetrying(false);
+    }
+  }, [message, selectedFailed, refetch, t]);
 
   return (
     <section
@@ -181,6 +238,40 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         />
       </div>
 
+      {failedItems.length > 0 && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            padding: "12px 28px 0",
+            fontSize: 12,
+            color: "var(--color-text-secondary)",
+          }}
+        >
+          <button
+            type="button"
+            onClick={toggleAllFailed}
+            className="ls-pill ls-pill-ghost"
+            style={{ height: 26, padding: "0 8px", fontSize: 12 }}
+          >
+            {failedItems.every((run) => selectedRunIds.has(run.processing_run_id))
+              ? t("pipeline.history.clearSelection")
+              : t("pipeline.history.selectFailed")}
+          </button>
+          <span>{t("pipeline.history.selectedRuns", { count: String(selectedFailed.length) })}</span>
+          <Button
+            size="small"
+            type="primary"
+            disabled={selectedFailed.length === 0 || bulkRetrying}
+            loading={bulkRetrying}
+            onClick={() => void handleBulkRetry()}
+          >
+            {t("pipeline.history.bulkRetry", { count: String(selectedFailed.length) })}
+          </Button>
+        </div>
+      )}
+
       <div style={{ padding: "20px 28px 28px" }}>
         {isLoading ? (
           <RunHistorySkeleton t={t} />
@@ -193,7 +284,12 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
             <ol className="content-fade-in" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
               {items.map((run, i) => (
                 <li key={run.processing_run_id}>
-                  <RunListItem run={run} index={i} />
+                  <RunListItem
+                    run={run}
+                    index={i}
+                    selected={selectedRunIds.has(run.processing_run_id)}
+                    onToggleSelected={() => toggleSelected(run.processing_run_id)}
+                  />
                 </li>
               ))}
             </ol>

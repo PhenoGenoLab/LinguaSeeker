@@ -721,6 +721,7 @@ async def test_list_pipeline_runs_forwards_group_duplicates(async_client: AsyncC
         completed_phases=4,
         total_phases=4,
         duplicate_count=7,
+        error_phase=3,
     )
     with patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner:
         mock_runner = MagicMock()
@@ -735,4 +736,5 @@ async def test_list_pipeline_runs_forwards_group_duplicates(async_client: AsyncC
     assert response.status_code == 200
     data = response.json()
     assert data["items"][0]["duplicate_count"] == 7
+    assert data["items"][0]["error_phase"] == 3
     assert mock_runner.list_runs.await_args.kwargs["group_duplicates"] is True

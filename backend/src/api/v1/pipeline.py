@@ -736,6 +736,7 @@ async def list_pipeline_runs(
                 completed_phases=row.completed_phases,
                 total_phases=row.total_phases,
                 duplicate_count=row.duplicate_count,
+                error_phase=row.error_phase,
             )
         )
 

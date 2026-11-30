@@ -763,6 +763,7 @@ class PostgresRunStateStore:
                         completed_phases=completed,
                         total_phases=total_phases,
                         duplicate_count=duplicate_count,
+                        error_phase=(sj.get("error_phase") if isinstance(sj.get("error_phase"), int) else None),
                     )
                 )
 

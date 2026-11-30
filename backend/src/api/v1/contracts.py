@@ -278,6 +278,7 @@ class PipelineRunSummaryResponse(BaseModel):
     completed_phases: int = 0
     total_phases: int = 4
     duplicate_count: int = 1
+    error_phase: int | None = None
 
 
 class PipelineRunListResponse(BaseModel):

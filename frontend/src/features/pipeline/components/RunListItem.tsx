@@ -1,16 +1,20 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Check, Copy, FileText, Loader2 } from "lucide-react";
+import { App } from "antd";
 import { Badge } from "@/components/ui/Badge";
 import { LivePulse } from "@/components/ui/LivePulse";
 import { useI18n } from "@/lib/i18n";
 import { useElapsedSeconds } from "@/lib/hooks/useElapsedSeconds";
 import { formatDuration, formatRelative, formatTimestamp } from "@/lib/utils/format";
 import type { PipelineRunSummary, ProcessingStatus } from "../types/pipeline";
+import { startPipelineRun } from "../services/pipeline";
 
 interface RunListItemProps {
   run: PipelineRunSummary;
   index: number;
+  selected?: boolean;
+  onToggleSelected?: () => void;
 }
 
 const STATUS_TONE: Record<
@@ -58,9 +62,17 @@ const progressBarBg = (
   return "var(--color-text-muted)";
 };
 
-export function RunListItem({ run, index }: RunListItemProps) {
+export function RunListItem({
+  run,
+  index,
+  selected = false,
+  onToggleSelected,
+}: RunListItemProps) {
   const { t } = useI18n();
+  const { message } = App.useApp();
+  const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const isLive = run.pipeline_status === "running" || run.pipeline_status === "pending";
   const liveElapsed = useElapsedSeconds(isLive ? run.started_at : undefined);
   const terminalDuration =
@@ -82,6 +94,27 @@ export function RunListItem({ run, index }: RunListItemProps) {
     skipped: t("pipeline.status.skipped"),
   };
 
+  async function handleRetryPhase(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const targetPhase = run.error_phase ?? Math.min((run.completed_phases ?? 0) + 1, 4);
+    setRetrying(true);
+    try {
+      const response = await startPipelineRun({
+        source_type: "online",
+        mode: "phase",
+        processing_run_id: run.processing_run_id,
+        target_phase: targetPhase,
+      });
+      message.success(t("pipeline.history.retryStarted", { phase: String(targetPhase) }));
+      navigate(`/pipeline/${response.processing_run_id}`);
+    } catch {
+      message.error(t("pipeline.history.retryFailed"));
+    } finally {
+      setRetrying(false);
+    }
+  }
+
   async function handleCopy(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
@@ -101,6 +134,20 @@ export function RunListItem({ run, index }: RunListItemProps) {
         style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
       >
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+          {run.pipeline_status === "failed" && onToggleSelected && (
+            <input
+              type="checkbox"
+              checked={selected}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onToggleSelected();
+              }}
+              onChange={() => undefined}
+              aria-label={t("pipeline.history.selectRun", { id: run.processing_run_id })}
+              style={{ marginTop: 8, flexShrink: 0, cursor: "pointer" }}
+            />
+          )}
           <div style={{ marginTop: 4, display: "flex", width: 24, flexShrink: 0, justifyContent: "center" }}>
             {isLive ? (
               <LivePulse tone={PULSE_TONE[run.pipeline_status]} label={run.pipeline_status} />
@@ -169,6 +216,26 @@ export function RunListItem({ run, index }: RunListItemProps) {
                 <Badge variant={STATUS_TONE[run.pipeline_status]}>
                   {STATUS_LABEL[run.pipeline_status]}
                 </Badge>
+                {run.pipeline_status === "failed" && (
+                  <button
+                    type="button"
+                    onClick={(e) => void handleRetryPhase(e)}
+                    disabled={retrying}
+                    style={{
+                      border: "1px solid var(--color-border)",
+                      borderRadius: 999,
+                      padding: "1px 8px",
+                      background: "var(--color-surface)",
+                      color: "var(--color-primary-700)",
+                      fontSize: 11,
+                      cursor: retrying ? "wait" : "pointer",
+                    }}
+                  >
+                    {t("pipeline.history.retryPhase", {
+                      phase: String(run.error_phase ?? Math.min((run.completed_phases ?? 0) + 1, 4)),
+                    })}
+                  </button>
+                )}
               </div>
             </div>
 
