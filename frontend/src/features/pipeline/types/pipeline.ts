@@ -87,6 +87,41 @@ export interface PipelineStatusResponse {
   title?: string | null;
 }
 
+/** A persisted artifact path attached to one pipeline run. */
+export interface RunArtifact {
+  key: string;
+  path: string;
+  exists: boolean;
+  size_bytes: number | null;
+}
+
+/** Model/prompt identity used by one pipeline stage. */
+export interface RunModelUsage {
+  stage: string;
+  provider: string | null;
+  model: string | null;
+  prompt_version: string | null;
+}
+
+/** GET /pipeline/runs/{id}/observability response. */
+export interface RunObservability {
+  processing_run_id: string;
+  source_document_id: string;
+  pipeline_status: ProcessingStatus;
+  title?: string | null;
+  source_key?: string | null;
+  source_hash?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  elapsed_seconds?: number | null;
+  error_message?: string | null;
+  error_phase?: number | null;
+  phases: Record<string, PhaseStatus>;
+  models: RunModelUsage[];
+  artifacts: RunArtifact[];
+  prompt_versions: Record<string, string>;
+}
+
 /** One distinct normalized entity bound to a run's evidence. */
 export interface StandardizedEntity {
   entity_id: string;

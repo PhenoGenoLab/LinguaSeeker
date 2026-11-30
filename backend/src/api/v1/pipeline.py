@@ -31,11 +31,15 @@ from src.api.v1.contracts import (
     PipelineRunResponse,
     PipelineRunSummaryResponse,
     PipelineStatusResponse,
+    RunArtifactResponse,
+    RunModelUsageResponse,
+    RunObservabilityResponse,
     StandardizedEntityListResponse,
     StandardizedEntityResponse,
 )
 from src.core.config import get_config
 from src.core.foundation.auth.contracts import AuthContext
+from src.core.shared.tools.fact_chain.contracts import ChainRun
 from src.core.tools.acquisition.contracts import (
     AcquisitionSource,
     DocumentAcquisitionRequest,
@@ -162,6 +166,95 @@ def _phase_detail_to_response(detail: PhaseStatusDetail) -> PhaseStatusResponse:
         summary=PhaseSummaryResponse.model_validate(detail.summary) if detail.summary else None,
         count=detail.summary.get("count") if detail.summary and isinstance(detail.summary.get("count"), int) else None,
     )
+
+
+def _artifact(key: str, path: str | None) -> RunArtifactResponse | None:
+    """Return a path artifact with existence/size facts when it is set."""
+    if not path:
+        return None
+    target = Path(path)
+    try:
+        exists = target.exists()
+        size = target.stat().st_size if exists and target.is_file() else None
+    except OSError:
+        exists, size = False, None
+    return RunArtifactResponse(key=key, path=str(target), exists=exists, size_bytes=size)
+
+
+def _collect_run_manifest(
+    state: PipelineGraphState,
+) -> tuple[list[RunArtifactResponse], list[RunModelUsageResponse], str | None, dict[str, str]]:
+    """Collect artifact paths and model/prompt identities without model calls."""
+    artifacts: list[RunArtifactResponse] = []
+    models: list[RunModelUsageResponse] = []
+    prompt_versions: dict[str, str] = {}
+    source_hash = state.content_hash
+
+    def add(key: str, path: str | None) -> None:
+        entry = _artifact(key, path)
+        if entry is not None:
+            artifacts.append(entry)
+
+    add("upload", state.upload_file_path)
+    if state.acquisition_output is not None:
+        add("pdf", state.acquisition_output.pdf_path)
+    if state.parsing_output is not None:
+        add("markdown", state.parsing_output.md_path)
+        add("parse_metadata", state.parsing_output.metadata_path)
+        add("images", state.parsing_output.images_dir)
+        add("parse_output", state.parsing_output.output_dir)
+    if state.fact_chain_output is not None:
+        fc = state.fact_chain_output
+        add("fact_chain_output", fc.output_dir)
+        add("original", fc.original_json_path)
+        add("translated", fc.translated_json_path)
+        add("extraction", fc.extraction_result_path)
+        add("chain_run", fc.chain_run_path)
+        add("bilingual", fc.bilingual_rows_path)
+        add("source_facts", fc.source_facts_path)
+        if fc.chain_run_path:
+            try:
+                run = ChainRun.model_validate_json(Path(fc.chain_run_path).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                run = None
+            if run is not None:
+                source_hash = run.source_hash or source_hash
+                prompt_versions = (
+                    {k: str(v) for k, v in run.prompt_versions.model_dump().items()}
+                    if run.prompt_versions is not None
+                    else {}
+                )
+                models.extend(
+                    [
+                        RunModelUsageResponse(
+                            stage="fact_chain.extract",
+                            model=run.config.extract_model,
+                            prompt_version=prompt_versions.get("extract"),
+                        ),
+                        RunModelUsageResponse(
+                            stage="fact_chain.verify",
+                            model=run.config.verify_model,
+                            prompt_version=prompt_versions.get("verify"),
+                        ),
+                        RunModelUsageResponse(
+                            stage="fact_chain.translate",
+                            model=run.config.translate_model,
+                            prompt_version=prompt_versions.get("translate"),
+                        ),
+                    ]
+                )
+        summary = state.fact_chain_status.summary or {}
+        translation = summary.get("translation")
+        if isinstance(translation, dict):
+            models.append(
+                RunModelUsageResponse(
+                    stage="full_text_translation",
+                    provider=translation.get("provider") if isinstance(translation.get("provider"), str) else None,
+                    model=translation.get("model") if isinstance(translation.get("model"), str) else None,
+                )
+            )
+
+    return artifacts, models, source_hash, prompt_versions
 
 
 def _compute_elapsed(started_at: str | None, completed_at: str | None) -> float | None:
@@ -292,9 +385,7 @@ async def acquire_literature(
     # returned downloads so the response stays predictable. Downloaded files
     # beyond the cap remain on disk (content-addressed names) for later runs.
     if body.limit and len(downloads) > body.limit:
-        warnings.append(
-            f"DOWNLOADS_TRUNCATED: returning first {body.limit} of {len(downloads)} downloads"
-        )
+        warnings.append(f"DOWNLOADS_TRUNCATED: returning first {body.limit} of {len(downloads)} downloads")
         downloads = downloads[: body.limit]
     return AcquireResponse(
         success=result.success,
@@ -702,7 +793,9 @@ async def get_pipeline_status(
         source_document_id=state.source_document_id,
         pipeline_status=state.pipeline_status.value,
         current_phase=_determine_current_phase(state),
-        skip_standardization_reason=state.skip_standardization_reason.value if state.skip_standardization_reason else None,
+        skip_standardization_reason=state.skip_standardization_reason.value
+        if state.skip_standardization_reason
+        else None,
         phases=phases,
         error_message=state.error_message,
         error_phase=state.error_phase,
@@ -710,6 +803,47 @@ async def get_pipeline_status(
         completed_at=state.completed_at,
         elapsed_seconds=elapsed,
         title=title,
+    )
+
+
+@router.get("/runs/{processing_run_id}/observability", response_model=RunObservabilityResponse)
+async def get_pipeline_observability(
+    processing_run_id: str,
+    account: AuthContext = Depends(get_current_account),
+):
+    """Return the unified run manifest: phases, models, artifacts, failures."""
+    runner = get_pipeline_runner()
+    state = await runner.get_last_state(processing_run_id)
+    owner_user_id = str(account.owner_user_id) if account.owner_user_id else None
+    if state is None or state.owner_user_id != owner_user_id:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Pipeline run {processing_run_id} not found",
+        )
+
+    phases = PipelinePhasesResponse(
+        acquisition=_phase_detail_to_response(state.acquisition_status),
+        parsing=_phase_detail_to_response(state.parsing_status),
+        fact_chain=_phase_detail_to_response(state.fact_chain_status),
+        standardization=_phase_detail_to_response(state.standardization_status),
+    )
+    artifacts, models, source_hash, prompt_versions = _collect_run_manifest(state)
+    return RunObservabilityResponse(
+        processing_run_id=state.processing_run_id,
+        source_document_id=state.source_document_id,
+        pipeline_status=state.pipeline_status.value,
+        title=_state_title(state),
+        source_key=state.source_key,
+        source_hash=source_hash,
+        started_at=state.started_at,
+        completed_at=state.completed_at,
+        elapsed_seconds=_compute_elapsed(state.started_at, state.completed_at),
+        error_message=state.error_message,
+        error_phase=state.error_phase,
+        phases=phases,
+        models=models,
+        artifacts=artifacts,
+        prompt_versions=prompt_versions,
     )
 
 

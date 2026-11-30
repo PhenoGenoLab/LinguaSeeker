@@ -5,6 +5,7 @@ import type {
   PipelineRunRequest,
   PipelineRunResponse,
   PipelineStatusResponse,
+  RunObservability,
   StandardizedEntityListResponse,
 } from "../types/pipeline";
 
@@ -25,6 +26,16 @@ export async function getPipelineStatus(
 ): Promise<PipelineStatusResponse> {
   const { data } = await apiClient.get<PipelineStatusResponse>(
     `/pipeline/runs/${runId}/status`,
+  );
+  return data;
+}
+
+/** Get run manifest: phases, models, artifacts, and failure facts. */
+export async function getRunObservability(
+  runId: string,
+): Promise<RunObservability> {
+  const { data } = await apiClient.get<RunObservability>(
+    `/pipeline/runs/${runId}/observability`,
   );
   return data;
 }

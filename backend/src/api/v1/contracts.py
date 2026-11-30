@@ -227,6 +227,44 @@ class PipelineStatusResponse(BaseModel):
     title: str | None = None
 
 
+class RunArtifactResponse(BaseModel):
+    """One persisted artifact path for a pipeline run."""
+
+    key: str
+    path: str
+    exists: bool
+    size_bytes: int | None = None
+
+
+class RunModelUsageResponse(BaseModel):
+    """Model and prompt identity used by one pipeline stage."""
+
+    stage: str
+    provider: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+
+
+class RunObservabilityResponse(BaseModel):
+    """Unified run manifest: phases, models, artifacts, and failure facts."""
+
+    processing_run_id: str
+    source_document_id: str
+    pipeline_status: str
+    title: str | None = None
+    source_key: str | None = None
+    source_hash: str | None = None
+    started_at: str | None = None
+    completed_at: str | None = None
+    elapsed_seconds: float | None = None
+    error_message: str | None = None
+    error_phase: int | None = None
+    phases: PipelinePhasesResponse
+    models: list[RunModelUsageResponse] = Field(default_factory=list)
+    artifacts: list[RunArtifactResponse] = Field(default_factory=list)
+    prompt_versions: dict[str, str] = Field(default_factory=dict)
+
+
 class PipelineRunSummaryResponse(BaseModel):
     """Compact summary for pipeline run list views."""
 

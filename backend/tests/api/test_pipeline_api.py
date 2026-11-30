@@ -618,9 +618,7 @@ async def test_get_standardized_entities(async_client: AsyncClient):
         mock_store.list_standardized_entities = AsyncMock(return_value=mock_entities)
         mock_store_cls.return_value = mock_store
 
-        response = await async_client.get(
-            "/api/v1/pipeline/runs/run-123/standardized-entities"
-        )
+        response = await async_client.get("/api/v1/pipeline/runs/run-123/standardized-entities")
 
     assert response.status_code == 200
     data = response.json()
@@ -628,6 +626,79 @@ async def test_get_standardized_entities(async_client: AsyncClient):
     assert data["items"][0]["display_name"] == "GLA"
     assert data["items"][0]["external_id"] == "HGNC:4296"
     assert data["items"][0]["occurrence_count"] == 155
-    mock_store.list_standardized_entities.assert_awaited_once_with(
-        processing_run_id="run-123"
+    mock_store.list_standardized_entities.assert_awaited_once_with(processing_run_id="run-123")
+
+
+@pytest.mark.asyncio
+async def test_get_pipeline_observability_returns_manifest(
+    async_client: AsyncClient,
+    tmp_path,
+):
+    """GET /pipeline/runs/{id}/observability exposes models, prompts, and artifacts."""
+    from src.core.shared.tools.fact_chain.contracts import (
+        ChainConfig,
+        ChainRun,
+        PromptVersions,
     )
+
+    chain_path = tmp_path / "chain_run.json"
+    chain_path.write_text(
+        ChainRun(
+            document_id="doc-123",
+            source_hash="source-sha",
+            language="zh",
+            config=ChainConfig(
+                extract_model="extract-model",
+                verify_model="verify-model",
+                translate_model="translate-model",
+            ),
+            prompt_versions=PromptVersions(
+                extract="extract-v1",
+                verify="verify-v1",
+                translate="translate-v1",
+                presentation="presentation-v1",
+            ),
+        ).model_dump_json(),
+        encoding="utf-8",
+    )
+    state = PipelineGraphState(
+        processing_run_id="run-123",
+        source_document_id="doc-123",
+        mode=PipelineMode.FULL,
+        source_type=SourceType.LOCAL,
+        pipeline_status=PipelineStatus.COMPLETED,
+        acquisition_status=PhaseStatusDetail(status=PhaseStatus.COMPLETED),
+        parsing_status=PhaseStatusDetail(status=PhaseStatus.COMPLETED),
+        fact_chain_status=PhaseStatusDetail(
+            status=PhaseStatus.COMPLETED,
+            summary={"translation": {"provider": "tokenhub.example", "model": "mt-model"}},
+        ),
+        standardization_status=PhaseStatusDetail(status=PhaseStatus.COMPLETED),
+        fact_chain_output=TranslationExtractionOutput(
+            output_dir=str(tmp_path),
+            original_json_path=str(tmp_path / "original.json"),
+            translated_json_path=str(tmp_path / "translated.json"),
+            source_language="zh",
+            extraction_result_path=str(tmp_path / "extraction.json"),
+            chain_run_path=str(chain_path),
+            source_facts_path=str(tmp_path / "facts.jsonl"),
+        ),
+    )
+    with patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner:
+        mock_runner = MagicMock()
+        mock_runner.get_last_state = AsyncMock(return_value=state)
+        mock_get_runner.return_value = mock_runner
+
+        response = await async_client.get("/api/v1/pipeline/runs/run-123/observability")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["source_hash"] == "source-sha"
+    assert data["prompt_versions"]["extract"] == "extract-v1"
+    assert {model["stage"] for model in data["models"]} >= {
+        "fact_chain.extract",
+        "fact_chain.verify",
+        "fact_chain.translate",
+        "full_text_translation",
+    }
+    assert any(artifact["key"] == "chain_run" and artifact["exists"] for artifact in data["artifacts"])

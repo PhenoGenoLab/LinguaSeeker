@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { LivePulse } from "@/components/ui/LivePulse";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RunHistory } from "./RunHistory";
+import { RunManifestPanel } from "./RunManifestPanel";
 import { formatDuration, formatTimestamp } from "@/lib/utils/format";
 import { useElapsedSeconds } from "@/lib/hooks/useElapsedSeconds";
 import type { ProcessingStatus } from "../types/pipeline";
@@ -213,6 +214,8 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
       >
         <PhaseTimeline steps={timelineSteps} />
       </div>
+
+      <RunManifestPanel runId={runId} />
 
       <div className="psv-grid" style={{ display: "grid", gap: 16 }}>
         {timelineSteps.map((step, i) => {
