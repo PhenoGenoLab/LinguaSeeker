@@ -149,7 +149,7 @@ export function RunListItem({
         style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
       >
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
-          {run.pipeline_status === "failed" && onToggleSelected && (
+          {!isLive && onToggleSelected && (
             <input
               type="checkbox"
               checked={selected}

@@ -53,6 +53,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [selectedRunIds, setSelectedRunIds] = useState<Set<string>>(new Set());
   const [bulkRetrying, setBulkRetrying] = useState(false);
+  const [bulkArchiving, setBulkArchiving] = useState(false);
   const { message } = App.useApp();
 
   const { data, isLoading, error, refetch, isFetching } = usePipelineRuns({
@@ -91,8 +92,13 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     setPage(1);
   }, []);
 
-  const failedItems = items.filter((run) => run.pipeline_status === "failed");
-  const selectedFailed = failedItems.filter((run) => selectedRunIds.has(run.processing_run_id));
+  const selectableItems = items.filter(
+    (run) => run.pipeline_status !== "running" && run.pipeline_status !== "pending",
+  );
+  const selectedRuns = selectableItems.filter((run) => selectedRunIds.has(run.processing_run_id));
+  const selectedFailed = selectedRuns.filter((run) => run.pipeline_status === "failed");
+  const selectedAllArchived =
+    selectedRuns.length > 0 && selectedRuns.every((run) => Boolean(run.archived_at));
   const toggleSelected = useCallback((runId: string) => {
     setSelectedRunIds((current) => {
       const next = new Set(current);
@@ -101,12 +107,12 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
       return next;
     });
   }, []);
-  const toggleAllFailed = useCallback(() => {
+  const toggleAllSelectable = useCallback(() => {
     setSelectedRunIds((current) => {
-      if (failedItems.every((run) => current.has(run.processing_run_id))) return new Set();
-      return new Set(failedItems.map((run) => run.processing_run_id));
+      if (selectableItems.every((run) => current.has(run.processing_run_id))) return new Set();
+      return new Set(selectableItems.map((run) => run.processing_run_id));
     });
-  }, [failedItems]);
+  }, [selectableItems]);
   const handleBulkRetry = useCallback(async () => {
     if (selectedFailed.length === 0) return;
     setBulkRetrying(true);
@@ -139,6 +145,33 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
       setBulkRetrying(false);
     }
   }, [message, selectedFailed, refetch, t]);
+
+  const handleBulkArchive = useCallback(async () => {
+    if (selectedRuns.length === 0) return;
+    setBulkArchiving(true);
+    try {
+      const archived = !selectedAllArchived;
+      const results = await Promise.allSettled(
+        selectedRuns.map((run) => archivePipelineRun(run.processing_run_id, archived)),
+      );
+      const succeeded = results.filter((result) => result.status === "fulfilled").length;
+      const failed = results.length - succeeded;
+      if (failed > 0) {
+        message.warning(t("pipeline.history.bulkArchivePartial", {
+          success: String(succeeded),
+          failed: String(failed),
+        }));
+      } else {
+        message.success(t("pipeline.history.bulkArchiveSuccess", { count: String(succeeded) }));
+      }
+      setSelectedRunIds(new Set());
+      void refetch();
+    } catch {
+      message.error(t("pipeline.history.archiveFailed"));
+    } finally {
+      setBulkArchiving(false);
+    }
+  }, [message, refetch, selectedAllArchived, selectedRuns, t]);
 
   const handleArchive = useCallback(
     async (runId: string, archived: boolean) => {
@@ -265,7 +298,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         />
       </div>
 
-      {failedItems.length > 0 && (
+      {selectableItems.length > 0 && (
         <div
           style={{
             display: "flex",
@@ -274,19 +307,20 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
             padding: "12px 28px 0",
             fontSize: 12,
             color: "var(--color-text-secondary)",
+            flexWrap: "wrap",
           }}
         >
           <button
             type="button"
-            onClick={toggleAllFailed}
+            onClick={toggleAllSelectable}
             className="ls-pill ls-pill-ghost"
             style={{ height: 26, padding: "0 8px", fontSize: 12 }}
           >
-            {failedItems.every((run) => selectedRunIds.has(run.processing_run_id))
+            {selectableItems.every((run) => selectedRunIds.has(run.processing_run_id))
               ? t("pipeline.history.clearSelection")
-              : t("pipeline.history.selectFailed")}
+              : t("pipeline.history.selectRuns")}
           </button>
-          <span>{t("pipeline.history.selectedRuns", { count: String(selectedFailed.length) })}</span>
+          <span>{t("pipeline.history.selectedRuns", { count: String(selectedRuns.length) })}</span>
           <Button
             size="small"
             type="primary"
@@ -295,6 +329,16 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
             onClick={() => void handleBulkRetry()}
           >
             {t("pipeline.history.bulkRetry", { count: String(selectedFailed.length) })}
+          </Button>
+          <Button
+            size="small"
+            disabled={selectedRuns.length === 0 || bulkArchiving}
+            loading={bulkArchiving}
+            onClick={() => void handleBulkArchive()}
+          >
+            {selectedAllArchived
+              ? t("pipeline.history.bulkUnarchive", { count: String(selectedRuns.length) })
+              : t("pipeline.history.bulkArchive", { count: String(selectedRuns.length) })}
           </Button>
         </div>
       )}
