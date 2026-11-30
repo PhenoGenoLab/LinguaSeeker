@@ -211,6 +211,29 @@ test.describe("Operator: pipeline monitoring", () => {
     await expectHealthyLayout(page);
     await shot(page, "pipeline-run-1440");
   });
+
+  test("groups duplicate runs and expands the full history", async ({ page }) => {
+    await openRoute(page, "/pipeline");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Task Pipeline",
+    );
+
+    const rows = page.locator(".rli-link");
+    await expect(rows.first()).toBeVisible();
+    await expect(page.getByText(/^×\d+$/).first()).toBeVisible();
+    const totalBadge = page.locator("h2:has-text('Pipeline Runs') + span");
+    const groupedTotal = await totalBadge.innerText();
+
+    await page.getByText("Grouped runs", { exact: true }).click();
+    await expect(page.getByText("All runs", { exact: true })).toBeVisible();
+    await expect.poll(() => totalBadge.innerText()).not.toBe(groupedTotal);
+
+    await page.getByText("All runs", { exact: true }).click();
+    await expect(page.getByText("Grouped runs", { exact: true })).toBeVisible();
+    await expect.poll(() => totalBadge.innerText()).toBe(groupedTotal);
+    await expectHealthyLayout(page);
+  });
+
 });
 
 test.describe("Reviewer: audit trail", () => {
