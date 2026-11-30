@@ -188,6 +188,13 @@ async def test_adapter_runs_chain_and_persists_bilingual_artifacts(
     assert translated_json["formatted_text"] == "TRANSLATED DOCUMENT"
     assert translated_json["blocks"][0]["text"] == "TRANSLATED DOCUMENT"
     assert state.fact_chain_status.summary["full_text_translation"] == "completed"
+    assert state.fact_chain_status.summary["translation"]["status"] == "completed"
+    assert state.fact_chain_status.summary["translation"]["translated_chars"] == len(
+        "TRANSLATED DOCUMENT"
+    )
+    quality = translated_json["metadata"]["translation_quality"]
+    assert quality["status"] == "completed"
+    assert quality["redaction_count"] == 0
     assert output.original_text == sample_text()
     assert output.original_blocks
     assert output.bilingual_rows_path and Path(output.bilingual_rows_path).exists()
@@ -210,6 +217,36 @@ async def test_adapter_runs_chain_and_persists_bilingual_artifacts(
     assert state.fact_chain_status.summary["supported_facts"] == 2
     assert state.skip_standardization_reason is None
     assert provider.calls.count("translate") >= 1  # non-English source translates presented facts
+
+
+class FailingTranslationService:
+    """Simulate a provider failure without affecting fact extraction."""
+
+    async def run(self, pages, content_blocks=None):
+        del pages, content_blocks
+        raise RuntimeError("translation timeout")
+
+
+@pytest.mark.asyncio
+async def test_adapter_records_translation_failure_without_failing_phase(
+    parsed_state: PipelineGraphState,
+    tmp_path: Path,
+) -> None:
+    adapter, _ = build_adapter(tmp_path, sample_facts())
+    adapter._translation_service = FailingTranslationService()
+
+    state = await adapter.run(parsed_state)
+
+    assert state.fact_chain_status.status == PhaseStatus.COMPLETED
+    assert state.fact_chain_status.summary is not None
+    translation = state.fact_chain_status.summary["translation"]
+    assert translation["status"] == "failed"
+    assert "translation timeout" in translation["error"]
+    assert state.fact_chain_output is not None
+    translated_json = json.loads(
+        Path(state.fact_chain_output.translated_json_path).read_text(encoding="utf-8")
+    )
+    assert translated_json["metadata"]["translation_quality"]["status"] == "failed"
 
 
 @pytest.mark.asyncio

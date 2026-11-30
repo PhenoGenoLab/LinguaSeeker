@@ -383,6 +383,24 @@ class TranslationAlignmentChunk(BaseModel):
     span_pairs: list[TranslationSpanPair] = Field(default_factory=list)
 
 
+class TranslationQuality(BaseModel):
+    """Persisted full-document translation quality and provenance."""
+
+    status: str = "unknown"
+    provider: str | None = None
+    model: str | None = None
+    duration_seconds: float | None = None
+    source_chars: int = 0
+    translated_chars: int = 0
+    block_coverage: float | None = None
+    untranslated_cjk_ratio: float | None = None
+    redaction_count: int = 0
+    terminology_size: int = 0
+    terminology_hits: int = 0
+    warnings: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
 @dataclass
 class TranslationResult:
     """Final output of the full format → translate pipeline.

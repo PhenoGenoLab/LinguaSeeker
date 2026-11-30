@@ -15,7 +15,7 @@ from uuid import UUID
 
 from loguru import logger
 
-from src.core.tools.translation.contracts import TranslationAlignmentChunk
+from src.core.tools.translation.contracts import TranslationAlignmentChunk, TranslationQuality
 from src.core.tools.translation.translate.language_detector import detect_language
 from src.utils.text.normalize import block_text_from_dict, concat_document_text
 
@@ -281,6 +281,29 @@ def load_full_document_blocks(
                             return result
 
     return None
+
+
+def load_translation_quality_from_dir(known_output_dir: str | None) -> TranslationQuality | None:
+    """Load persisted translation provenance/quality from ``translated.json``."""
+    if not known_output_dir:
+        return None
+    path = Path(known_output_dir) / "translated.json"
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        logger.warning("Failed to load translation metadata from {}", path)
+        return None
+    metadata = data.get("metadata") if isinstance(data, dict) else None
+    raw = metadata.get("translation_quality") if isinstance(metadata, dict) else None
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return TranslationQuality.model_validate(raw)
+    except ValueError:
+        logger.warning("Invalid translation quality metadata in {}", path)
+        return None
 
 
 def markdown_to_blocks(markdown: str) -> list[dict] | None:

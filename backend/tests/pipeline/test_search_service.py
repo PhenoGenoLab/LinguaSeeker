@@ -487,6 +487,9 @@ async def test_get_group_detail_ignores_stale_untranslated_db_render_payload(tmp
     assert detail.original_document_text == stale_chinese_text
     assert detail.translated_document_text == english_text
     assert detail.translated_blocks == [{"type": "text", "text": english_text, "page_idx": 0}]
+    assert detail.translation_quality is not None
+    assert detail.translation_quality.status == "completed"
+    assert detail.translation_quality.untranslated_cjk_ratio == 0.0
 
 
 @pytest.mark.asyncio

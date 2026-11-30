@@ -11,6 +11,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from src.core.tools.translation.contracts import (
+    TranslationQuality,
     TranslationAlignmentChunk,
 )
 
@@ -378,6 +379,7 @@ class EvidenceGroupDetailResponse(BaseModel):
     items: list[EvidenceGroupItem]
     traces: list[EvidenceTrackTrace]
     translation_alignment: list[TranslationAlignmentChunk] = Field(default_factory=list)
+    translation_quality: TranslationQuality | None = None
 
 
 class LiteratureProfileSummary(BaseModel):

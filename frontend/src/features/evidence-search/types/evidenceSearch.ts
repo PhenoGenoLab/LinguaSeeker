@@ -150,6 +150,22 @@ export interface ContentBlock {
   chart_footnote?: string[];
 }
 
+export interface TranslationQuality {
+  status: string;
+  provider?: string | null;
+  model?: string | null;
+  duration_seconds?: number | null;
+  source_chars: number;
+  translated_chars: number;
+  block_coverage?: number | null;
+  untranslated_cjk_ratio?: number | null;
+  redaction_count: number;
+  terminology_size: number;
+  terminology_hits: number;
+  warnings: string[];
+  error?: string | null;
+}
+
 export interface EvidenceGroupDetailResponse {
   group_id: string;
   source_document_id: string;
@@ -170,6 +186,7 @@ export interface EvidenceGroupDetailResponse {
   items: EvidenceGroupItem[];
   traces: EvidenceTrackTrace[];
   translation_alignment?: TranslationAlignmentChunk[];
+  translation_quality?: TranslationQuality | null;
 }
 
 export type { ReviewStatusValue, DeltaEntry, ReviewAuditEventResponse } from "@/lib/types/evidence";

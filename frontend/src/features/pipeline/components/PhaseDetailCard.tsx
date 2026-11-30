@@ -11,6 +11,20 @@ import { formatDuration, formatTimestamp } from "@/lib/utils/format";
 import type { PhaseNode, PhaseStatus, ProcessingStatus } from "../types/pipeline";
 import { StandardizationEntityTable } from "./StandardizationEntityTable";
 
+interface TranslationStageSummary {
+  status?: string;
+  provider?: string | null;
+  model?: string | null;
+  duration_seconds?: number | null;
+  block_coverage?: number | null;
+  untranslated_cjk_ratio?: number | null;
+  redaction_count?: number;
+  terminology_hits?: number;
+  terminology_size?: number;
+  warnings?: string[];
+  error?: string | null;
+}
+
 interface PhaseDetailCardProps {
   phaseId: string;
   phase: PhaseStatus;
@@ -78,6 +92,7 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
   const doneNodes = nodes.filter((n) => n.status === "completed").length;
   const totalCount = nodes.reduce((acc, n) => acc + (n.count ?? 0), 0) + (phase.count ?? 0);
   const showStandardizationDetails = phaseId === "standardization" && phase.status === "completed" && Boolean(runId);
+  const translation = phaseId === "fact_chain" ? readTranslationSummary(phase.summary) : null;
 
   return (
     <Card
@@ -171,6 +186,7 @@ export function PhaseDetailCard({ phaseId, phase, index = 0, runId }: PhaseDetai
             {t("pipeline.phase.noDetail")}
           </p>
         )}
+        {translation && <TranslationStagePanel translation={translation} t={t} />}
         {showStandardizationDetails && runId && (
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid var(--color-border)" }}>
             <StandardizationEntityTable runId={runId} />
@@ -358,6 +374,94 @@ function NodeStatusIcon({ status }: { status: ProcessingStatus }) {
   if (status === "failed")
     return <AlertCircle style={{ width: 14, height: 14, flexShrink: 0, color: "var(--color-error-text)" }} aria-hidden />;
   return <Circle style={{ width: 14, height: 14, flexShrink: 0, color: "var(--color-text-muted)" }} aria-hidden />;
+}
+
+function readTranslationSummary(summary?: Record<string, unknown> | null): TranslationStageSummary | null {
+  const raw = summary?.translation;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  return raw as TranslationStageSummary;
+}
+
+function translationStatusColor(status: string | undefined): string {
+  if (status === "completed") return "var(--color-success-text)";
+  if (status === "failed") return "var(--color-error-text)";
+  return "var(--color-text-secondary)";
+}
+
+function TranslationStagePanel({
+  translation,
+  t,
+}: {
+  translation: TranslationStageSummary;
+  t: TFn;
+}) {
+  const status = translation.status ?? "unknown";
+  const warnings = translation.warnings ?? [];
+  const coverage =
+    translation.block_coverage == null
+      ? "—"
+      : `${Math.round(translation.block_coverage * 100)}%`;
+  const cjkResidue =
+    translation.untranslated_cjk_ratio == null
+      ? "—"
+      : `${Math.round(translation.untranslated_cjk_ratio * 100)}%`;
+  return (
+    <div
+      style={{
+        marginTop: 12,
+        borderTop: "1px solid var(--color-border)",
+        paddingTop: 12,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--color-text-strong)" }}>
+          {t("pipeline.translation.title")}
+        </span>
+        <span
+          style={{
+            borderRadius: 999,
+            border: `1px solid ${translationStatusColor(status)}`,
+            padding: "1px 8px",
+            fontSize: 11,
+            fontWeight: 500,
+            color: translationStatusColor(status),
+          }}
+        >
+          {t(`pipeline.translation.status.${status}`)}
+        </span>
+        <span style={{ marginLeft: "auto", fontSize: 11, color: "var(--color-text-muted)" }}>
+          {[translation.provider, translation.model].filter(Boolean).join(" · ")}
+          {translation.duration_seconds != null
+            ? ` · ${translation.duration_seconds.toFixed(1)}s`
+            : ""}
+        </span>
+      </div>
+      <div
+        style={{
+          marginTop: 8,
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
+          gap: 6,
+          fontSize: 11,
+          color: "var(--color-text-secondary)",
+        }}
+      >
+        <span>{t("pipeline.translation.coverage")}: <strong style={{ color: "var(--color-code-text)" }}>{coverage}</strong></span>
+        <span>{t("pipeline.translation.cjkResidue")}: <strong style={{ color: "var(--color-code-text)" }}>{cjkResidue}</strong></span>
+        <span>{t("pipeline.translation.redactions")}: <strong style={{ color: "var(--color-code-text)" }}>{(translation.redaction_count ?? 0).toLocaleString()}</strong></span>
+        <span>{t("pipeline.translation.glossary")}: <strong style={{ color: "var(--color-code-text)" }}>{translation.terminology_hits ?? 0}/{translation.terminology_size ?? 0}</strong></span>
+      </div>
+      {translation.error ? (
+        <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--color-error-text)" }}>
+          {translation.error}
+        </p>
+      ) : warnings.length > 0 ? (
+        <p style={{ margin: "8px 0 0", fontSize: 11, color: "var(--color-warning-text)" }}>
+          {t("pipeline.translation.warnings", { count: String(warnings.length) })}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function SummaryBlock({ summary }: { summary: Record<string, unknown> }) {

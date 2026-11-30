@@ -36,8 +36,10 @@ from src.core.tools.review.search_blocks import (
     load_full_document_blocks,
     load_full_document_text,
     load_translation_alignment,
+    load_translation_quality_from_dir,
     row_fact_key,
 )
+from src.core.tools.translation.quality import compute_translation_quality
 from src.core.tools.review.search_presentation import (
     build_group_items,
     build_traces,
@@ -427,6 +429,15 @@ class SearchService:
             identifiers=identifiers,
             known_output_dir=fact_chain_output_dir,
         )
+        translation_quality = load_translation_quality_from_dir(fact_chain_output_dir)
+        if translation_quality is None and loaded_translated_text:
+            translation_quality = compute_translation_quality(
+                status="not_needed" if source_language == "en" else "completed",
+                source_text=loaded_original_text or "",
+                translated_text=loaded_translated_text,
+                source_blocks=original_blocks,
+                translated_blocks=translated_blocks,
+            )
 
         return EvidenceGroupDetailResponse(
             group_id=group_id,
@@ -448,4 +459,5 @@ class SearchService:
             items=build.items,
             traces=traces,
             translation_alignment=translation_alignment,
+            translation_quality=translation_quality,
         )

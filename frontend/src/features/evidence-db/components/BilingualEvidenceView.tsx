@@ -30,6 +30,7 @@ import type {
 import type { BlockHighlight } from "./StructuredBlockRenderer";
 import { ActiveEvidenceCard } from "./ActiveEvidenceCard";
 import { LiteratureHeader } from "./LiteratureHeader";
+import { TranslationQualityPanel } from "./TranslationQualityPanel";
 import { BilingualSidebar } from "./BilingualSidebar";
 import { bevEmbeddedCSS } from "./bevStyles";
 import { PageGuide, type GuideSection } from "@/components/ui/PageGuide";
@@ -781,6 +782,10 @@ export function BilingualEvidenceView({
         quality={literatureQuality ?? undefined}
         onExportReport={() => setExportOpen(true)}
       />
+
+      {groupDetail.translation_quality && (
+        <TranslationQualityPanel quality={groupDetail.translation_quality} />
+      )}
 
       {/* Main: Bilingual comparison layout */}
       <div className="bev-main-grid">

@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 import aiofiles
 from loguru import logger
@@ -31,6 +33,7 @@ from src.runs.contracts import (
     classify_phase_error,
 )
 from src.pipeline.graph.phases.lifecycle import begin_phase, complete_phase
+from src.core.tools.translation.quality import compute_translation_quality
 from src.core.tools.translation.translate.language_detector import detect_language
 from src.pipeline.skills.extraction.service import SourceFactChainService
 from src.core.shared.tools.fact_chain.contracts import ChainRun, sha256_text
@@ -70,6 +73,20 @@ def _blocks_for_render(content_blocks: list[dict], text: str, ranges: list[tuple
         if page_text.strip():
             blocks.append({"type": "text", "page_idx": page - 1, "text": page_text})
     return blocks
+
+
+def _translation_identity() -> tuple[str | None, str | None]:
+    """Return (provider host, model) without exposing credentials."""
+    try:
+        from src.core.config import get_config
+
+        cfg = get_config().translation
+        base_url = cfg.remote_base_url or cfg.base_url
+        provider = urlparse(base_url).netloc or base_url or None
+        model = cfg.remote_model or cfg.model or None
+        return provider, model
+    except Exception:
+        return None, None
 
 
 def _load_chain_run(path: Path) -> ChainRun | None:
@@ -200,33 +217,70 @@ class FactChainAdapter:
             translated_blocks: list[dict] | None = None
             translation_meta: dict[str, object] = {}
             translation_status = "skipped"
+            translation_quality = None
+            provider, model = _translation_identity()
             if language == "en":
                 # Already English: expose the source as the translated reader.
                 translated_text = source_text
                 translated_blocks = blocks
                 translation_meta["translation_skipped"] = "source_already_english"
                 translation_status = "not_needed"
+                translation_quality = compute_translation_quality(
+                    status=translation_status,
+                    source_text=source_text,
+                    translated_text=source_text,
+                    source_blocks=blocks,
+                    translated_blocks=blocks,
+                    provider=provider,
+                    model=model,
+                )
             else:
+                started = time.perf_counter()
                 try:
                     translation_result = await self._translate_full_document(pages, content_blocks)
+                    duration = time.perf_counter() - started
                     translated_text = translation_result.translated_english
-                    translated_blocks = [
-                        block.to_dict() for block in translation_result.translated_blocks
-                    ]
-                    translation_meta["translation_warnings"] = list(
-                        translation_result.translation_warnings
-                    )
+                    translated_blocks = [block.to_dict() for block in translation_result.translated_blocks]
+                    translation_meta["translation_warnings"] = list(translation_result.translation_warnings)
                     translation_meta["block_count"] = len(translated_blocks)
                     translation_status = "completed"
+                    translation_quality = compute_translation_quality(
+                        status=translation_status,
+                        source_text=source_text,
+                        translated_text=translated_text,
+                        source_blocks=blocks,
+                        translated_blocks=translated_blocks,
+                        terminology_map=getattr(translation_result, "terminology_map", {}),
+                        provider=provider,
+                        model=model,
+                        duration_seconds=duration,
+                        warnings=translation_result.translation_warnings,
+                    )
                 except Exception as exc:  # translation is presentation-only
+                    duration = time.perf_counter() - started
                     translation_status = "failed"
-                    translation_meta["translation_error"] = f"{type(exc).__name__}: {exc}"
+                    error_text = f"{type(exc).__name__}: {exc}"
+                    translation_meta["translation_error"] = error_text
+                    translation_quality = compute_translation_quality(
+                        status=translation_status,
+                        source_text=source_text,
+                        translated_text="",
+                        source_blocks=blocks,
+                        translated_blocks=[],
+                        provider=provider,
+                        model=model,
+                        duration_seconds=duration,
+                        error=error_text,
+                    )
                     logger.warning(
                         "Full-document translation failed for run={}: {}",
                         state.processing_run_id,
                         exc,
                     )
 
+            if translation_quality is not None:
+                translation_meta["translation_quality"] = translation_quality.model_dump()
+            translation_meta["translation_status"] = translation_status
             translated_path.write_text(
                 json.dumps(
                     {
@@ -276,6 +330,7 @@ class FactChainAdapter:
                     "provider_calls": run.provider_calls,
                     "source_language": language,
                     "full_text_translation": translation_status,
+                    "translation": translation_quality.model_dump() if translation_quality else None,
                 },
             )
             logger.info(
