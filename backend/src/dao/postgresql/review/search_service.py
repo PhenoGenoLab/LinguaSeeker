@@ -26,6 +26,7 @@ from src.core.tools.review.contracts import (
     VariantSearchStatsResponse,
 )
 from src.dao.postgresql.review.evidence_search_repository import EvidenceSearchRepository
+from src.core.shared.identity import canonicalize_gene, canonicalize_variant
 from src.core.tools.review.search_blocks import (
     coerce_str,
     detect_source_language_from_text,
@@ -90,6 +91,10 @@ class SearchService:
         2. Fetch details only for those groups (small bounded set)
         """
         owner_id = UUID(str(owner_user_id)) if owner_user_id else None
+        if gene:
+            gene = canonicalize_gene(gene) or None
+        if variant:
+            variant = canonicalize_variant(variant) or None
         matching_group_ids = await self._repository.matching_group_ids(
             owner_id=owner_id,
             gene=gene,
@@ -204,6 +209,11 @@ class SearchService:
         evidence-group corpus is fetched internally (no per-request cap) via
         ``search_evidence`` and handed to the pure aggregation module.
         """
+        if gene:
+            gene = canonicalize_gene(gene) or None
+        if variant:
+            variant = canonicalize_variant(variant) or None
+
         # Fetch every evidence-group row in one shot. The corpus is small
         # enough (~10^3 groups) that a single server-side pass is far cheaper
         # than shipping the full set to the browser. Filters are applied at

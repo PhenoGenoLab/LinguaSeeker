@@ -162,6 +162,23 @@ test.describe("Researcher: literature search", () => {
   });
 });
 
+test.describe("Researcher: search label normalization", () => {
+  test("accepts a Chinese gene suffix and an empty variant filter", async ({
+    page,
+  }) => {
+    await openRoute(page, "/evidence?gene=GLA%E5%9F%BA%E5%9B%A0&variant=");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Literature Evidence",
+    );
+
+    const rows = page.locator(".edb-table-row");
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count()).toBeGreaterThan(0);
+    await expect(rows.first()).toContainText("GLA");
+    await expectHealthyLayout(page);
+  });
+});
+
 test.describe("Operator: pipeline monitoring", () => {
   test("filters runs and inspects a completed run", async ({ page }) => {
     await openRoute(page, "/pipeline");

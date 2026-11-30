@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import pytest
 
+from src.core.tools.review.contracts import EvidenceSearchResponse, EvidenceSearchResult
 from src.dao.postgresql.review.search_service import (
     SearchService,
 )
@@ -1179,3 +1180,49 @@ async def test_search_evidence_keeps_same_group_from_multiple_documents():
     assert response.total == 2
     assert {str(item.source_document_id) for item in response.items} == {str(doc_a), str(doc_b)}
     assert {item.title for item in response.items} == {"Paper A", "Paper B"}
+
+
+@pytest.mark.asyncio
+async def test_search_evidence_normalizes_gene_and_variant_queries():
+    """Search labels accept ``GLA基因``/spaced HGVS like stored canonical labels."""
+    captured: dict[str, object] = {}
+    service = SearchService(_FakeSession([]))
+
+    async def fake_matching(**kwargs):
+        captured.update(kwargs)
+        return []
+
+    service._repository.matching_group_ids = fake_matching  # type: ignore[method-assign]
+
+    response = await service.search_evidence(gene="GLA基因", variant="c.92C > A")
+
+    assert response.total == 0
+    assert captured["gene"] == "GLA"
+    assert captured["variant"] == "c.92C>A"
+
+
+@pytest.mark.asyncio
+async def test_search_variants_normalizes_gene_filter():
+    """The variant index applies the same gene canonicalization as search."""
+    service = SearchService(_FakeSession([]))
+    source_document_id = uuid4()
+    item = EvidenceSearchResult(
+        group_id="gene=['GLA']|variant=['c.92C>A']",
+        source_document_id=source_document_id,
+        gene="GLA",
+        variant="c.92C>A",
+        field_count=1,
+        avg_confidence=0.9,
+        review_status="provisional",
+        canonical_evidence_id=uuid4(),
+    )
+
+    async def fake_search(**_kwargs):
+        return EvidenceSearchResponse(items=[item], total=1)
+
+    service.search_evidence = fake_search  # type: ignore[method-assign]
+
+    response = await service.search_variants(gene="GLA基因")
+
+    assert response.total == 1
+    assert response.items[0].gene == "GLA"
