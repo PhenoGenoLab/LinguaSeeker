@@ -77,6 +77,10 @@ const zh: Record<EnKeys, string> = {
   "pipeline.queue.loadErrorHint": "请检查后端连接是否正常",
 
   // ── 流水线 — RunHistory ──
+  "pipeline.history.groupDuplicates": "按来源和目标合并重复运行",
+  "pipeline.history.grouped": "已合并",
+  "pipeline.history.allRuns": "全部运行",
+  "pipeline.history.duplicateCount": "合并了 {count} 次运行",
   "pipeline.history.title": "流水线运行记录",
   "pipeline.history.refresh": "刷新",
   "pipeline.history.refreshAria": "刷新运行记录",

@@ -702,3 +702,37 @@ async def test_get_pipeline_observability_returns_manifest(
         "full_text_translation",
     }
     assert any(artifact["key"] == "chain_run" and artifact["exists"] for artifact in data["artifacts"])
+
+
+@pytest.mark.asyncio
+async def test_list_pipeline_runs_forwards_group_duplicates(async_client: AsyncClient):
+    """GET /pipeline/runs supports collapsing repeated source/target runs."""
+    from src.runs.contracts import RunSummary
+
+    summary = RunSummary(
+        processing_run_id="run-123",
+        owner_user_id=None,
+        pipeline_status="completed",
+        source_key="GLA.pdf|gene=GLA",
+        started_at="2026-11-30T10:00:00",
+        completed_at="2026-11-30T10:01:00",
+        title="GLA.pdf",
+        current_phase=None,
+        completed_phases=4,
+        total_phases=4,
+        duplicate_count=7,
+    )
+    with patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner:
+        mock_runner = MagicMock()
+        mock_runner.list_runs = AsyncMock(return_value=([summary], 1))
+        mock_get_runner.return_value = mock_runner
+
+        response = await async_client.get(
+            "/api/v1/pipeline/runs",
+            params={"group_duplicates": "true", "limit": 20},
+        )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["items"][0]["duplicate_count"] == 7
+    assert mock_runner.list_runs.await_args.kwargs["group_duplicates"] is True

@@ -701,6 +701,7 @@ async def list_pipeline_runs(
     offset: int = 0,
     status: str | None = None,
     search: str | None = None,
+    group_duplicates: bool = True,
     account: AuthContext = Depends(get_current_account),
 ):
     """List all pipeline runs as compact summaries (newest first).
@@ -716,6 +717,7 @@ async def list_pipeline_runs(
         offset=offset,
         status=status,
         search=search,
+        group_duplicates=group_duplicates,
         owner_user_id=owner_user_id,
     )
 
@@ -733,6 +735,7 @@ async def list_pipeline_runs(
                 current_phase=row.current_phase,
                 completed_phases=row.completed_phases,
                 total_phases=row.total_phases,
+                duplicate_count=row.duplicate_count,
             )
         )
 

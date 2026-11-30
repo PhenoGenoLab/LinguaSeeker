@@ -54,7 +54,7 @@ def _title_from_upload(state: PipelineGraphState) -> str | None:
     name = PurePosixPath(state.upload_file_path.replace("\\", "/")).name
     prefix = f"{state.processing_run_id}_"
     if name.startswith(prefix):
-        name = name[len(prefix):]
+        name = name[len(prefix) :]
     stem = Path(name).stem.strip()
     return stem or None
 
@@ -442,8 +442,7 @@ class SessionRunStateStore:
     async def heartbeat(self, processing_run_id: str, owner_worker_id: str) -> bool:
         """Not supported in unit-test persistence — raises on misuse."""
         raise NotImplementedError(
-            "heartbeat is not available in SessionRunStateStore; "
-            "use PostgresRunStateStore for heartbeat refresh."
+            "heartbeat is not available in SessionRunStateStore; use PostgresRunStateStore for heartbeat refresh."
         )
 
     async def has_active_source_key(self, source_key: str, owner_user_id: str | None = None) -> bool:
@@ -690,50 +689,67 @@ class PostgresRunStateStore:
         offset: int = 0,
         status: str | None = None,
         search: str | None = None,
+        group_duplicates: bool = False,
         owner_user_id: str | None = None,
     ) -> tuple[list[RunSummary], int]:
         """List pipeline run summaries ordered by creation time (newest first).
 
-        Returns a (items, total) tuple. Extracts summary fields from the
-        JSONB state_json column to avoid full state deserialization.
-
-        Args:
-            status: Filter by pipeline_status value.
-            search: Case-insensitive substring match on title (state_json).
+        When ``group_duplicates`` is true, only the newest run per
+        ``source_key`` (source + extraction target) is returned. Runs without a
+        source key remain one row each.
         """
         from sqlalchemy import String, cast
 
         owner_id = UUID(owner_user_id) if owner_user_id else None
-        owner_filter = (
+        conditions = [
             PipelineRunState.owner_user_id.is_(None) if owner_id is None else PipelineRunState.owner_user_id == owner_id
+        ]
+        if status:
+            conditions.append(PipelineRunState.pipeline_status == status)
+        if search:
+            pattern = f"%{search}%"
+            conditions.append(
+                cast(PipelineRunState.state_json["query"], String).ilike(pattern)
+                | cast(PipelineRunState.state_json["identifiers"], String).ilike(pattern)
+                | cast(PipelineRunState.source_key, String).ilike(pattern)
+            )
+
+        group_key = func.coalesce(
+            PipelineRunState.source_key,
+            cast(PipelineRunState.processing_run_id, String),
         )
         async with self._session_factory() as session:
-            base = select(PipelineRunState).where(owner_filter)
-            if status:
-                base = base.where(PipelineRunState.pipeline_status == status)
-            if search:
-                pattern = f"%{search}%"
-                base = base.where(
-                    cast(PipelineRunState.state_json["query"], String).ilike(pattern)
-                    | cast(PipelineRunState.state_json["identifiers"], String).ilike(pattern)
-                    | cast(PipelineRunState.source_key, String).ilike(pattern)
+            if group_duplicates:
+                total = (
+                    await session.execute(
+                        select(func.count()).select_from(select(group_key).where(*conditions).distinct().subquery())
+                    )
+                ).scalar() or 0
+                stmt = (
+                    select(
+                        PipelineRunState,
+                        func.count().over(partition_by=group_key).label("duplicate_count"),
+                    )
+                    .where(*conditions)
+                    .order_by(group_key, PipelineRunState.created_at.desc())
+                    .distinct(group_key)
+                    .limit(limit)
+                    .offset(offset)
                 )
-
-            count_result = await session.execute(select(func.count()).select_from(base.subquery()))
-            total = count_result.scalar() or 0
-
-            stmt = base.order_by(PipelineRunState.created_at.desc()).limit(limit).offset(offset)
-            result = await session.execute(stmt)
-            records = result.scalars().all()
+                rows = (await session.execute(stmt)).all()
+                records = [(row[0], int(row[1] or 1)) for row in rows]
+            else:
+                base = select(PipelineRunState).where(*conditions)
+                total = (await session.execute(select(func.count()).select_from(base.subquery()))).scalar() or 0
+                stmt = base.order_by(PipelineRunState.created_at.desc()).limit(limit).offset(offset)
+                rows = (await session.execute(stmt)).scalars().all()
+                records = [(record, 1) for record in rows]
 
             items: list[RunSummary] = []
-            for record in records:
+            for record, duplicate_count in records:
                 sj = record.state_json
 
-                title = _derive_run_title(sj)
-                current_phase = _derive_current_phase(sj)
                 completed, total_phases = _count_completed_phases(sj)
-
                 items.append(
                     RunSummary(
                         processing_run_id=str(record.processing_run_id),
@@ -742,10 +758,11 @@ class PostgresRunStateStore:
                         source_key=record.source_key,
                         started_at=sj.get("started_at"),
                         completed_at=sj.get("completed_at"),
-                        title=title,
-                        current_phase=current_phase,
+                        title=_derive_run_title(sj),
+                        current_phase=_derive_current_phase(sj),
                         completed_phases=completed,
                         total_phases=total_phases,
+                        duplicate_count=duplicate_count,
                     )
                 )
 

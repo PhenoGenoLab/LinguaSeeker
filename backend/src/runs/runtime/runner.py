@@ -231,6 +231,7 @@ class PipelineRunner:
         offset: int = 0,
         status: str | None = None,
         search: str | None = None,
+        group_duplicates: bool = False,
         owner_user_id: str | None = None,
     ) -> tuple[list[RunSummary], int]:
         """List pipeline run summaries (newest first)."""
@@ -239,6 +240,7 @@ class PipelineRunner:
             offset=offset,
             status=status,
             search=search,
+            group_duplicates=group_duplicates,
             owner_user_id=owner_user_id,
         )
 

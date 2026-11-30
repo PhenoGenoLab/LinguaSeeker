@@ -75,6 +75,10 @@ const en = {
   "pipeline.queue.loadErrorHint": "Check the backend connection and try again",
 
   // ── Pipeline — RunHistory ──
+  "pipeline.history.groupDuplicates": "Group duplicate runs by source and target",
+  "pipeline.history.grouped": "Grouped runs",
+  "pipeline.history.allRuns": "All runs",
+  "pipeline.history.duplicateCount": "{count} runs collapsed",
   "pipeline.history.title": "Pipeline Runs",
   "pipeline.history.refresh": "Refresh",
   "pipeline.history.refreshAria": "Refresh runs",

@@ -152,6 +152,8 @@ export interface PipelineRunSummary {
   completed_phases?: number;
   /** Total phases known for this run. */
   total_phases?: number;
+  /** Number of runs collapsed into this row when grouping duplicates. */
+  duplicate_count?: number;
 }
 
 /** GET /pipeline/runs response body. */

@@ -149,9 +149,27 @@ export function RunListItem({ run, index }: RunListItemProps) {
                   )}
                 </button>
               </div>
-              <Badge variant={STATUS_TONE[run.pipeline_status]}>
-                {STATUS_LABEL[run.pipeline_status]}
-              </Badge>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {(run.duplicate_count ?? 1) > 1 && (
+                  <span
+                    title={t("pipeline.history.duplicateCount", {
+                      count: String(run.duplicate_count),
+                    })}
+                    style={{
+                      borderRadius: 999,
+                      backgroundColor: "var(--color-bg-muted)",
+                      padding: "1px 7px",
+                      fontSize: 11,
+                      color: "var(--color-text-muted)",
+                    }}
+                  >
+                    ×{run.duplicate_count}
+                  </span>
+                )}
+                <Badge variant={STATUS_TONE[run.pipeline_status]}>
+                  {STATUS_LABEL[run.pipeline_status]}
+                </Badge>
+              </div>
             </div>
 
             {run.title && (

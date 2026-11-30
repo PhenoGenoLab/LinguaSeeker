@@ -48,12 +48,14 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [jumpValue, setJumpValue] = useState("");
+  const [groupDuplicates, setGroupDuplicates] = useState(true);
 
   const { data, isLoading, error, refetch, isFetching } = usePipelineRuns({
     page,
     pageSize: PAGE_SIZE,
     status: statusFilter && statusFilter !== "all" ? statusFilter : undefined,
     search: search || undefined,
+    groupDuplicates,
   });
 
   const items = data?.items ?? [];
@@ -126,6 +128,16 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
             </span>
           )}
         </div>
+        <Button
+          type="text"
+          onClick={() => setGroupDuplicates((value) => !value)}
+          aria-label={t("pipeline.history.groupDuplicates")}
+          style={{ color: "var(--color-text-secondary)" }}
+        >
+          {groupDuplicates
+            ? t("pipeline.history.grouped")
+            : t("pipeline.history.allRuns")}
+        </Button>
         <Button
           type="text"
           onClick={() => refetch()}

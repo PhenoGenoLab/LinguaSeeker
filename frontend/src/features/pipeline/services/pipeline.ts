@@ -55,6 +55,7 @@ export interface ListPipelineRunsParams {
   offset?: number;
   status?: string;
   search?: string;
+  group_duplicates?: boolean;
 }
 
 /**

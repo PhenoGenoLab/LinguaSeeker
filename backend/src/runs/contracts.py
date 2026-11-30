@@ -670,6 +670,7 @@ class RunSummary:
     current_phase: str | None
     completed_phases: int
     total_phases: int
+    duplicate_count: int = 1
 
 
 def derive_error_phase(state: PipelineGraphState) -> int:
