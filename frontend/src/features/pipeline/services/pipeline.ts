@@ -56,6 +56,20 @@ export interface ListPipelineRunsParams {
   status?: string;
   search?: string;
   group_duplicates?: boolean;
+  include_archived?: boolean;
+}
+
+/** Archive or restore a terminal pipeline run. */
+export async function archivePipelineRun(
+  runId: string,
+  archived = true,
+): Promise<{ processing_run_id: string; archived: boolean; archived_at: string | null }> {
+  const { data } = await apiClient.post(
+    `/pipeline/runs/${runId}/archive`,
+    undefined,
+    { params: { archived } },
+  );
+  return data;
 }
 
 /**

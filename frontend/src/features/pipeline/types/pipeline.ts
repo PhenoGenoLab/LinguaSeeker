@@ -156,6 +156,7 @@ export interface PipelineRunSummary {
   duplicate_count?: number;
   /** Phase that failed and can be retried. */
   error_phase?: number | null;
+  archived_at?: string | null;
 }
 
 /** GET /pipeline/runs response body. */

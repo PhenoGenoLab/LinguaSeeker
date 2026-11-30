@@ -738,3 +738,32 @@ async def test_list_pipeline_runs_forwards_group_duplicates(async_client: AsyncC
     assert data["items"][0]["duplicate_count"] == 7
     assert data["items"][0]["error_phase"] == 3
     assert mock_runner.list_runs.await_args.kwargs["group_duplicates"] is True
+
+
+@pytest.mark.asyncio
+async def test_archive_pipeline_run_updates_terminal_state(async_client: AsyncClient):
+    """POST /pipeline/runs/{id}/archive toggles archived_at and persists state."""
+    state = PipelineGraphState(
+        processing_run_id="run-archive",
+        source_document_id="doc-1",
+        mode=PipelineMode.FULL,
+        source_type=SourceType.LOCAL,
+        pipeline_status=PipelineStatus.COMPLETED,
+    )
+    with patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner:
+        mock_runner = MagicMock()
+        mock_runner.get_last_state = AsyncMock(return_value=state)
+        mock_runner.save_state = AsyncMock()
+        mock_get_runner.return_value = mock_runner
+
+        response = await async_client.post(
+            "/api/v1/pipeline/runs/run-archive/archive",
+            params={"archived": "true"},
+        )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["archived"] is True
+    assert data["archived_at"]
+    saved_state = mock_runner.save_state.await_args.args[0]
+    assert saved_state.archived_at == data["archived_at"]

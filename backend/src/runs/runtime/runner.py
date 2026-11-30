@@ -65,6 +65,11 @@ class PipelineRunner:
         """Return whether active source-key deduplication is enabled."""
         return self._duplicate_run_prevention_enabled
 
+    async def save_state(self, state: PipelineGraphState) -> None:
+        """Persist an administrative state change (e.g. archive)."""
+        await self._persistence.save(state)
+        self.remember_state(state.processing_run_id, state)
+
     def remember_state(self, run_id: str, state: PipelineGraphState) -> None:
         """Store a state in the cache, evicting the oldest if over limit."""
         self._last_states[run_id] = state
@@ -232,6 +237,7 @@ class PipelineRunner:
         status: str | None = None,
         search: str | None = None,
         group_duplicates: bool = False,
+        include_archived: bool = False,
         owner_user_id: str | None = None,
     ) -> tuple[list[RunSummary], int]:
         """List pipeline run summaries (newest first)."""
@@ -241,6 +247,7 @@ class PipelineRunner:
             status=status,
             search=search,
             group_duplicates=group_duplicates,
+            include_archived=include_archived,
             owner_user_id=owner_user_id,
         )
 

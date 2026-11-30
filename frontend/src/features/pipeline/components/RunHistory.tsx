@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { usePagination } from "@/lib/hooks/usePagination";
 import { RunListItem } from "./RunListItem";
 import { usePipelineRuns } from "../hooks/usePipelineRuns";
-import { startPipelineRun } from "../services/pipeline";
+import { archivePipelineRun, startPipelineRun } from "../services/pipeline";
 import type { ProcessingStatus } from "../types/pipeline";
 
 const PAGE_SIZE = 20;
@@ -50,6 +50,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
   const [search, setSearch] = useState("");
   const [jumpValue, setJumpValue] = useState("");
   const [groupDuplicates, setGroupDuplicates] = useState(true);
+  const [includeArchived, setIncludeArchived] = useState(false);
   const [selectedRunIds, setSelectedRunIds] = useState<Set<string>>(new Set());
   const [bulkRetrying, setBulkRetrying] = useState(false);
   const { message } = App.useApp();
@@ -60,6 +61,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     status: statusFilter && statusFilter !== "all" ? statusFilter : undefined,
     search: search || undefined,
     groupDuplicates,
+    includeArchived,
   });
 
   const items = data?.items ?? [];
@@ -68,7 +70,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
 
   useEffect(() => {
     setSelectedRunIds(new Set());
-  }, [page, search, statusFilter, groupDuplicates]);
+  }, [page, search, statusFilter, groupDuplicates, includeArchived]);
 
   const { pageNumbers, canPrev, canNext, goPrev, goNext, goTo } = usePagination({
     page,
@@ -138,6 +140,22 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     }
   }, [message, selectedFailed, refetch, t]);
 
+  const handleArchive = useCallback(
+    async (runId: string, archived: boolean) => {
+      try {
+        await archivePipelineRun(runId, archived);
+        message.success(
+          t(archived ? "pipeline.history.archiveSuccess" : "pipeline.history.unarchiveSuccess"),
+        );
+        void refetch();
+      } catch {
+        message.error(t("pipeline.history.archiveFailed"));
+        throw new Error("archive failed");
+      }
+    },
+    [message, refetch, t],
+  );
+
   return (
     <section
       className={className}
@@ -185,6 +203,15 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
             </span>
           )}
         </div>
+        <Button
+          type="text"
+          onClick={() => setIncludeArchived((value) => !value)}
+          style={{ color: "var(--color-text-secondary)" }}
+        >
+          {includeArchived
+            ? t("pipeline.history.hideArchived")
+            : t("pipeline.history.showArchived")}
+        </Button>
         <Button
           type="text"
           onClick={() => setGroupDuplicates((value) => !value)}
@@ -289,6 +316,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
                     index={i}
                     selected={selectedRunIds.has(run.processing_run_id)}
                     onToggleSelected={() => toggleSelected(run.processing_run_id)}
+                    onArchive={(archived) => handleArchive(run.processing_run_id, archived)}
                   />
                 </li>
               ))}

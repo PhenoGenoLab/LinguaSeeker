@@ -31,6 +31,7 @@ from src.api.v1.contracts import (
     PipelineRunResponse,
     PipelineRunSummaryResponse,
     PipelineStatusResponse,
+    RunArchiveResponse,
     RunArtifactResponse,
     RunModelUsageResponse,
     RunObservabilityResponse,
@@ -702,6 +703,7 @@ async def list_pipeline_runs(
     status: str | None = None,
     search: str | None = None,
     group_duplicates: bool = True,
+    include_archived: bool = False,
     account: AuthContext = Depends(get_current_account),
 ):
     """List all pipeline runs as compact summaries (newest first).
@@ -718,6 +720,7 @@ async def list_pipeline_runs(
         status=status,
         search=search,
         group_duplicates=group_duplicates,
+        include_archived=include_archived,
         owner_user_id=owner_user_id,
     )
 
@@ -737,6 +740,7 @@ async def list_pipeline_runs(
                 total_phases=row.total_phases,
                 duplicate_count=row.duplicate_count,
                 error_phase=row.error_phase,
+                archived_at=row.archived_at,
             )
         )
 
@@ -807,6 +811,35 @@ async def get_pipeline_status(
         completed_at=state.completed_at,
         elapsed_seconds=elapsed,
         title=title,
+    )
+
+
+@router.post("/runs/{processing_run_id}/archive", response_model=RunArchiveResponse)
+async def archive_pipeline_run(
+    processing_run_id: str,
+    archived: bool = True,
+    account: AuthContext = Depends(get_current_account),
+):
+    """Archive or restore a terminal pipeline run."""
+    runner = get_pipeline_runner()
+    state = await runner.get_last_state(processing_run_id)
+    owner_user_id = str(account.owner_user_id) if account.owner_user_id else None
+    if state is None or state.owner_user_id != owner_user_id:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Pipeline run {processing_run_id} not found",
+        )
+    if state.pipeline_status in (PipelineStatus.PENDING, PipelineStatus.RUNNING):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Pipeline run {processing_run_id} is still active",
+        )
+    state.archived_at = datetime.now().isoformat() if archived else None
+    await runner.save_state(state)
+    return RunArchiveResponse(
+        processing_run_id=state.processing_run_id,
+        archived=archived,
+        archived_at=state.archived_at,
     )
 
 

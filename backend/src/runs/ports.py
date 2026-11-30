@@ -95,6 +95,7 @@ class RunStateStore(Protocol):
         status: str | None = None,
         search: str | None = None,
         group_duplicates: bool = False,
+        include_archived: bool = False,
         owner_user_id: str | None = None,
     ) -> tuple[list[RunSummary], int]: ...
 

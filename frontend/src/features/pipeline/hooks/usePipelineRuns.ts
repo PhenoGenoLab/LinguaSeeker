@@ -9,6 +9,7 @@ export interface UsePipelineRunsParams {
   status?: string;
   search?: string;
   groupDuplicates?: boolean;
+  includeArchived?: boolean;
 }
 
 /**
@@ -18,10 +19,17 @@ export interface UsePipelineRunsParams {
  * a manual refresh.
  */
 export function usePipelineRuns(params: UsePipelineRunsParams = {}) {
-  const { page = 1, pageSize = 20, status, search, groupDuplicates = true } = params;
+  const {
+    page = 1,
+    pageSize = 20,
+    status,
+    search,
+    groupDuplicates = true,
+    includeArchived = false,
+  } = params;
 
   return useQuery<PipelineRunListResponse>({
-    queryKey: ["pipeline", "runs", page, pageSize, status, search, groupDuplicates],
+    queryKey: ["pipeline", "runs", page, pageSize, status, search, groupDuplicates, includeArchived],
     queryFn: () =>
       listPipelineRuns({
         limit: pageSize,
@@ -29,6 +37,7 @@ export function usePipelineRuns(params: UsePipelineRunsParams = {}) {
         status: status || undefined,
         search: search || undefined,
         group_duplicates: groupDuplicates,
+        include_archived: includeArchived,
       }),
     refetchInterval: 5_000,
     staleTime: 2_000,

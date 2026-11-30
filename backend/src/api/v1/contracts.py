@@ -279,6 +279,15 @@ class PipelineRunSummaryResponse(BaseModel):
     total_phases: int = 4
     duplicate_count: int = 1
     error_phase: int | None = None
+    archived_at: str | None = None
+
+
+class RunArchiveResponse(BaseModel):
+    """Archive state after an administrative run change."""
+
+    processing_run_id: str
+    archived: bool
+    archived_at: str | None = None
 
 
 class PipelineRunListResponse(BaseModel):

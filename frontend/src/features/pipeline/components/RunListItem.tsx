@@ -15,6 +15,7 @@ interface RunListItemProps {
   index: number;
   selected?: boolean;
   onToggleSelected?: () => void;
+  onArchive?: (archived: boolean) => Promise<void>;
 }
 
 const STATUS_TONE: Record<
@@ -67,12 +68,14 @@ export function RunListItem({
   index,
   selected = false,
   onToggleSelected,
+  onArchive,
 }: RunListItemProps) {
   const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const isLive = run.pipeline_status === "running" || run.pipeline_status === "pending";
   const liveElapsed = useElapsedSeconds(isLive ? run.started_at : undefined);
   const terminalDuration =
@@ -93,6 +96,18 @@ export function RunListItem({
     failed: t("pipeline.status.failed"),
     skipped: t("pipeline.status.skipped"),
   };
+
+  async function handleArchive(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onArchive) return;
+    setArchiving(true);
+    try {
+      await onArchive(!run.archived_at);
+    } finally {
+      setArchiving(false);
+    }
+  }
 
   async function handleRetryPhase(e: React.MouseEvent) {
     e.preventDefault();
@@ -216,6 +231,39 @@ export function RunListItem({
                 <Badge variant={STATUS_TONE[run.pipeline_status]}>
                   {STATUS_LABEL[run.pipeline_status]}
                 </Badge>
+                {run.archived_at && (
+                  <span
+                    style={{
+                      borderRadius: 999,
+                      backgroundColor: "var(--color-bg-muted)",
+                      padding: "1px 7px",
+                      fontSize: 11,
+                      color: "var(--color-text-muted)",
+                    }}
+                  >
+                    {t("pipeline.history.archived")}
+                  </span>
+                )}
+                {onArchive && !isLive && (
+                  <button
+                    type="button"
+                    onClick={(e) => void handleArchive(e)}
+                    disabled={archiving}
+                    style={{
+                      border: "1px solid var(--color-border)",
+                      borderRadius: 999,
+                      padding: "1px 8px",
+                      background: "var(--color-surface)",
+                      color: "var(--color-text-secondary)",
+                      fontSize: 11,
+                      cursor: archiving ? "wait" : "pointer",
+                    }}
+                  >
+                    {run.archived_at
+                      ? t("pipeline.history.unarchive")
+                      : t("pipeline.history.archive")}
+                  </button>
+                )}
                 {run.pipeline_status === "failed" && (
                   <button
                     type="button"

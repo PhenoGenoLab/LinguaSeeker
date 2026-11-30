@@ -690,6 +690,7 @@ class PostgresRunStateStore:
         status: str | None = None,
         search: str | None = None,
         group_duplicates: bool = False,
+        include_archived: bool = False,
         owner_user_id: str | None = None,
     ) -> tuple[list[RunSummary], int]:
         """List pipeline run summaries ordered by creation time (newest first).
@@ -704,6 +705,8 @@ class PostgresRunStateStore:
         conditions = [
             PipelineRunState.owner_user_id.is_(None) if owner_id is None else PipelineRunState.owner_user_id == owner_id
         ]
+        if not include_archived:
+            conditions.append(PipelineRunState.state_json["archived_at"].astext.is_(None))
         if status:
             conditions.append(PipelineRunState.pipeline_status == status)
         if search:
@@ -764,6 +767,7 @@ class PostgresRunStateStore:
                         total_phases=total_phases,
                         duplicate_count=duplicate_count,
                         error_phase=(sj.get("error_phase") if isinstance(sj.get("error_phase"), int) else None),
+                        archived_at=(sj.get("archived_at") if isinstance(sj.get("archived_at"), str) else None),
                     )
                 )
 

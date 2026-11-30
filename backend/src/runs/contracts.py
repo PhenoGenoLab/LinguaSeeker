@@ -515,6 +515,8 @@ class PipelineGraphState(BaseModel):
 
     # Content-based routing flags
     skip_standardization_reason: SkipStandardizationReason | None = None
+    # Archived runs stay queryable but are hidden from the default task list.
+    archived_at: str | None = None
 
     # Upload content (base64 decoded to temp file)
     upload_file_path: str | None = None
@@ -672,6 +674,7 @@ class RunSummary:
     total_phases: int
     duplicate_count: int = 1
     error_phase: int | None = None
+    archived_at: str | None = None
 
 
 def derive_error_phase(state: PipelineGraphState) -> int:
