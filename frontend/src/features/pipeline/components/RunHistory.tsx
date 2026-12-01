@@ -7,7 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { usePagination } from "@/lib/hooks/usePagination";
 import { RunListItem } from "./RunListItem";
 import { usePipelineRuns } from "../hooks/usePipelineRuns";
-import { archivePipelineRun, startPipelineRun } from "../services/pipeline";
+import { archivePipelineRun, cancelPipelineRun, startPipelineRun } from "../services/pipeline";
 import type { ProcessingStatus } from "../types/pipeline";
 
 const PAGE_SIZE = 20;
@@ -189,6 +189,19 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     [message, refetch, t],
   );
 
+  const handleCancel = useCallback(
+    async (runId: string) => {
+      try {
+        await cancelPipelineRun(runId);
+        message.success(t("pipeline.history.cancelSuccess"));
+        void refetch();
+      } catch {
+        message.error(t("pipeline.history.cancelFailed"));
+      }
+    },
+    [message, refetch, t],
+  );
+
   return (
     <section
       className={className}
@@ -361,6 +374,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
                     selected={selectedRunIds.has(run.processing_run_id)}
                     onToggleSelected={() => toggleSelected(run.processing_run_id)}
                     onArchive={(archived) => handleArchive(run.processing_run_id, archived)}
+                    onCancel={() => handleCancel(run.processing_run_id)}
                   />
                 </li>
               ))}

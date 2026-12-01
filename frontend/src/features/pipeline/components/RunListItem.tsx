@@ -16,6 +16,7 @@ interface RunListItemProps {
   selected?: boolean;
   onToggleSelected?: () => void;
   onArchive?: (archived: boolean) => Promise<void>;
+  onCancel?: () => Promise<void>;
 }
 
 const STATUS_TONE: Record<
@@ -69,6 +70,7 @@ export function RunListItem({
   selected = false,
   onToggleSelected,
   onArchive,
+  onCancel,
 }: RunListItemProps) {
   const { t } = useI18n();
   const { message } = App.useApp();
@@ -76,6 +78,7 @@ export function RunListItem({
   const [copied, setCopied] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const isLive = run.pipeline_status === "running" || run.pipeline_status === "pending";
   const liveElapsed = useElapsedSeconds(isLive ? run.started_at : undefined);
   const terminalDuration =
@@ -106,6 +109,18 @@ export function RunListItem({
       await onArchive(!run.archived_at);
     } finally {
       setArchiving(false);
+    }
+  }
+
+  async function handleCancel(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!onCancel) return;
+    setCancelling(true);
+    try {
+      await onCancel();
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -243,6 +258,24 @@ export function RunListItem({
                   >
                     {t("pipeline.history.archived")}
                   </span>
+                )}
+                {onCancel && isLive && (
+                  <button
+                    type="button"
+                    onClick={(e) => void handleCancel(e)}
+                    disabled={cancelling}
+                    style={{
+                      border: "1px solid var(--color-error-border)",
+                      borderRadius: 999,
+                      padding: "1px 8px",
+                      background: "var(--color-error-bg)",
+                      color: "var(--color-error-text)",
+                      fontSize: 11,
+                      cursor: cancelling ? "wait" : "pointer",
+                    }}
+                  >
+                    {t("pipeline.history.cancel")}
+                  </button>
                 )}
                 {onArchive && !isLive && (
                   <button

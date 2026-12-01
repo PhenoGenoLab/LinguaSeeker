@@ -174,6 +174,72 @@ class LiteratureProfile(Base, TimestampMixin):
     latest_processing_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
 
 
+class VariantIndexEntry(Base, TimestampMixin):
+    """Materialized variant-centric index derived from canonical evidence.
+
+    One row per ``owner_user_id`` + ``variant_slug``. The ``sources`` JSONB
+    map holds each contributing document's partial aggregation, so a run or
+    review only recomputes the affected source's contribution and merges it
+    into the row instead of rebuilding the whole corpus.
+    """
+
+    __tablename__ = "variant_index_entries"
+    __table_args__ = (
+        UniqueConstraint(
+            "owner_user_id",
+            "variant_slug",
+            name="uq_variant_index_entries_owner_slug",
+            postgresql_nulls_not_distinct=True,
+        ),
+        Index("ix_variant_index_entries_owner_updated", "owner_user_id", text("updated_at DESC")),
+        Index("ix_variant_index_entries_gene", "gene"),
+        Index("ix_variant_index_entries_variant", "variant"),
+        Index("ix_variant_index_entries_disease", "disease"),
+        Index("ix_variant_index_entries_classification", "classification_level"),
+        Index("ix_variant_index_entries_review_status", "review_status"),
+        Index(
+            "ix_variant_index_entries_sources",
+            "sources",
+            postgresql_using="gin",
+        ),
+    )
+
+    variant_index_entry_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    variant_slug: Mapped[str] = mapped_column(Text, nullable=False)
+    gene: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    variant: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    disease: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    classification: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    classification_level: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="uncertain", server_default="uncertain"
+    )
+    evidence_group_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    literature_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    avg_confidence: Mapped[Decimal] = mapped_column(Numeric(6, 5), nullable=False, default=0, server_default=text("0"))
+    field_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    category_distribution: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
+    review_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="provisional", server_default="provisional"
+    )
+    review_progress: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
+    evidence_created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    group_ids: Mapped[list] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'"))
+    source_document_ids: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'")
+    )
+    source_languages: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'")
+    )
+    group_document_pairs: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'")
+    )
+    representative: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
+    sources: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'"))
+
+
 class User(Base, TimestampMixin):
     """Minimal auth user used for login and review ownership."""
 

@@ -96,3 +96,13 @@ export async function listPipelineRuns(
     throw err;
   }
 }
+
+/** Cancel an active pipeline run. */
+export async function cancelPipelineRun(
+  runId: string,
+): Promise<{ processing_run_id: string; status: string; message?: string | null }> {
+  const { data } = await apiClient.post(
+    `/pipeline/runs/${runId}/cancel`,
+  );
+  return data;
+}

@@ -120,6 +120,12 @@ async def lifespan(app: FastAPI):
     startup_lock_acquired = await _wiring.acquire_startup_lock()
     if startup_lock_acquired:
         await _wiring.create_search_index_tables()
+        try:
+            backfilled = await _wiring.warm_variant_index()
+            if backfilled:
+                logger.info("Variant index backfilled for {} owner scope(s)", backfilled)
+        except Exception as exc:
+            logger.warning("Variant index warmup skipped: {}", exc)
 
     # Recover pipeline runs and jobs interrupted by server restart (only if we hold the lock)
     from src.api.v1.pipeline import get_job_queue, get_pipeline_runner

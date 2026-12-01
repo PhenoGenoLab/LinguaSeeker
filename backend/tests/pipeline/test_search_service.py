@@ -6,11 +6,12 @@ import json
 from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
 
-from src.core.tools.review.contracts import EvidenceSearchResponse, EvidenceSearchResult
+from src.core.tools.review.contracts import EvidenceSearchResult
 from src.dao.postgresql.review.search_service import (
     SearchService,
 )
@@ -1217,12 +1218,14 @@ async def test_search_variants_normalizes_gene_filter():
         canonical_evidence_id=uuid4(),
     )
 
-    async def fake_search(**_kwargs):
-        return EvidenceSearchResponse(items=[item], total=1)
+    from src.core.tools.review.variant_aggregation import aggregate_variants
 
-    service.search_evidence = fake_search  # type: ignore[method-assign]
-
-    response = await service.search_variants(gene="GLA基因")
+    entry = aggregate_variants([item])[0]
+    with patch(
+        "src.dao.postgresql.review.variant_index_repo.VariantIndexRepository"
+    ) as index_cls:
+        index_cls.return_value.load_entries = AsyncMock(return_value=[entry])
+        response = await service.search_variants(gene="GLA基因")
 
     assert response.total == 1
     assert response.items[0].gene == "GLA"

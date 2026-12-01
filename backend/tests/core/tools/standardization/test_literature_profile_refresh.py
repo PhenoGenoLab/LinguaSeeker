@@ -133,6 +133,6 @@ async def test_standardization_service_refreshes_search_index_after_literature_p
 
     await service.run(input_data)
 
-    repository.refresh_search_index.assert_awaited_once_with()
+    repository.refresh_search_index.assert_awaited_once_with("sd-3")
     call_order = [name for name, _, _ in repository.method_calls]
     assert call_order.index("refresh_search_index") > call_order.index("refresh_literature_profile")

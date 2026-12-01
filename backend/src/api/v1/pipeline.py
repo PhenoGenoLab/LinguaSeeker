@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -31,8 +32,11 @@ from src.api.v1.contracts import (
     PipelineRunResponse,
     PipelineRunSummaryResponse,
     PipelineStatusResponse,
+    PipelineAuditEventListResponse,
+    PipelineAuditEventResponse,
     RunArchiveResponse,
     RunArtifactResponse,
+    RunCancelResponse,
     RunModelUsageResponse,
     RunObservabilityResponse,
     StandardizedEntityListResponse,
@@ -256,6 +260,174 @@ def _collect_run_manifest(
             )
 
     return artifacts, models, source_hash, prompt_versions
+
+
+_PHASE_ARTIFACT_KEYS: dict[str, tuple[str, ...]] = {
+    "acquisition": ("upload", "pdf"),
+    "parsing": ("markdown", "parse_metadata", "images", "parse_output"),
+    "fact_chain": (
+        "fact_chain_output",
+        "original",
+        "translated",
+        "extraction",
+        "chain_run",
+        "bilingual",
+        "source_facts",
+    ),
+    "standardization": (),
+    "translation": ("translated", "bilingual"),
+}
+
+
+def _collect_pipeline_audit_events(
+    state: PipelineGraphState,
+) -> list[PipelineAuditEventResponse]:
+    """Derive a hash-bound audit timeline from one persisted run state.
+
+    Events are derived instead of stored: the run state is already the
+    durable record, and deriving keeps phase/translation facts consistent
+    with the manifest shown on the pipeline page.
+    """
+    artifacts, models, source_hash, _prompt_versions = _collect_run_manifest(state)
+    artifact_by_key = {artifact.key: artifact.path for artifact in artifacts}
+    title = _state_title(state)
+
+    def phase_artifacts(phase: str) -> list[str]:
+        return [
+            artifact_by_key[key]
+            for key in _PHASE_ARTIFACT_KEYS.get(phase, ())
+            if key in artifact_by_key
+        ]
+
+    def model_dicts(stage_prefix: str) -> list[dict[str, Any]]:
+        return [
+            model.model_dump()
+            for model in models
+            if model.stage == stage_prefix or model.stage.startswith(f"{stage_prefix}.")
+        ]
+
+    events: list[PipelineAuditEventResponse] = []
+    events.append(
+        PipelineAuditEventResponse(
+            event_id=f"{state.processing_run_id}:run",
+            kind="run",
+            processing_run_id=state.processing_run_id,
+            source_document_id=state.source_document_id,
+            title=title,
+            phase="run",
+            status=state.pipeline_status.value,
+            started_at=state.started_at,
+            completed_at=state.completed_at,
+            duration_seconds=_compute_elapsed(state.started_at, state.completed_at),
+            source_hash=source_hash,
+            artifact_paths=[artifact.path for artifact in artifacts],
+            error_message=state.error_message,
+            metadata={
+                "models": [model.model_dump() for model in models],
+                "prompt_versions": _prompt_versions,
+                "error_phase": state.error_phase,
+            },
+        )
+    )
+
+    phase_details = (
+        ("acquisition", state.acquisition_status),
+        ("parsing", state.parsing_status),
+        ("fact_chain", state.fact_chain_status),
+        ("standardization", state.standardization_status),
+    )
+    for phase, detail in phase_details:
+        phase_models = model_dicts(phase)
+        first_model = None
+        # Pick the first model whose stage belongs to this phase, if any.
+        for candidate in models:
+            if candidate.stage == phase or candidate.stage.startswith(f"{phase}."):
+                first_model = candidate
+                break
+        events.append(
+            PipelineAuditEventResponse(
+                event_id=f"{state.processing_run_id}:{phase}",
+                kind="phase",
+                processing_run_id=state.processing_run_id,
+                source_document_id=state.source_document_id,
+                title=title,
+                phase=phase,
+                status=detail.status.value,
+                started_at=detail.started_at,
+                completed_at=detail.completed_at,
+                duration_seconds=detail.duration_seconds,
+                provider=first_model.provider if first_model else None,
+                model=first_model.model if first_model else None,
+                prompt_version=first_model.prompt_version if first_model else None,
+                source_hash=source_hash,
+                artifact_paths=phase_artifacts(phase),
+                error_message=detail.error.message if detail.error else None,
+                metadata={"models": phase_models, "summary": detail.summary or {}},
+            )
+        )
+
+    translation = (state.fact_chain_status.summary or {}).get("translation")
+    translation_source = "summary"
+    if not isinstance(translation, dict):
+        # Older runs persisted only ``full_text_translation`` and the quality
+        # payload inside translated.json. Keep the audit timeline complete.
+        legacy_status = (state.fact_chain_status.summary or {}).get("full_text_translation")
+        if isinstance(legacy_status, str):
+            translation = {"status": legacy_status}
+            translation_source = "legacy"
+            translated_path = (
+                state.fact_chain_output.translated_json_path
+                if state.fact_chain_output is not None
+                else None
+            )
+            if translated_path:
+                try:
+                    metadata = json.loads(Path(translated_path).read_text(encoding="utf-8")).get("metadata")
+                    quality = metadata.get("translation_quality") if isinstance(metadata, dict) else None
+                    if isinstance(quality, dict):
+                        translation.update(quality)
+                        translation_source = "artifact"
+                    elif isinstance(metadata, dict):
+                        translation["block_count"] = metadata.get("block_count")
+                except (OSError, ValueError):
+                    pass
+    if isinstance(translation, dict):
+        duration = translation.get("duration_seconds")
+        events.append(
+            PipelineAuditEventResponse(
+                event_id=f"{state.processing_run_id}:translation",
+                kind="translation",
+                processing_run_id=state.processing_run_id,
+                source_document_id=state.source_document_id,
+                title=title,
+                phase="translation",
+                status=str(translation.get("status") or "unknown"),
+                started_at=state.fact_chain_status.started_at,
+                completed_at=state.fact_chain_status.completed_at,
+                duration_seconds=float(duration) if isinstance(duration, (int, float)) else None,
+                provider=translation.get("provider") if isinstance(translation.get("provider"), str) else None,
+                model=translation.get("model") if isinstance(translation.get("model"), str) else None,
+                source_hash=source_hash,
+                artifact_paths=phase_artifacts("translation"),
+                error_message=translation.get("error") if isinstance(translation.get("error"), str) else None,
+                metadata={
+                    "source": translation_source,
+                    "block_count": translation.get("block_count"),
+                    "block_coverage": translation.get("block_coverage"),
+                    "untranslated_cjk_ratio": translation.get("untranslated_cjk_ratio"),
+                    "redaction_count": translation.get("redaction_count"),
+                    "terminology_hits": translation.get("terminology_hits"),
+                    "terminology_size": translation.get("terminology_size"),
+                    "warnings": translation.get("warnings") or [],
+                },
+            )
+        )
+
+    def sort_key(event: PipelineAuditEventResponse) -> str:
+        return event.completed_at or event.started_at or state.created_at or ""
+
+    events.sort(key=sort_key, reverse=True)
+    return events
 
 
 def _compute_elapsed(started_at: str | None, completed_at: str | None) -> float | None:
@@ -762,6 +934,7 @@ async def get_pipeline_status(
     owner_user_id = str(account.owner_user_id) if account.owner_user_id else None
 
     # Check job queue first — a queued job may not have pipeline state yet
+    job_status: str | None = None
     if jq is not None:
         job_status = await jq.get_status(processing_run_id, owner_user_id=account.owner_user_id)
         if job_status == "queued":
@@ -779,6 +952,22 @@ async def get_pipeline_status(
             )
 
     state = await runner.get_last_state(processing_run_id)
+
+    if state is None and job_status == "failed":
+        # A queued job cancelled before the dispatcher created run state.
+        _empty_phases = PipelinePhasesResponse(
+            acquisition=PhaseStatusResponse(status="pending"),
+            parsing=PhaseStatusResponse(status="pending"),
+            fact_chain=PhaseStatusResponse(status="pending"),
+            standardization=PhaseStatusResponse(status="pending"),
+        )
+        return PipelineStatusResponse(
+            processing_run_id=processing_run_id,
+            source_document_id="",
+            pipeline_status="failed",
+            phases=_empty_phases,
+            error_message="Pipeline job ended before start",
+        )
 
     if state is None or state.owner_user_id != owner_user_id:
         raise HTTPException(
@@ -841,6 +1030,112 @@ async def archive_pipeline_run(
         archived=archived,
         archived_at=state.archived_at,
     )
+
+
+@router.post("/runs/{processing_run_id}/cancel", response_model=RunCancelResponse)
+async def cancel_pipeline_run(
+    processing_run_id: str,
+    account: AuthContext = Depends(get_current_account),
+):
+    """Cancel an active pipeline run.
+
+    In-worker tasks are cancelled through the runner; queued jobs are marked
+    failed in the shared queue. The run eventually reports ``failed`` with a
+    cancellation message so the UI and audit trail see one terminal state.
+    """
+    runner = get_pipeline_runner()
+    jq = get_job_queue()
+    state = await runner.get_last_state(processing_run_id)
+    owner_user_id = str(account.owner_user_id) if account.owner_user_id else None
+    if state is None:
+        if jq is not None:
+            job_status = await jq.get_status(processing_run_id, owner_user_id=account.owner_user_id)
+            if job_status in ("queued", "running"):
+                await jq.cancel(processing_run_id, owner_user_id=account.owner_user_id)
+                return RunCancelResponse(
+                    processing_run_id=processing_run_id,
+                    status="cancelled",
+                    message="Queued job cancelled",
+                )
+        raise HTTPException(
+            status_code=404,
+            detail=f"Pipeline run {processing_run_id} not found",
+        )
+    if state.owner_user_id != owner_user_id:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Pipeline run {processing_run_id} not found",
+        )
+    if state.pipeline_status not in (PipelineStatus.PENDING, PipelineStatus.RUNNING):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Pipeline run {processing_run_id} is not active",
+        )
+
+    cancelled_task = await runner.cancel_run(processing_run_id)
+    cancelled_job = False
+    if jq is not None:
+        cancelled_job = await jq.cancel(
+            processing_run_id,
+            owner_user_id=account.owner_user_id,
+        )
+    if not cancelled_task and not cancelled_job:
+        # Orphaned active row with no local task and no queue entry.
+        state.pipeline_status = PipelineStatus.FAILED
+        state.error_message = "Pipeline cancelled by user"
+        state.completed_at = datetime.now(timezone.utc).isoformat()
+        await runner.save_state(state)
+        return RunCancelResponse(
+            processing_run_id=processing_run_id,
+            status="cancelled",
+        )
+
+    return RunCancelResponse(
+        processing_run_id=processing_run_id,
+        status="cancelling" if cancelled_task else "cancelled",
+        message=None if cancelled_task else "Queued job cancelled",
+    )
+
+
+@router.get("/audit", response_model=PipelineAuditEventListResponse)
+async def list_pipeline_audit_events(
+    processing_run_id: str | None = None,
+    source_document_id: str | None = None,
+    limit: int = 200,
+    account: AuthContext = Depends(get_current_account),
+):
+    """Return a derived pipeline/translation audit timeline.
+
+    Filters:
+        processing_run_id: one run's events.
+        source_document_id: every run tied to one paper/document.
+    """
+    for value in (processing_run_id, source_document_id):
+        if value is None:
+            continue
+        try:
+            uuid.UUID(value)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid identifier: {value}") from exc
+
+    bounded_limit = max(1, min(limit, 500))
+    runner = get_pipeline_runner()
+    owner_user_id = str(account.owner_user_id) if account.owner_user_id else None
+    states = await runner.list_states_for_audit(
+        limit=max(1, (bounded_limit + 5) // 6),
+        processing_run_id=processing_run_id,
+        source_document_id=source_document_id,
+        owner_user_id=owner_user_id,
+    )
+    events: list[PipelineAuditEventResponse] = []
+    for state in states:
+        events.extend(_collect_pipeline_audit_events(state))
+    events.sort(
+        key=lambda event: event.completed_at or event.started_at or "",
+        reverse=True,
+    )
+    events = events[:bounded_limit]
+    return PipelineAuditEventListResponse(items=events, total=len(events))
 
 
 @router.get("/runs/{processing_run_id}/observability", response_model=RunObservabilityResponse)

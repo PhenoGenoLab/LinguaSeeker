@@ -43,7 +43,11 @@ class StandardizationService:
             input_data.source_document_id,
             owner_user_id=input_data.owner_user_id,
         )
-        await self._repository.refresh_search_index()
+        await self._repository.refresh_search_index(input_data.source_document_id)
+        await self._repository.refresh_variant_index(
+            input_data.source_document_id,
+            owner_user_id=input_data.owner_user_id,
+        )
         acmg_ready = self._acmg_projector.project(input_data, matches)
         return StandardizationResult(
             document_id=input_data.document_id,

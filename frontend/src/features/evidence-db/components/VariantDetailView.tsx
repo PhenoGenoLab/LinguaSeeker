@@ -7,6 +7,8 @@ import {
   Layers3,
   AlertCircle,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
@@ -168,12 +170,20 @@ function statusColor(status: ReviewStatusValue): string {
 function AggregatedEvidenceCard({
   group,
   selected,
+  expanded,
+  busy,
   onToggleSelected,
+  onToggleExpanded,
+  onApproveAll,
   t,
 }: {
   group: AggregatedEvidenceField;
   selected: boolean;
+  expanded: boolean;
+  busy: boolean;
   onToggleSelected: () => void;
+  onToggleExpanded: () => void;
+  onApproveAll: () => void;
   t: (key: string, params?: Record<string, unknown>) => string;
 }) {
   const cat = group.category;
@@ -183,7 +193,23 @@ function AggregatedEvidenceCard({
   const reviewColor = statusColor(group.reviewStatus);
 
   return (
-    <div className="vdv-evidence-item" style={{
+    <div
+      className="vdv-evidence-item"
+      data-field-card
+      tabIndex={0}
+      role="group"
+      aria-label={`${group.fieldName}, ${group.mentionCount} mentions`}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === " " || event.key === "Enter") {
+          event.preventDefault();
+          onToggleSelected();
+        } else if (event.key.toLowerCase() === "a") {
+          event.preventDefault();
+          onToggleExpanded();
+        }
+      }}
+      style={{
       display: "flex",
       alignItems: "flex-start",
       gap: 10,
@@ -192,6 +218,7 @@ function AggregatedEvidenceCard({
       backgroundColor: "var(--color-surface)",
       padding: 12,
       transition: "border-color 150ms ease-out",
+      outlineOffset: 2,
     }}>
       <input
         type="checkbox"
@@ -269,7 +296,99 @@ function AggregatedEvidenceCard({
               <span>{group.pages.map((page) => `p.${page}`).join(", ")}</span>
             </>
           )}
+          <span style={{ flex: 1 }} />
+          {group.reviewStatus !== "approved" && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                onApproveAll();
+              }}
+              style={{
+                border: "1px solid var(--color-success-200)",
+                borderRadius: 6,
+                backgroundColor: "var(--color-highlight-green)",
+                padding: "2px 8px",
+                cursor: busy ? "wait" : "pointer",
+                fontSize: 11,
+                color: "var(--color-success-700)",
+              }}
+            >
+              {t("evidenceDb.card.approveAll", { count: String(group.mentionCount) })}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={t(expanded ? "evidenceDb.card.collapse" : "evidenceDb.card.expand", {
+              count: String(group.mentionCount),
+            })}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleExpanded();
+            }}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 3,
+              border: "none",
+              background: "none",
+              padding: 0,
+              cursor: "pointer",
+              fontSize: 11,
+              color: "var(--color-primary-600)",
+            }}
+          >
+            {expanded
+              ? t("evidenceDb.card.collapse")
+              : t("evidenceDb.card.expand", { count: String(group.mentionCount) })}
+            {expanded
+              ? <ChevronUp style={{ width: 12, height: 12 }} />
+              : <ChevronDown style={{ width: 12, height: 12 }} />}
+          </button>
         </div>
+        {expanded && (
+          <div style={{
+            marginTop: 8,
+            borderTop: "1px solid var(--color-border)",
+            paddingTop: 8,
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+          }}>
+            {group.items.map((item, index) => (
+              <div
+                key={`${item.canonical_evidence_id}:${index}`}
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 8,
+                  fontSize: 12,
+                  color: "var(--color-text-secondary)",
+                }}
+              >
+                <span style={{
+                  flexShrink: 0,
+                  fontFamily: "var(--font-mono)",
+                  color: "var(--color-text-muted)",
+                }}>
+                  {item.track ?? "—"}
+                </span>
+                <span style={{ flex: 1, minWidth: 0, color: "var(--color-text-strong)" }}>
+                  {item.value || "—"}
+                </span>
+                {typeof item.page === "number" && (
+                  <span style={{ flexShrink: 0 }}>{t("evidenceDb.card.page", { num: String(item.page) })}</span>
+                )}
+                <span style={{ flexShrink: 0 }}>{t(`evidenceDb.review.${item.review_status}`)}</span>
+                <span style={{ flexShrink: 0, fontFamily: "var(--font-mono)" }}>
+                  {formatConfidencePercent(item.confidence ?? 0)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -281,13 +400,21 @@ function EvidenceCategoryPanel({
   groups,
   category,
   selectedKeys,
+  expandedKeys,
+  busy,
   onToggleSelected,
+  onToggleExpanded,
+  onApproveAll,
   t,
 }: {
   groups: AggregatedEvidenceField[];
   category: string;
   selectedKeys: Set<string>;
+  expandedKeys: Set<string>;
+  busy: boolean;
   onToggleSelected: (key: string) => void;
+  onToggleExpanded: (key: string) => void;
+  onApproveAll: (group: AggregatedEvidenceField) => void;
   t: (key: string, params?: Record<string, unknown>) => string;
 }) {
   const hex = CATEGORY_COLORS[category]?.hex ?? "#64748B";
@@ -332,7 +459,11 @@ function EvidenceCategoryPanel({
             key={group.key}
             group={group}
             selected={selectedKeys.has(group.key)}
+            expanded={expandedKeys.has(group.key)}
+            busy={busy}
             onToggleSelected={() => onToggleSelected(group.key)}
+            onToggleExpanded={() => onToggleExpanded(group.key)}
+            onApproveAll={() => onApproveAll(group)}
             t={t}
           />
         ))}
@@ -571,6 +702,31 @@ export function VariantDetailView({
     () => (detail ? aggregateEvidenceFields(detail.displayItems) : []),
     [detail],
   );
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [confidenceFilter, setConfidenceFilter] = useState<number>(0);
+  const categoryOptions = useMemo(
+    () =>
+      [...new Set(
+        fieldGroups
+          .map((group) => group.category)
+          .filter((category): category is string => Boolean(category)),
+      )].sort(),
+    [fieldGroups],
+  );
+  const visibleGroups = useMemo(
+    () =>
+      fieldGroups.filter((group) => {
+        if (categoryFilter !== "all" && group.category !== categoryFilter) {
+          return false;
+        }
+        if (confidenceFilter > 0 && (group.confidence ?? 0) < confidenceFilter) {
+          return false;
+        }
+        return true;
+      }),
+    [fieldGroups, categoryFilter, confidenceFilter],
+  );
 
   useEffect(() => {
     setSelectedKeys((current) => {
@@ -588,19 +744,31 @@ export function VariantDetailView({
     });
   };
 
+  const toggleExpanded = (key: string) => {
+    setExpandedKeys((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
   const toggleAll = () => {
+    const allVisibleSelected =
+      visibleGroups.length > 0 &&
+      visibleGroups.every((group) => selectedKeys.has(group.key));
     setSelectedKeys(
-      selectedKeys.size === fieldGroups.length
+      allVisibleSelected
         ? new Set()
-        : new Set(fieldGroups.map((group) => group.key)),
+        : new Set(visibleGroups.map((group) => group.key)),
     );
   };
 
-  const handleBulkReview = useCallback(async (status: ReviewStatusValue) => {
-    const selectedGroups = fieldGroups.filter((group) =>
-      selectedKeys.has(group.key),
-    );
-    const evidenceIds = selectedGroups.flatMap((group) => group.itemIds);
+  const runBulkReview = useCallback(async (
+    targetGroups: AggregatedEvidenceField[],
+    status: ReviewStatusValue,
+  ) => {
+    const evidenceIds = targetGroups.flatMap((group) => group.itemIds);
     if (!evidenceIds.length) return;
     setBulkReviewSubmitting(status);
     try {
@@ -632,7 +800,42 @@ export function VariantDetailView({
     } finally {
       setBulkReviewSubmitting(null);
     }
-  }, [fieldGroups, message, queryClient, selectedKeys, t]);
+  }, [fieldGroups, message, queryClient, t]);
+
+  const handleBulkReview = useCallback(
+    (status: ReviewStatusValue) =>
+      runBulkReview(
+        fieldGroups.filter((group) => selectedKeys.has(group.key)),
+        status,
+      ),
+    [fieldGroups, runBulkReview, selectedKeys],
+  );
+
+  const handleApproveAll = useCallback(
+    (group: AggregatedEvidenceField) => void runBulkReview([group], "approved"),
+    [runBulkReview],
+  );
+
+  const handleFieldKeyDown = useCallback((event: React.KeyboardEvent) => {
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      return;
+    }
+    const cards = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-field-card]"),
+    );
+    if (!cards.length) return;
+    const active = document.activeElement as HTMLElement | null;
+    const activeCard = active?.closest<HTMLElement>("[data-field-card]") ?? null;
+    const index = activeCard ? cards.indexOf(activeCard) : -1;
+    if (index === -1) return;
+    event.preventDefault();
+    let nextIndex = index;
+    if (event.key === "ArrowDown") nextIndex = index + 1;
+    else if (event.key === "ArrowUp") nextIndex = index - 1;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = cards.length - 1;
+    cards[Math.max(0, Math.min(cards.length - 1, nextIndex))]?.focus();
+  }, []);
 
   if (isLoading) {
     return <VariantDetailSkeleton />;
@@ -675,14 +878,6 @@ export function VariantDetailView({
   }
 
   const { entry, literature, reconciledItems, quality } = detail;
-
-  const categoriesWithItems = [
-    ...new Set(
-      fieldGroups
-        .map((group) => group.category)
-        .filter((category): category is string => Boolean(category)),
-    ),
-  ].sort();
 
   return (
     <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -819,7 +1014,10 @@ export function VariantDetailView({
       {/* Two-column layout: Evidence + Literature */}
       <div className="vdv-main-grid">
         {/* Main: Evidence by Category */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div
+          onKeyDown={handleFieldKeyDown}
+          style={{ display: "flex", flexDirection: "column", gap: 16 }}
+        >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{
               fontFamily: "var(--font-display)",
@@ -836,16 +1034,76 @@ export function VariantDetailView({
               {reconciledItems.length > 0
                 ? t("evidenceDb.detail.reconciled", {
                     fields: String(fieldGroups.length),
-                    categories: String(categoriesWithItems.length),
+                    categories: String(categoryOptions.length),
                   })
                 : t("evidenceDb.detail.extracted", {
                     fields: String(fieldGroups.length),
-                    categories: String(categoriesWithItems.length),
+                    categories: String(categoryOptions.length),
                   })}
             </span>
           </div>
 
           <div style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 12,
+            borderRadius: "var(--radius-deco)",
+            border: "1px solid var(--color-border)",
+            backgroundColor: "var(--color-surface)",
+            padding: "8px 12px",
+            fontSize: 12,
+            color: "var(--color-text-secondary)",
+          }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {t("evidenceDb.detail.filterCategory")}
+              <select
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: 6,
+                  backgroundColor: "var(--color-surface)",
+                  padding: "2px 6px",
+                  fontSize: 12,
+                  color: "var(--color-text-strong)",
+                }}
+              >
+                <option value="all">{t("evidenceDb.detail.allCategories")}</option>
+                {categoryOptions.map((category) => (
+                  <option key={category} value={category}>{category}</option>
+                ))}
+              </select>
+            </label>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {t("evidenceDb.detail.filterConfidence")}
+              <select
+                value={String(confidenceFilter)}
+                onChange={(event) => setConfidenceFilter(Number(event.target.value))}
+                style={{
+                  border: "1px solid var(--color-border)",
+                  borderRadius: 6,
+                  backgroundColor: "var(--color-surface)",
+                  padding: "2px 6px",
+                  fontSize: 12,
+                  color: "var(--color-text-strong)",
+                }}
+              >
+                <option value="0">{t("evidenceDb.detail.anyConfidence")}</option>
+                <option value="0.4">≥ 40%</option>
+                <option value="0.7">≥ 70%</option>
+              </select>
+            </label>
+            <span style={{ marginLeft: "auto", fontFamily: "var(--font-mono)" }}>
+              {t("evidenceDb.showing", {
+                count: String(visibleGroups.length),
+                total: String(fieldGroups.length),
+              })}
+            </span>
+          </div>
+
+          <div
+            style={{
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
@@ -872,7 +1130,7 @@ export function VariantDetailView({
                 color: "var(--color-primary-600)",
               }}
             >
-              {selectedKeys.size === fieldGroups.length
+              {visibleGroups.length > 0 && visibleGroups.every((group) => selectedKeys.has(group.key))
                 ? t("evidenceDb.bulk.clear")
                 : t("evidenceDb.bulk.selectAll")}
             </button>
@@ -899,7 +1157,7 @@ export function VariantDetailView({
             ))}
           </div>
 
-          {categoriesWithItems.length === 0 ? (
+          {visibleGroups.length === 0 ? (
             <div style={{
               borderRadius: "var(--radius-card)",
               border: "1px dashed var(--color-border-strong)",
@@ -913,13 +1171,17 @@ export function VariantDetailView({
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              {categoriesWithItems.map((cat) => (
+              {categoryOptions.map((cat) => (
                 <EvidenceCategoryPanel
                   key={cat}
-                  groups={fieldGroups}
+                  groups={visibleGroups}
                   category={cat}
                   selectedKeys={selectedKeys}
+                  expandedKeys={expandedKeys}
+                  busy={bulkReviewSubmitting !== null}
                   onToggleSelected={toggleSelected}
+                  onToggleExpanded={toggleExpanded}
+                  onApproveAll={handleApproveAll}
                   t={t}
                 />
               ))}

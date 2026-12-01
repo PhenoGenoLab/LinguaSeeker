@@ -174,3 +174,34 @@ def test_llm_temperature_and_retries_are_propagated() -> None:
     assert settings.llm.max_retries == 3
     assert settings.reasoning.temperature == 0.1
     assert settings.reasoning.max_retries == 4
+
+
+def test_llm_context_budget_must_fit_window() -> None:
+    """Startup rejects provider budgets that exceed the declared context window."""
+    settings = Settings(
+        translation_llm_context_window=8192,
+        translation_llm_max_tokens=2048,
+        translation_llm_self_review_input_budget=6000,
+    )
+    assert settings.translation.context_window == 8192
+    assert settings.translation.max_tokens == 2048
+
+    try:
+        Settings(
+            translation_llm_context_window=8192,
+            translation_llm_max_tokens=2048,
+            translation_llm_self_review_input_budget=7000,
+        )
+        raise AssertionError("Expected ValueError for oversized translation budget")
+    except ValueError as exc:
+        assert "TRANSLATION_LLM budget" in str(exc)
+        assert "CONTEXT_WINDOW=8192" in str(exc)
+
+
+def test_llm_output_tokens_must_fit_window() -> None:
+    """Non-translation providers only need output tokens inside the window."""
+    try:
+        Settings(fast_llm_context_window=4096, fast_llm_max_tokens=8192)
+        raise AssertionError("Expected ValueError for oversized fast output budget")
+    except ValueError as exc:
+        assert "FAST_LLM budget" in str(exc)

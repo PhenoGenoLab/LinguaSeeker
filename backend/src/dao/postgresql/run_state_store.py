@@ -460,6 +460,34 @@ class SessionRunStateStore:
             "use PostgresRunStateStore for review finalization."
         )
 
+    async def list_states_for_audit(
+        self,
+        *,
+        limit: int = 200,
+        processing_run_id: str | None = None,
+        source_document_id: str | None = None,
+        owner_user_id: str | None = None,
+    ) -> list[PipelineGraphState]:
+        """Return run states for the audit timeline, newest first."""
+        owner_id = UUID(owner_user_id) if owner_user_id else None
+        conditions = [
+            PipelineRunState.owner_user_id.is_(None)
+            if owner_id is None
+            else PipelineRunState.owner_user_id == owner_id
+        ]
+        if processing_run_id:
+            conditions.append(PipelineRunState.processing_run_id == UUID(processing_run_id))
+        if source_document_id:
+            conditions.append(PipelineRunState.source_document_id == UUID(source_document_id))
+        stmt = (
+            select(PipelineRunState)
+            .where(*conditions)
+            .order_by(PipelineRunState.created_at.desc())
+            .limit(limit)
+        )
+        records = (await self._session.execute(stmt)).scalars().all()
+        return [PipelineGraphState.model_validate(r.state_json) for r in records if r.state_json]
+
 
 class PostgresRunStateStore:
     """Save/load PipelineGraphState with session-per-operation.
@@ -679,6 +707,35 @@ class PostgresRunStateStore:
         """Return every state that belongs to one directory batch."""
         async with self._session_factory() as session:
             stmt = select(PipelineRunState).where(PipelineRunState.batch_id == UUID(batch_id))
+            records = (await session.execute(stmt)).scalars().all()
+        return [PipelineGraphState.model_validate(r.state_json) for r in records if r.state_json]
+
+    async def list_states_for_audit(
+        self,
+        *,
+        limit: int = 200,
+        processing_run_id: str | None = None,
+        source_document_id: str | None = None,
+        owner_user_id: str | None = None,
+    ) -> list[PipelineGraphState]:
+        """Return run states for the audit timeline, newest first."""
+        owner_id = UUID(owner_user_id) if owner_user_id else None
+        conditions = [
+            PipelineRunState.owner_user_id.is_(None)
+            if owner_id is None
+            else PipelineRunState.owner_user_id == owner_id
+        ]
+        if processing_run_id:
+            conditions.append(PipelineRunState.processing_run_id == UUID(processing_run_id))
+        if source_document_id:
+            conditions.append(PipelineRunState.source_document_id == UUID(source_document_id))
+        async with self._session_factory() as session:
+            stmt = (
+                select(PipelineRunState)
+                .where(*conditions)
+                .order_by(PipelineRunState.created_at.desc())
+                .limit(limit)
+            )
             records = (await session.execute(stmt)).scalars().all()
         return [PipelineGraphState.model_validate(r.state_json) for r in records if r.state_json]
 

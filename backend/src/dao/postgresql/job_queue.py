@@ -149,6 +149,39 @@ class JobQueueRepository:
             await session.commit()
         logger.warning("Job failed: job_id={}, error={}", job_id, error_message)
 
+    async def cancel(
+        self,
+        processing_run_id: str,
+        *,
+        owner_user_id: uuid.UUID | None = None,
+    ) -> bool:
+        """Cancel a queued/running job for one run and record why.
+
+        The worker's own failure handler may race this update; both paths
+        write a terminal status, so the last writer wins without corruption.
+        """
+        async with self._session_factory() as session:
+            owner_filter = (
+                PipelineJob.owner_user_id.is_(None)
+                if owner_user_id is None
+                else PipelineJob.owner_user_id == owner_user_id
+            )
+            result = await session.execute(
+                update(PipelineJob)
+                .where(
+                    PipelineJob.processing_run_id == uuid.UUID(processing_run_id),
+                    PipelineJob.status.in_(["queued", "running"]),
+                    owner_filter,
+                )
+                .values(
+                    status="failed",
+                    finished_at=datetime.now(timezone.utc),
+                    error_message="Pipeline cancelled by user",
+                )
+            )
+            await session.commit()
+            return bool(result.rowcount)
+
     async def get_status(self, processing_run_id: str, owner_user_id: uuid.UUID | None = None) -> str | None:
         """Return the most recent job status for a processing_run_id."""
         async with self._session_factory() as session:

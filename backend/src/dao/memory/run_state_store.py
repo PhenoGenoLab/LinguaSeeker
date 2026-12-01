@@ -91,6 +91,24 @@ class InMemoryRunStateStore:
     async def states_for_batch(self, batch_id: str) -> list[PipelineGraphState]:
         return [s.model_copy(deep=True) for s in self._states.values() if s.batch_id == batch_id]
 
+    async def list_states_for_audit(
+        self,
+        *,
+        limit: int = 200,
+        processing_run_id: str | None = None,
+        source_document_id: str | None = None,
+        owner_user_id: str | None = None,
+    ) -> list[PipelineGraphState]:
+        states = list(self._states.values())
+        if processing_run_id:
+            states = [s for s in states if s.processing_run_id == processing_run_id]
+        if source_document_id:
+            states = [s for s in states if s.source_document_id == source_document_id]
+        if owner_user_id:
+            states = [s for s in states if s.owner_user_id == owner_user_id]
+        states.sort(key=lambda state: state.created_at or "", reverse=True)
+        return [s.model_copy(deep=True) for s in states[:limit]]
+
     async def list_runs(
         self,
         *,

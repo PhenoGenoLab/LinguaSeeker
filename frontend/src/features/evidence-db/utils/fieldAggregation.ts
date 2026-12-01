@@ -14,6 +14,7 @@ export interface AggregatedEvidenceField {
   mentionCount: number;
   reviewStatus: ReviewStatusValue;
   confidence: number | null;
+  items: EvidenceGroupItem[];
 }
 
 function categoryOf(item: EvidenceGroupItem): string | null {
@@ -35,6 +36,7 @@ export function aggregateEvidenceFields(
     pages: Set<number>;
     statuses: Record<string, number>;
     confidences: number[];
+    items: EvidenceGroupItem[];
   }>();
 
   for (const item of items) {
@@ -49,10 +51,12 @@ export function aggregateEvidenceFields(
         pages: new Set<number>(),
         statuses: {},
         confidences: [],
+        items: [],
       };
       groups.set(fieldId, group);
     }
     group.itemIds.push(item.canonical_evidence_id);
+    group.items.push(item);
     const value = item.value?.trim();
     if (value) group.values.add(value);
     if (typeof item.page === "number") group.pages.add(item.page);
@@ -87,6 +91,7 @@ export function aggregateEvidenceFields(
         mentionCount: group.itemIds.length,
         reviewStatus,
         confidence,
+        items: group.items,
       };
     })
     .sort((a, b) => {

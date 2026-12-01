@@ -61,7 +61,10 @@ class FakeRepository:
     async def refresh_literature_profile(self, source_document_id: str, owner_user_id: str | None = None) -> None:
         pass
 
-    async def refresh_search_index(self) -> None:
+    async def refresh_search_index(self, source_document_id: str) -> None:
+        pass
+
+    async def refresh_variant_index(self, source_document_id: str, owner_user_id: str | None = None) -> None:
         pass
 
 

@@ -7,6 +7,7 @@ import { useAuditEvents } from "../hooks/useAuditEvents";
 import { AuditEventTable } from "./AuditEventTable";
 import { AuditEventDetailDrawer } from "./AuditEventDetailDrawer";
 import { EvidenceReviewDrawer } from "./EvidenceReviewDrawer";
+import { PipelineAuditTimeline } from "./PipelineAuditTimeline";
 import { patchEvidence } from "@/features/evidence-search/services/evidenceCorrection";
 import { RunHistory } from "@/features/pipeline/components/RunHistory";
 import type { ReviewAuditEventResponse, ReviewStatusValue } from "@/lib/types/evidence";
@@ -172,6 +173,9 @@ export function AuditView() {
           onQuickReview={handleQuickReview}
         />
       </section>
+
+      {/* Derived pipeline + translation audit events */}
+      <PipelineAuditTimeline />
 
       {/* Pipeline activity — same run source as the Pipeline page */}
       <section style={{ marginTop: 12 }}>

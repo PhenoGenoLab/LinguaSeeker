@@ -161,9 +161,26 @@ class StandardizationRepository:
         """Refresh the literature_profiles read model for a document."""
         await self.search_index.refresh_literature_profile(source_document_id, owner_user_id=owner_user_id)
 
-    async def refresh_search_index(self) -> None:
-        """Refresh the frontend_search_index read model."""
-        await self.search_index.refresh_search_index()
+    async def refresh_search_index(self, source_document_id: str) -> None:
+        """Refresh the frontend_search_index rows for one document."""
+        await self.search_index.refresh_search_index(source_document_id)
+
+    async def refresh_variant_index(
+        self,
+        source_document_id: str,
+        owner_user_id: str | None = None,
+    ) -> None:
+        """Merge one document's contribution into the variant read model."""
+        if self.session.get_bind().dialect.name != "postgresql":
+            return
+
+        from src.dao.postgresql.review.search_service import SearchService
+        from src.dao.postgresql.review.variant_index_repo import VariantIndexRepository
+
+        await VariantIndexRepository(self.session, SearchService(self.session)).refresh_document(
+            source_document_id,
+            owner_user_id=owner_user_id,
+        )
 
     def _build_run_item_specs(
         self,

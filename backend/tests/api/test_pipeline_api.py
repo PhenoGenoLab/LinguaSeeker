@@ -767,3 +767,98 @@ async def test_archive_pipeline_run_updates_terminal_state(async_client: AsyncCl
     assert data["archived_at"]
     saved_state = mock_runner.save_state.await_args.args[0]
     assert saved_state.archived_at == data["archived_at"]
+
+
+@pytest.mark.asyncio
+async def test_pipeline_audit_includes_translation_event(async_client: AsyncClient):
+    """GET /api/v1/pipeline/audit exposes phases plus the translation stage."""
+    state = PipelineGraphState(
+        processing_run_id="11111111-1111-1111-1111-111111111111",
+        source_document_id="22222222-2222-2222-2222-222222222222",
+        mode=PipelineMode.FULL,
+        source_type=SourceType.LOCAL,
+        pipeline_status=PipelineStatus.COMPLETED,
+        created_at="2026-11-30T10:00:00",
+        started_at="2026-11-30T10:00:00",
+        completed_at="2026-11-30T10:05:00",
+        acquisition_status=PhaseStatusDetail(
+            status=PhaseStatus.COMPLETED,
+            started_at="2026-11-30T10:00:00",
+            completed_at="2026-11-30T10:01:00",
+            duration_seconds=60.0,
+        ),
+        parsing_status=PhaseStatusDetail(status=PhaseStatus.COMPLETED, duration_seconds=60.0),
+        fact_chain_status=PhaseStatusDetail(
+            status=PhaseStatus.COMPLETED,
+            started_at="2026-11-30T10:02:00",
+            completed_at="2026-11-30T10:04:00",
+            duration_seconds=120.0,
+            summary={
+                "translation": {
+                    "status": "completed",
+                    "provider": "tokenhub",
+                    "model": "hy-mt3-pro",
+                    "duration_seconds": 41.5,
+                    "block_coverage": 0.9,
+                    "untranslated_cjk_ratio": 0.0,
+                    "redaction_count": 2,
+                    "terminology_hits": 8,
+                    "terminology_size": 10,
+                    "warnings": ["long segment"],
+                }
+            },
+        ),
+        standardization_status=PhaseStatusDetail(status=PhaseStatus.COMPLETED),
+    )
+    with patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner:
+        mock_runner = MagicMock()
+        mock_runner.list_states_for_audit = AsyncMock(return_value=[state])
+        mock_get_runner.return_value = mock_runner
+
+        response = await async_client.get("/api/v1/pipeline/audit")
+
+    assert response.status_code == 200
+    items = response.json()["items"]
+    translation = next(item for item in items if item["kind"] == "translation")
+    assert translation["provider"] == "tokenhub"
+    assert translation["model"] == "hy-mt3-pro"
+    assert translation["duration_seconds"] == 41.5
+    assert translation["status"] == "completed"
+    assert translation["metadata"]["block_coverage"] == 0.9
+    assert any(item["phase"] == "acquisition" for item in items)
+
+
+@pytest.mark.asyncio
+async def test_pipeline_audit_rejects_invalid_document_id(async_client: AsyncClient):
+    response = await async_client.get(
+        "/api/v1/pipeline/audit",
+        params={"source_document_id": "not-a-uuid"},
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_cancel_pipeline_run_cancels_active_task(async_client: AsyncClient):
+    """POST /runs/{id}/cancel asks the runner to cancel and reports progress."""
+    state = PipelineGraphState(
+        processing_run_id="run-123",
+        source_document_id="doc-456",
+        mode=PipelineMode.FULL,
+        source_type=SourceType.LOCAL,
+        pipeline_status=PipelineStatus.RUNNING,
+    )
+    with (
+        patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner,
+        patch("src.api.v1.pipeline.get_job_queue", return_value=None),
+    ):
+        mock_runner = MagicMock()
+        mock_runner.get_last_state = AsyncMock(return_value=state)
+        mock_runner.cancel_run = AsyncMock(return_value=True)
+        mock_get_runner.return_value = mock_runner
+
+        response = await async_client.post("/api/v1/pipeline/runs/run-123/cancel")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "cancelling"
+    mock_runner.cancel_run.assert_awaited_once_with("run-123")

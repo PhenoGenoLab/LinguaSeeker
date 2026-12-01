@@ -120,7 +120,7 @@ class TestFeedbackProfileRefresh:
                     patch=patch_req,
                     reviewer_id=None,
                 )
-                mock_refresh_index.assert_awaited_once_with()
+                mock_refresh_index.assert_awaited_once_with(doc_id)
 
     async def test_refresh_delegates_to_literature_profile_repo(self) -> None:
         """_refresh_literature_profile creates a LiteratureProfileRepository and
@@ -155,15 +155,16 @@ class TestFeedbackProfileRefresh:
         session = MagicMock()
         service = FeedbackService(session)
 
+        doc_id = uuid4()
         with patch("src.dao.postgresql.search_index_repo.SearchIndexRepository") as mock_repo_cls:
             mock_repo = MagicMock()
-            mock_repo.refresh = AsyncMock()
+            mock_repo.refresh_document = AsyncMock()
             mock_repo_cls.return_value = mock_repo
 
-            await service._refresh_search_index()
+            await service._refresh_search_index(doc_id)
 
             mock_repo_cls.assert_called_once_with(session)
-            mock_repo.refresh.assert_awaited_once_with()
+            mock_repo.refresh_document.assert_awaited_once_with(doc_id)
 
     async def test_refresh_skipped_when_no_deltas_and_no_status_change(self) -> None:
         """_refresh_literature_profile is NOT called when patch produces no
@@ -273,7 +274,7 @@ class TestFeedbackProfileRefresh:
                 )
 
                 with patch.object(service, "_refresh_search_index", new_callable=AsyncMock) as mock_refresh_index:
-                    mock_refresh_index.side_effect = lambda: call_order.append("search_index")
+                    mock_refresh_index.side_effect = lambda _doc_id: call_order.append("search_index")
 
                     patch_req = EvidencePatchRequest(
                         fields={"phenotype": "Updated phenotype"},

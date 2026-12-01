@@ -16,11 +16,13 @@ from pathlib import Path
 # Add backend to path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
-from sqlalchemy import select, text
+from sqlalchemy import text
 
 from src.core.config import get_config
 from src.dao.postgresql.connection import async_session_factory, build_async_engine
 from src.dao.postgresql.literature_profile_repo import LiteratureProfileRepository
+from src.dao.postgresql.review.search_service import SearchService
+from src.dao.postgresql.review.variant_index_repo import VariantIndexRepository
 from src.dao.postgresql.search_index_repo import SearchIndexRepository
 
 
@@ -62,9 +64,27 @@ async def main() -> None:
         count = count_result.scalar()
         print(f"  frontend_search_index: {count} rows")
 
+        # ── Refresh variant_index_entries ──
+        print("Refreshing variant_index_entries ...")
+        owners = (
+            await session.execute(
+                text(
+                    "SELECT DISTINCT owner_user_id FROM canonical_evidence_items"
+                )
+            )
+        ).scalars().all()
+        variant_repo = VariantIndexRepository(session, SearchService(session))
+        for owner_id in owners:
+            await variant_repo.refresh_all(owner_id)
+        await session.commit()
+        variant_count = (
+            await session.execute(text("SELECT count(*) FROM variant_index_entries"))
+        ).scalar()
+        print(f"  variant_index_entries: {variant_count} rows")
+
     # ── Final counts ──
     async with sf() as session:
-        for tbl in ["literature_profiles", "frontend_search_index", "source_documents",
+        for tbl in ["literature_profiles", "frontend_search_index", "variant_index_entries", "source_documents",
                      "canonical_evidence_items", "run_evidence_items", "processing_runs"]:
             r = await session.execute(text(f"SELECT count(*) FROM {tbl}"))
             print(f"  {tbl}: {r.scalar()}")

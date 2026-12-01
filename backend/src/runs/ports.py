@@ -87,6 +87,17 @@ class RunStateStore(Protocol):
         """Return every run state that belongs to one directory batch."""
         ...
 
+    async def list_states_for_audit(
+        self,
+        *,
+        limit: int = 200,
+        processing_run_id: str | None = None,
+        source_document_id: str | None = None,
+        owner_user_id: str | None = None,
+    ) -> list[PipelineGraphState]:
+        """Return run states for the audit timeline, newest first."""
+        ...
+
     async def list_runs(
         self,
         *,
@@ -118,6 +129,13 @@ class RunJobQueue(Protocol):
     async def complete(self, job_id: str) -> None: ...
 
     async def fail(self, job_id: str, error_message: str) -> None: ...
+
+    async def cancel(
+        self,
+        processing_run_id: str,
+        *,
+        owner_user_id: UUID | None = None,
+    ) -> bool: ...
 
     async def get_status(self, processing_run_id: str, owner_user_id: UUID | None = None) -> str | None: ...
 

@@ -53,3 +53,17 @@ describe("aggregateEvidenceFields", () => {
     ]);
   });
 });
+
+describe("aggregateEvidenceFields mention expansion", () => {
+  it("retains every mention so one field can expand to its sources", () => {
+    const groups = aggregateEvidenceFields([
+      item("a", "gene.name", { value: "BRCA1", page: 3 }),
+      item("b", "gene.name", { value: "BRCA1", page: 1, track: "translated" }),
+    ]);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].items).toHaveLength(2);
+    expect(groups[0].items.map((mention) => mention.canonical_evidence_id)).toEqual(["a", "b"]);
+    expect(groups[0].items[1].track).toBe("translated");
+  });
+});

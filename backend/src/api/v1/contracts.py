@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -288,6 +288,43 @@ class RunArchiveResponse(BaseModel):
     processing_run_id: str
     archived: bool
     archived_at: str | None = None
+
+
+class RunCancelResponse(BaseModel):
+    """State after requesting cancellation of an active run."""
+
+    processing_run_id: str
+    status: str
+    message: str | None = None
+
+
+class PipelineAuditEventResponse(BaseModel):
+    """One derived pipeline/translation event for the audit timeline."""
+
+    event_id: str
+    kind: Literal["run", "phase", "translation"]
+    processing_run_id: str
+    source_document_id: str
+    title: str | None = None
+    phase: str
+    status: str
+    started_at: str | None = None
+    completed_at: str | None = None
+    duration_seconds: float | None = None
+    provider: str | None = None
+    model: str | None = None
+    prompt_version: str | None = None
+    source_hash: str | None = None
+    artifact_paths: list[str] = Field(default_factory=list)
+    error_message: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class PipelineAuditEventListResponse(BaseModel):
+    """Pipeline audit events, newest first."""
+
+    items: list[PipelineAuditEventResponse] = Field(default_factory=list)
+    total: int = 0
 
 
 class PipelineRunListResponse(BaseModel):

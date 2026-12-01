@@ -23,9 +23,9 @@ class SearchIndexRepository:
         profile_repo = LiteratureProfileRepository(self.session)
         await profile_repo.refresh_for_document(UUID(source_document_id), owner_user_id=owner_user_id)
 
-    async def refresh_search_index(self) -> None:
-        """Refresh the frontend_search_index read model."""
+    async def refresh_search_index(self, source_document_id: str) -> None:
+        """Refresh the frontend_search_index rows for one document."""
         from src.dao.postgresql.search_index_repo import SearchIndexRepository as SearchIndexReadModel
 
         index_repo = SearchIndexReadModel(self.session)
-        await index_repo.refresh()
+        await index_repo.refresh_document(source_document_id)

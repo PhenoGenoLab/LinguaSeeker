@@ -10,6 +10,7 @@ remains possible.
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID as PyUUID
 
 from sqlalchemy import (
     Column,
@@ -164,11 +165,45 @@ class SearchIndexRepository:
 
     async def refresh(self) -> None:
         """Truncate then rebuild the search index from canonical evidence."""
+        await self._refresh(source_document_id=None)
+
+    async def refresh_document(self, source_document_id: PyUUID | str) -> None:
+        """Rebuild only one document's rows in the search index.
+
+        Run completion touches a single source document; deleting and
+        reinserting the whole index on every run turns a bounded write into a
+        full-corpus scan. The unique key on ``canonical_evidence_id`` also
+        makes this safe under the advisory lock.
+        """
+        await self._refresh(source_document_id=PyUUID(str(source_document_id)))
+
+    async def _refresh(self, *, source_document_id: PyUUID | None) -> None:
         bind = self._session.get_bind()
-        if bind.dialect.name == "postgresql":
+        is_postgres = bind.dialect.name == "postgresql"
+        if is_postgres:
             await self._session.execute(text("SELECT pg_advisory_xact_lock(hashtext('frontend_search_index_refresh'))"))
+
+        if source_document_id is None:
+            delete_sql = "DELETE FROM frontend_search_index"
+            doc_predicate = ""
+            params: dict[str, Any] = {}
+        else:
+            doc_predicate = (
+                "WHERE cei.source_document_id = CAST(:source_document_id AS uuid)"
+                if is_postgres
+                else "WHERE cei.source_document_id = :source_document_id"
+            )
+            delete_sql = (
+                "DELETE FROM frontend_search_index "
+                "WHERE canonical_evidence_id IN ("
+                "SELECT canonical_evidence_id FROM canonical_evidence_items "
+                + doc_predicate.replace("cei.", "")
+                + ")"
+            )
+            params = {"source_document_id": source_document_id}
+
         try:
-            await self._session.execute(text("DELETE FROM frontend_search_index"))
+            await self._session.execute(text(delete_sql), params)
         except Exception as exc:
             # In SQLite test environments the table may not exist.
             # Only swallow "no such table"; re-raise everything else
@@ -225,7 +260,9 @@ class SearchIndexRepository:
                 LEFT JOIN source_document_identifiers sdi_doi
                     ON  sdi_doi.source_document_id = cei.source_document_id
                     AND sdi_doi.identifier_type = 'doi'
+                {doc_predicate}
             """),
+            params,
         )
 
         await self._session.flush()

@@ -225,6 +225,19 @@ class PipelineRunner:
         task = self._active_tasks.get(processing_run_id)
         return task is not None and not task.done()
 
+    async def cancel_run(self, processing_run_id: str) -> bool:
+        """Request cancellation of an active in-worker pipeline task.
+
+        Returns False when this worker does not own a live task; the caller
+        can still cancel a queued job in the shared queue. The task's own
+        CancelledError handler persists the terminal failed state.
+        """
+        task = self._active_tasks.get(processing_run_id)
+        if task is None or task.done():
+            return False
+        task.cancel()
+        return True
+
     async def recover_orphaned_runs(self, *, heartbeat_timeout_seconds: int = 300) -> int:
         """Mark runs stuck in non-terminal states as FAILED after server restart."""
         return await self._persistence.recover_orphaned_runs(heartbeat_timeout_seconds=heartbeat_timeout_seconds)
@@ -248,6 +261,22 @@ class PipelineRunner:
             search=search,
             group_duplicates=group_duplicates,
             include_archived=include_archived,
+            owner_user_id=owner_user_id,
+        )
+
+    async def list_states_for_audit(
+        self,
+        *,
+        limit: int = 200,
+        processing_run_id: str | None = None,
+        source_document_id: str | None = None,
+        owner_user_id: str | None = None,
+    ) -> list[PipelineGraphState]:
+        """List run states for the audit timeline, newest first."""
+        return await self._persistence.list_states_for_audit(
+            limit=limit,
+            processing_run_id=processing_run_id,
+            source_document_id=source_document_id,
             owner_user_id=owner_user_id,
         )
 

@@ -81,6 +81,7 @@ class SearchService:
         page: int = 1,
         page_size: int = 50,
         owner_user_id: str | UUID | None = None,
+        source_document_id: UUID | None = None,
     ) -> EvidenceSearchResponse:
         """Search evidence with optional filters and DB-level pagination.
 
@@ -109,6 +110,7 @@ class SearchService:
             matching_group_ids=matching_group_ids,
             page=page,
             page_size=page_size,
+            source_document_id=source_document_id,
         )
         if page_groups.total == 0:
             return EvidenceSearchResponse(items=[], total=0, page=page, page_size=page_size)
@@ -131,6 +133,7 @@ class SearchService:
         detail_rows = await self._repository.detail_rows(
             owner_id=owner_id,
             group_ids=sorted({group_id for group_id, _ in page_keys}),
+            source_document_id=source_document_id,
         )
         groups = pivot_group_summaries(detail_rows, page_summary)
 
@@ -214,23 +217,34 @@ class SearchService:
         if variant:
             variant = canonicalize_variant(variant) or None
 
-        # Fetch every evidence-group row in one shot. The corpus is small
-        # enough (~10^3 groups) that a single server-side pass is far cheaper
-        # than shipping the full set to the browser. Filters are applied at
-        # the variant level after aggregation, matching the previous
-        # client-side behaviour.
-        all_groups = await self.search_evidence(
-            page=1,
-            page_size=_VARIANT_AGGREGATE_MAX_ROWS,
-            owner_user_id=owner_user_id,
-        )
-        if all_groups.total > _VARIANT_AGGREGATE_MAX_ROWS:
-            raise VariantAggregationLimitError(
-                f"Variant aggregation requires SQL pushdown: {all_groups.total} groups "
-                f"exceed the {_VARIANT_AGGREGATE_MAX_ROWS}-row in-memory cap"
-            )
+        owner_id = UUID(str(owner_user_id)) if owner_user_id else None
+        from src.dao.postgresql.review.variant_index_repo import VariantIndexRepository
 
-        entries = aggregate_variants(all_groups.items)
+        variant_index = VariantIndexRepository(self._session, self)
+        try:
+            entries = await variant_index.load_entries(owner_id)
+            if not entries and await variant_index.has_evidence(owner_id):
+                # First read after the migration (or a fresh database):
+                # materialize once, then every run/review refreshes per source.
+                await variant_index.refresh_all(owner_id)
+                await self._session.commit()
+                entries = await variant_index.load_entries(owner_id)
+        except Exception as exc:
+            if "variant_index_entries" not in str(exc).lower():
+                raise
+            # SQLite/legacy deployments without the read-model table keep the
+            # previous on-demand aggregation behaviour.
+            all_groups = await self.search_evidence(
+                page=1,
+                page_size=_VARIANT_AGGREGATE_MAX_ROWS,
+                owner_user_id=owner_user_id,
+            )
+            if all_groups.total > _VARIANT_AGGREGATE_MAX_ROWS:
+                raise VariantAggregationLimitError(
+                    f"Variant aggregation requires SQL pushdown: {all_groups.total} groups "
+                    f"exceed the {_VARIANT_AGGREGATE_MAX_ROWS}-row in-memory cap"
+                ) from exc
+            entries = aggregate_variants(all_groups.items)
         filters = _VariantIndexFilters(
             gene=gene,
             variant=variant,
@@ -261,13 +275,13 @@ class SearchService:
                 category_distribution=e.category_distribution,
                 review_status=e.review_status,
                 review_progress=ReviewProgressResponse(
-                    total=e.review_progress["total"],
-                    reviewed=e.review_progress["reviewed"],
-                    approved=e.review_progress["approved"],
-                    corrected=e.review_progress["corrected"],
-                    rejected=e.review_progress["rejected"],
-                    provisional=e.review_progress["provisional"],
-                    reviewed_percent=e.review_progress["reviewedPercent"],
+                    total=int(e.review_progress.get("total", 0)),
+                    reviewed=int(e.review_progress.get("reviewed", 0)),
+                    approved=int(e.review_progress.get("approved", 0)),
+                    corrected=int(e.review_progress.get("corrected", 0)),
+                    rejected=int(e.review_progress.get("rejected", 0)),
+                    provisional=int(e.review_progress.get("provisional", 0)),
+                    reviewed_percent=float(e.review_progress.get("reviewedPercent", 0.0)),
                 ),
                 created_at=e.created_at,
                 group_ids=e.group_ids,
@@ -275,8 +289,8 @@ class SearchService:
                 source_languages=e.source_languages,
                 group_document_pairs=[
                     GroupDocumentPair(
-                        group_id=p["groupId"],
-                        source_document_id=p["sourceDocumentId"],
+                        group_id=p.get("groupId") or p.get("group_id") or "",
+                        source_document_id=p.get("sourceDocumentId") or p.get("source_document_id") or "",
                     )
                     for p in e.group_document_pairs
                 ],

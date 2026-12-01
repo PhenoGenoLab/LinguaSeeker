@@ -70,6 +70,8 @@ class LLMConfig(_BaseProviderConfig):
     base_url: str = ""
     model: str = ""
     max_tokens: int = 8192
+    # 0 disables the startup budget check for providers with unknown limits.
+    context_window: int = 0
     timeout: int = 60
     temperature: float | None = None
     max_retries: int = 0
@@ -82,6 +84,7 @@ class ReasoningConfig(_BaseProviderConfig):
     reasoning_effort: str = "high"
     base_url: str = ""
     max_tokens: int = 8192
+    context_window: int = 0
     timeout: int = 60
     temperature: float | None = None
     max_retries: int = 0
@@ -93,6 +96,7 @@ class ChatLLMConfig(_BaseProviderConfig):
     base_url: str = ""
     model: str = ""
     max_tokens: int = 4096
+    context_window: int = 0
     timeout: int = 30
     temperature: float | None = 0.7
     max_retries: int = 0
@@ -111,6 +115,7 @@ class TranslationLLMConfig(_BaseProviderConfig):
     remote_api_keys: list[str] = Field(default_factory=list)
     remote_model: str = ""
     max_tokens: int = 2048
+    context_window: int = 0
     timeout: int = 60
     self_review_input_budget: int = 24_000
     temperature: float | None = 0.0
@@ -340,6 +345,33 @@ class McpConfig(BaseModel):
 # ── Root settings ────────────────────────────────────────────────────────
 
 
+def _validate_llm_budget(
+    name: str,
+    *,
+    context_window: int,
+    max_tokens: int,
+    input_budget: int = 0,
+) -> None:
+    """Reject provider budgets that cannot fit in the declared context window.
+
+    ``context_window <= 0`` means the provider limit is unknown or unbounded,
+    so validation is skipped. Input and output share one context window; a
+    request that exceeds it would fail mid-run with a provider 400.
+    """
+    if context_window <= 0:
+        return
+    if max_tokens <= 0:
+        raise ValueError(f"{name}_MAX_TOKENS must be positive")
+    if input_budget < 0:
+        raise ValueError(f"{name} input budget must be non-negative")
+    required = max_tokens + input_budget
+    if required > context_window:
+        raise ValueError(
+            f"{name} budget {required} (input {input_budget} + output {max_tokens}) "
+            f"exceeds CONTEXT_WINDOW={context_window}"
+        )
+
+
 class Settings(BaseSettings):
     """Root configuration.  Loaded once from layered YAML config and env vars.
 
@@ -372,6 +404,7 @@ class Settings(BaseSettings):
     fast_llm_model: str = ""
     fast_llm_temperature: float | None = None
     fast_llm_max_tokens: int = 8192
+    fast_llm_context_window: int = 0
     fast_llm_timeout: int = 0
     fast_llm_max_retries: int = 0
 
@@ -384,6 +417,7 @@ class Settings(BaseSettings):
     reasoning_llm_base_url: str = ""
     reasoning_llm_temperature: float | None = None
     reasoning_llm_max_tokens: int = 8192
+    reasoning_llm_context_window: int = 0
     reasoning_llm_timeout: int = 0
     reasoning_llm_max_retries: int = 0
 
@@ -395,6 +429,7 @@ class Settings(BaseSettings):
     chat_llm_base_url: str = ""
     chat_llm_temperature: float | None = None
     chat_llm_max_tokens: int = 4096
+    chat_llm_context_window: int = 0
     chat_llm_timeout: int = 0
     chat_llm_max_retries: int = 0
 
@@ -412,6 +447,7 @@ class Settings(BaseSettings):
     translation_llm_remote_api_keys: list[str] = Field(default_factory=list)
     translation_llm_remote_model: str = ""
     translation_llm_max_tokens: int = 2048
+    translation_llm_context_window: int = 0
     translation_llm_timeout: int = 120
     translation_llm_self_review_input_budget: int = 24_000
     translation_llm_temperature: float | None = None
@@ -579,6 +615,7 @@ class Settings(BaseSettings):
             base_url=self.fast_llm_base_url,
             model=self.fast_llm_model,
             max_tokens=self.fast_llm_max_tokens,
+            context_window=self.fast_llm_context_window,
             timeout=self.fast_llm_timeout,
             temperature=self.fast_llm_temperature,
             max_retries=self.fast_llm_max_retries,
@@ -590,6 +627,7 @@ class Settings(BaseSettings):
             reasoning_effort=self.reasoning_llm_reasoning_effort,
             base_url=self.reasoning_llm_base_url,
             max_tokens=self.reasoning_llm_max_tokens,
+            context_window=self.reasoning_llm_context_window,
             timeout=self.reasoning_llm_timeout,
             temperature=self.reasoning_llm_temperature,
             max_retries=self.reasoning_llm_max_retries,
@@ -600,6 +638,7 @@ class Settings(BaseSettings):
             base_url=self.chat_llm_base_url,
             model=self.chat_llm_model,
             max_tokens=self.chat_llm_max_tokens,
+            context_window=self.chat_llm_context_window,
             timeout=self.chat_llm_timeout,
             temperature=self.chat_llm_temperature,
             max_retries=self.chat_llm_max_retries,
@@ -617,6 +656,7 @@ class Settings(BaseSettings):
             remote_api_keys=self.translation_llm_remote_api_keys,
             remote_model=self.translation_llm_remote_model,
             max_tokens=self.translation_llm_max_tokens,
+            context_window=self.translation_llm_context_window,
             timeout=self.translation_llm_timeout,
             self_review_input_budget=self.translation_llm_self_review_input_budget,
             temperature=self.translation_llm_temperature,
@@ -731,6 +771,28 @@ class Settings(BaseSettings):
                 tool=self.mcp_hpocr_tool,
                 timeout=self.mcp_hpocr_timeout,
             ),
+        )
+
+        _validate_llm_budget(
+            "FAST_LLM",
+            context_window=self.llm.context_window,
+            max_tokens=self.llm.max_tokens,
+        )
+        _validate_llm_budget(
+            "REASONING_LLM",
+            context_window=self.reasoning.context_window,
+            max_tokens=self.reasoning.max_tokens,
+        )
+        _validate_llm_budget(
+            "CHAT_LLM",
+            context_window=self.chat.context_window,
+            max_tokens=self.chat.max_tokens,
+        )
+        _validate_llm_budget(
+            "TRANSLATION_LLM",
+            context_window=self.translation.context_window,
+            max_tokens=self.translation.max_tokens,
+            input_budget=self.translation.self_review_input_budget,
         )
 
         if self.is_production and not self.api_key.strip():

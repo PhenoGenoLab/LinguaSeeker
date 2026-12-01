@@ -50,8 +50,11 @@ translation_llm:
   local_timeout: 60
   model: "hy-mt3-pro"
   timeout: 120
+  # TokenHub hy-mt3-pro exposes an 8k context window. Keep input + output
+  # inside it so a long self-review request cannot fail with a provider 400.
+  context_window: 8192
   max_tokens: 2048
-  self_review_input_budget: 7000
+  self_review_input_budget: 6000
   temperature: 0.0
   remote_base_url: ""
   remote_model: ""

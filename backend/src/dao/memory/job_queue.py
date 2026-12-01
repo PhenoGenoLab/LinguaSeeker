@@ -59,6 +59,24 @@ class InMemoryRunJobQueue:
             job.status = "failed"
             job.error_message = error_message
 
+    async def cancel(
+        self,
+        processing_run_id: str,
+        *,
+        owner_user_id: UUID | None = None,
+    ) -> bool:
+        cancelled = False
+        for job in self._jobs.values():
+            if str(job.processing_run_id) != processing_run_id:
+                continue
+            if owner_user_id is not None and job.owner_user_id != owner_user_id:
+                continue
+            if job.status in ("queued", "running"):
+                job.status = "failed"
+                job.error_message = "Pipeline cancelled by user"
+                cancelled = True
+        return cancelled
+
     async def get_status(self, processing_run_id: str, owner_user_id: UUID | None = None) -> str | None:
         for job in self._jobs.values():
             if str(job.processing_run_id) != processing_run_id:

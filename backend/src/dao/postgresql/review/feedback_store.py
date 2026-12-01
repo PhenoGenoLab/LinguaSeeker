@@ -92,7 +92,8 @@ class FeedbackService:
             )
             await self._refresh_literature_profile(evidence.source_document_id, owner_user_id=owner_id)
             if refresh_index:
-                await self._refresh_search_index()
+                await self._refresh_search_index(evidence.source_document_id)
+                await self._refresh_variant_index(evidence.source_document_id, owner_id)
 
         return PatchResult(
             canonical_evidence_id=canonical_evidence_id,
@@ -113,10 +114,27 @@ class FeedbackService:
         repo = LiteratureProfileRepository(self._session)
         await repo.refresh_for_document(source_document_id, owner_user_id=owner_user_id)
 
-    async def _refresh_search_index(self) -> None:
+    async def _refresh_search_index(self, source_document_id: UUID) -> None:
         from src.dao.postgresql.search_index_repo import SearchIndexRepository
 
-        await SearchIndexRepository(self._session).refresh()
+        await SearchIndexRepository(self._session).refresh_document(source_document_id)
+
+    async def _refresh_variant_index(
+        self,
+        source_document_id: UUID,
+        owner_user_id: UUID | None,
+    ) -> None:
+        if self._session.get_bind().dialect.name != "postgresql":
+            # The read model uses JSONB operators; SQLite unit tests skip it.
+            return
+
+        from src.dao.postgresql.review.search_service import SearchService
+        from src.dao.postgresql.review.variant_index_repo import VariantIndexRepository
+
+        await VariantIndexRepository(self._session, SearchService(self._session)).refresh_document(
+            source_document_id,
+            owner_user_id=owner_user_id,
+        )
 
 
 class PostgresFeedbackStore:
@@ -161,6 +179,14 @@ class PostgresFeedbackStore:
         updated = 0
         async with self._session_factory() as session:
             service = FeedbackService(session)
+            # Resolve affected documents before patching: one bulk action can
+            # span several papers, and only those rows need reindexing.
+            doc_result = await session.execute(
+                select(CanonicalEvidenceItem.source_document_id)
+                .where(CanonicalEvidenceItem.canonical_evidence_id.in_(canonical_evidence_ids))
+                .distinct()
+            )
+            source_document_ids = [row[0] for row in doc_result.all()]
             for evidence_id in canonical_evidence_ids:
                 try:
                     await service.patch_evidence(
@@ -174,6 +200,13 @@ class PostgresFeedbackStore:
                 except NoResultFound:
                     failed.append(evidence_id)
             if updated:
-                await SearchIndexRepository(session).refresh()
+                index_repo = SearchIndexRepository(session)
+                variant_service = FeedbackService(session)
+                for source_document_id in source_document_ids:
+                    await index_repo.refresh_document(source_document_id)
+                    await variant_service._refresh_variant_index(
+                        source_document_id,
+                        UUID(str(owner_user_id)) if owner_user_id else None,
+                    )
             await session.commit()
         return BulkPatchResult(updated=updated, failed=failed)

@@ -165,6 +165,7 @@ class EvidenceSearchRepository:
         matching_group_ids: set[str] | None,
         page: int,
         page_size: int,
+        source_document_id: UUID | None = None,
     ) -> PageGroups:
         """Return one page of aggregated groups and the total group count."""
         from sqlalchemy import func as sa_func
@@ -213,6 +214,8 @@ class EvidenceSearchRepository:
         )
         if matching_group_ids is not None:
             inner = inner.where(group_id_expr.in_(matching_group_ids))
+        if source_document_id is not None:
+            inner = inner.where(CanonicalEvidenceItem.source_document_id == source_document_id)
 
         sub = inner.subquery()
         page_query = select(
@@ -249,7 +252,13 @@ class EvidenceSearchRepository:
         )
         return PageGroups(total=total, rows=rows)
 
-    async def detail_rows(self, *, owner_id: UUID | None, group_ids: list[str]) -> list[Any]:
+    async def detail_rows(
+        self,
+        *,
+        owner_id: UUID | None,
+        group_ids: list[str],
+        source_document_id: UUID | None = None,
+    ) -> list[Any]:
         """Fetch field-level rows for the current page's groups."""
         group_id_expr = CanonicalEvidenceItem.active_payload["group_id"].astext
         detail_stmt = (
@@ -265,6 +274,10 @@ class EvidenceSearchRepository:
             .where(self._owner_filter(owner_id), group_id_expr.in_(group_ids))
             .order_by(group_id_expr, CanonicalEvidenceItem.field_id)
         )
+        if source_document_id is not None:
+            detail_stmt = detail_stmt.where(
+                CanonicalEvidenceItem.source_document_id == source_document_id
+            )
         result = await self._session.execute(detail_stmt)
         return list(result.all())
 

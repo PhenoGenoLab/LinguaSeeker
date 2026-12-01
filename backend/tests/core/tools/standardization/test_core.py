@@ -63,8 +63,11 @@ class FakeRepository:
     async def refresh_literature_profile(self, source_document_id: str, owner_user_id: str | None = None) -> None:
         self.profile_refreshed = source_document_id
 
-    async def refresh_search_index(self) -> None:
-        self.search_index_refreshed = True
+    async def refresh_search_index(self, source_document_id: str) -> None:
+        self.search_index_refreshed = source_document_id
+
+    async def refresh_variant_index(self, source_document_id: str, owner_user_id: str | None = None) -> None:
+        self.variant_index_refreshed = source_document_id
 
 
 @pytest.mark.asyncio

@@ -116,6 +116,37 @@ async def create_search_index_tables() -> None:
         await conn.run_sync(search_index_metadata.create_all)
 
 
+async def warm_variant_index() -> int:
+    """Materialize variant index rows for owners that have evidence but no rows.
+
+    Called once at startup after migrations. Without this, the first variant
+    request would pay the full-corpus rebuild cost. Returns the number of
+    owners backfilled.
+    """
+    from sqlalchemy import distinct, select
+
+    from src.dao.postgresql.models import CanonicalEvidenceItem
+    from src.dao.postgresql.review.search_service import SearchService
+    from src.dao.postgresql.review.variant_index_repo import VariantIndexRepository
+
+    session_factory = get_session_factory()
+    backfilled = 0
+    async with session_factory() as session:
+        owners = (
+            await session.execute(select(distinct(CanonicalEvidenceItem.owner_user_id)))
+        ).scalars().all()
+        for owner_id in owners:
+            repo = VariantIndexRepository(session, SearchService(session))
+            if not await repo.has_evidence(owner_id):
+                continue
+            if await repo.load_entries(owner_id):
+                continue
+            await repo.refresh_all(owner_id)
+            backfilled += 1
+        await session.commit()
+    return backfilled
+
+
 def has_database() -> bool:
     """Return True when a PostgreSQL engine is configured."""
     return get_engine() is not None

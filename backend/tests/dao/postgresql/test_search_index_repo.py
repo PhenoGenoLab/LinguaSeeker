@@ -173,7 +173,7 @@ def test_refresh_insert_sql_includes_created_at():
 
     from src.dao.postgresql.search_index_repo import SearchIndexRepository
 
-    source = inspect.getsource(SearchIndexRepository.refresh)
+    source = inspect.getsource(SearchIndexRepository._refresh)
 
     # Find the INSERT block and verify created_at appears in both the
     # column list (INSERT INTO ... (..., created_at)) and the SELECT
