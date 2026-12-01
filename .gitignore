@@ -92,7 +92,6 @@ e2e_output
 !deploy/frontend/production/.env
 !**/.env.j2
 database/config/.env
-database/config/.env.neo4j
 
 # ── Layered config secrets ────────────────────────────────────────────────
 backend/config/vault/*.yaml
@@ -130,7 +129,6 @@ database/terminology_database/*
 database/backups/
 **/database/minio/
 **/database/qdrant/
-**/database/neo4j/
 
 # ── Backend runtime data ──────────────────────────────────────────────────
 backend/output/*
