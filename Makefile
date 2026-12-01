@@ -17,7 +17,7 @@ PROD_COMPOSE    := deploy/backend/production/docker-compose.yml
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
-# ── Local infrastructure (Postgres + Redis + Neo4j) ───────────────────────
+# ── Local infrastructure (Postgres + Redis) ───────────────────────────────
 dev-up: ## Start local database containers
 	docker compose -f $(DEV_COMPOSE) up -d
 

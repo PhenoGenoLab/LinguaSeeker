@@ -195,6 +195,6 @@ As a system administrator, I open the Settings tab to view current ontology vers
 - External LIMS/EHR integration.
 - Automated PHI de-identification or privacy enforcement beyond warnings.
 - Production-grade distributed task queue.
-- Production Redis/Neo4j/MinIO dependency.
+- Production Redis/MinIO dependency.
 - Full active-learning fine-tuning automation, although dataset capture hooks should be designed.
 - Human edits that directly mutate extracted evidence without a reviewed correction workflow.

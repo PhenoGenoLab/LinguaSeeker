@@ -19,7 +19,7 @@ Build a PostgreSQL-first persistence layer for LinguaSeeker that keeps the write
 | Write model | Normalized tables with versioned run records and JSONB for fast-changing attributes |
 | Read model | A dedicated `frontend_search_index` flattened search index, implemented as a materialized view or refreshable table |
 | Vector search | Not in MVP |
-| GraphRAG / Neo4j | Not in MVP |
+| GraphRAG persistence | Not in MVP |
 | Review | Minimal `review_status` field only; no feedback detail table in MVP |
 
 ## Identity Rules
@@ -310,7 +310,7 @@ Not part of MVP:
 
 - pgvector-backed similarity search.
 - Qdrant migration.
-- Neo4j / GraphRAG persistence.
+- GraphRAG persistence.
 - Dedicated feedback detail tables.
 
 The schema should still tolerate these later additions by keeping entity bindings, canonical evidence, and read-model projection cleanly separated.

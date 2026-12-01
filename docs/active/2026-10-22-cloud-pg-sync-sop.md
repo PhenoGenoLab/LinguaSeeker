@@ -9,7 +9,7 @@
 
 ## 0. 适用范围
 
-云上 PostgreSQL（schema `lingua_seeker`）从空库到可用，以及此后周期性的 dev → prod 数据同步。Neo4j 是 PG 的派生数据，同步顺序固定为 **PG 完成 → Neo4j 重建**。
+云上 PostgreSQL（schema `lingua_seeker`）从空库到可用，以及此后周期性的 dev → prod 数据同步。知识图谱存放在 PostgreSQL `graph_nodes` / `graph_edges`，由业务表派生；PG 同步完成后按需重建图数据。
 
 **不适用于**：方案/结构设计变更（走 Alembic migration），单表数据修复（走一次性 SQL）。
 
@@ -29,12 +29,11 @@ flowchart LR
     D1[(dev_lingua_seeker :5432)]
   end
   subgraph CLOUD[云主机]
-    B[backend-host compose<br/>backend / redis / neo4j]
+    B[backend-host compose<br/>backend / redis]
     P[(独立 pg18 容器<br/>172.17.0.1:5432)]
   end
   D1 -->|A. pg_dump -Fc 全量<br/>仅空库| P
   D1 -->|B. sync_bundle CSV<br/>日常增量| P
-  P -->|派生| N[(neo4j)]
   B --- P
 ```
 
@@ -199,15 +198,17 @@ POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_se
   bash -c 'cd backend && uv run python ../database/migration/refresh_business_read_models.py'
 ```
 
-### 5.3 Neo4j（派生自 PG，顺序必须在 PG 之后）
+### 5.3 知识图谱（PostgreSQL 派生表）
+
+`graph_nodes` / `graph_edges` 不由业务表自动更新。PG 同步完成后按需重建：
 
 ```bash
-ssh -L 17687:127.0.0.1:7687 -L 15432:127.0.0.1:5432 root@<SERVER>
-NEO4J_URI=bolt://localhost:17687 NEO4J_PASSWORD='<prod-neo4j>' \
 POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15432 POSTGRES_DB=lingua_seeker \
 POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_seeker \
-ENVIRONMENT=production bash database/migration/sync_neo4j.sh
+  bash -c 'cd backend && uv run python ../database/migration/seed_graph_terminology.py'
 ```
+
+可选回填历史文献证据节点：`database/migration/backfill_graph_literature.py`。两个脚本均幂等。
 
 ## 6. 验收清单（每次同步后）
 
@@ -234,7 +235,7 @@ ENVIRONMENT=production bash database/migration/sync_neo4j.sh
 | `duplicate key ... uq_normalized_entities_...` | 二级唯一约束 | 已在脚本内两阶段合并处理；出现即说明用了手写 COPY |
 | import 成功但前端查不到新文档 | `frontend_search_index` 陈旧 | §5.1 |
 | 详情页统计数字错 | `literature_profiles` 陈旧 | §5.2 |
-| 图谱页空/400 | Neo4j 未重建 | §5.3 + `database/migration/check_neo4j_indexes.py` |
+| 图谱页空 | `graph_nodes` / `graph_edges` 未重建 | §5.3 |
 | `pg_restore: error: unsupported version (1.16) in file header` | 客户端低于服务端 | 用与 prod 同版本（18.x）的 pg_restore |
 
 ## 8. 基线快照（2026-10-22 实测）

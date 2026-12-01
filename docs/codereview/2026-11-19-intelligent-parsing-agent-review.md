@@ -226,7 +226,7 @@ rowspan 表：第二行只剩 “ovarian cancer | ”，基因列为空
 
 | # | 问题 | 证据 | 建议 | 成本 |
 |---|---|---|---|---|
-| P2-1 | `dev` 上 ReMe 只有占位；实现停在未合并分支，且召回按窗口同步调用 | `core/adapters/mcp/__init__.py`；`origin/impl-stage-4a-reme-memory` 的 `pipeline/mcp/reme/*`（`_system_prompt` 每窗口 `search`，timeout 0.8s）；`progress.txt` 已记为交付 | 先 rebase/评审该分支，而不是重写；把召回改成每文档一次/按 source_hash 缓存，并加熔断与负缓存；保持默认关闭、只读注入、写回仅计数；prompt 的“reference only”只是软约束，verify 仍只认原文 quote；不要用 ReMe 替代术语库/Neo4j 权威存储 | 2–3 人日评审+联调 |
+| P2-1 | `dev` 上 ReMe 只有占位；实现停在未合并分支，且召回按窗口同步调用 | `core/adapters/mcp/__init__.py`；`origin/impl-stage-4a-reme-memory` 的 `pipeline/mcp/reme/*`（`_system_prompt` 每窗口 `search`，timeout 0.8s）；`progress.txt` 已记为交付 | 先 rebase/评审该分支，而不是重写；把召回改成每文档一次/按 source_hash 缓存，并加熔断与负缓存；保持默认关闭、只读注入、写回仅计数；prompt 的“reference only”只是软约束，verify 仍只认原文 quote；不要用 ReMe 替代术语库/图数据库权威存储 | 2–3 人日评审+联调 |
 | P2-2 | pre-parsed markdown 丢失页结构 | `phase_2.py:143-157` 固定 `total_pages=1`、`content_blocks=[]` | 从 acquisition 保留页映射，或按分页标记切分 | 0.5 人日 |
 | P2-3 | 本地上传临时文件不清理 | `local_upload/service.py:63-77`；`phase_1.py:97` 传 `upload_dir=None` | 在 run 结束/失败时清理，或统一落到 run 目录 | 0.5 人日 |
 | P2-4 | zip 下载无大小上限，整包读入内存 | `remote/parser.py:356-369` | 流式下载 + 最大字节数；校验 content-type | 0.5 人日 |

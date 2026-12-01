@@ -1,6 +1,6 @@
 /**
  * Demo knowledge graph shown as a placeholder while the backend loads or
- * when the graph is empty (e.g. production Neo4j hasn't been seeded yet).
+ * when the graph is empty (e.g. production graph tables haven't been seeded yet).
  *
  * The demo mirrors the real graph shape — a gene with related diseases,
  * phenotypes, and a few evidence bridges — so the canvas looks alive before

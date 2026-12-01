@@ -1,6 +1,6 @@
 """knowledge-graph tables on PostgreSQL
 
-Replaces the Neo4j graph store with two relational tables. Labels are kept as
+Stores the knowledge graph in two relational tables. Labels are kept as
 ``text[]`` and node/edge properties as ``jsonb`` so the existing GraphRAG
 contracts (``GraphNode``/``GraphEdge``/``SubgraphContext``) map one-to-one.
 

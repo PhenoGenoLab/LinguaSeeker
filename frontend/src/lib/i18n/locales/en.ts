@@ -1002,7 +1002,7 @@ const en = {
   "nav.graphRag": "Knowledge Graph",
   "graphRag.title": "Knowledge Graph",
   "graphRag.description":
-    "Ask natural-language questions against the Neo4j knowledge graph built from terminology baselines and literature evidence.",
+    "Ask natural-language questions against the knowledge graph built from terminology baselines and literature evidence.",
   "graphRag.questionLabel": "Question",
   "graphRag.questionPlaceholder":
     "e.g. What diseases are associated with the COL2A1 gene?",

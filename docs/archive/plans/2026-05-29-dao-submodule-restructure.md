@@ -2,9 +2,9 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Reorganize `backend/src/dao/` into storage-specific subdirectories (`postgresql/`, `redis/`, `neo4j/`, `minio/`) for clearer separation of concerns and future extensibility.
+**Goal:** Reorganize `backend/src/dao/` into storage-specific subdirectories (`postgresql/`, `redis/`, `minio/`) for clearer separation of concerns and future extensibility.
 
-**Architecture:** Each storage backend gets its own sub-package. PostgreSQL files (connection, contracts, models, vector_repo, search_index_repo) move into `dao/postgresql/`. Redis files (cache_repo) move into `dao/redis/`. `dao/neo4j/` and `dao/minio/` are created as empty placeholders for future graph database and S3-compatible object storage integration. The root `dao/__init__.py` documents sub-package organization. All call sites are updated to canonical new paths.
+**Architecture:** Each storage backend gets its own sub-package. PostgreSQL files (connection, contracts, models, vector_repo, search_index_repo) move into `dao/postgresql/`. Redis files (cache_repo) move into `dao/redis/`. `dao/minio/` is created as an empty placeholder for future S3-compatible object storage integration. The root `dao/__init__.py` documents sub-package organization. All call sites are updated to canonical new paths.
 
 **Tech Stack:** Python, SQLAlchemy, Alembic (migration env.py import path), pytest
 
@@ -39,8 +39,6 @@ backend/src/dao/
 ├── redis/
 │   ├── __init__.py          # Re-exports CacheRepository
 │   └── cache_repo.py        # CacheRepository (moved)
-├── neo4j/
-│   └── __init__.py          # Placeholder: """Neo4j data access (placeholder)."""
 ├── minio/
 │   └── __init__.py          # Placeholder: """MinIO / S3-compatible object storage (placeholder)."""
 └── README.md                # Updated
@@ -64,7 +62,6 @@ backend/src/dao/
 **Files:**
 - Create: `backend/src/dao/postgresql/__init__.py`
 - Create: `backend/src/dao/redis/__init__.py`
-- Create: `backend/src/dao/neo4j/__init__.py`
 - Create: `backend/src/dao/minio/__init__.py`
 - Move: `connection.py`, `contracts.py`, `models.py`, `vector_repo.py`, `search_index_repo.py` → `postgresql/`
 - Move: `cache_repo.py` → `redis/`
@@ -73,7 +70,7 @@ backend/src/dao/
 
 ```bash
 cd backend/src/dao
-mkdir -p postgresql redis neo4j minio
+mkdir -p postgresql redis minio
 ```
 
 **Step 2: Move PostgreSQL files**
@@ -93,11 +90,6 @@ git mv cache_repo.py redis/cache_repo.py
 ```
 
 **Step 4: Create placeholder `__init__.py` files**
-
-```python
-# backend/src/dao/neo4j/__init__.py
-"""Neo4j data access layer (placeholder)."""
-```
 
 ```python
 # backend/src/dao/minio/__init__.py
@@ -158,7 +150,7 @@ find backend/src/dao -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || 
 
 ```bash
 git add backend/src/dao/
-git commit -m "refactor: reorganize dao into postgresql/redis/neo4j/minio subdirectories"
+git commit -m "refactor: reorganize dao into postgresql/redis/minio subdirectories"
 ```
 
 ---
@@ -223,7 +215,6 @@ The root `__init__.py` stays as a simple package marker. All re-exports live in 
 Sub-packages:
     postgresql: SQLAlchemy ORM models, connection, and query repositories.
     redis: Async Redis cache operations.
-    neo4j: Graph database access (placeholder).
     minio: MinIO / S3-compatible object storage (placeholder).
 """
 ```
@@ -502,7 +493,6 @@ from src.dao.postgresql.models import Base, SourceDocument, ProcessingRun
 from src.dao.postgresql.vector_repo import VectorRepository
 from src.dao.postgresql.search_index_repo import SearchIndexRepository
 from src.dao.redis.cache_repo import CacheRepository
-import src.dao.neo4j
 import src.dao.minio
 print('All imports resolved successfully')
 "
@@ -527,9 +517,9 @@ git commit -m "fix: resolve lint/test issues from dao restructure"
 
 **Step 1: Update README.md**
 
-Update the architecture diagram, import paths examples, and extension guide to reflect new `dao/postgresql/`, `dao/redis/`, `dao/neo4j/`, `dao/minio/` structure. Key changes:
+Update the architecture diagram, import paths examples, and extension guide to reflect new `dao/postgresql/`, `dao/redis/`, `dao/minio/` structure. Key changes:
 
-- Architecture diagram: show sub-packages including `neo4j/` and `minio/` placeholders
+- Architecture diagram: show sub-packages including the `minio/` placeholder
 - Quick Start code: update import paths
 - Extension Guide: reference `dao/postgresql/models.py` instead of `dao/models.py`
 - Add a "Sub-package Organization" section explaining the structure and placeholder convention
@@ -537,7 +527,7 @@ Update the architecture diagram, import paths examples, and extension guide to r
 **Step 2: Update progress.txt**
 
 ```
-[2026-05-29] DAO 子目录重构：PostgreSQL/Redis/Neo4j/MinIO 子模块分离 [完成]
+[2026-05-29] DAO 子目录重构：PostgreSQL/Redis/MinIO 子模块分离 [完成]
 ```
 
 **Step 3: Commit**

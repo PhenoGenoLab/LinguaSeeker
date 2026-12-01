@@ -107,7 +107,7 @@ export function useKnowledgeGraph(
     }
     // No real data yet, or real data is empty, or it's a no-match error.
     // Show the demo graph so the canvas stays visually populated while the
-    // backend catches up (or while Neo4j gets seeded on a fresh environment).
+    // backend catches up (or while graph tables get seeded on a fresh environment).
     if (
       !data ||
       data.nodes.length === 0 ||

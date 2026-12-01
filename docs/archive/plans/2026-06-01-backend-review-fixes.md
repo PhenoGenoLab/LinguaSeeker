@@ -1910,19 +1910,19 @@ database/config/.env.*
 !database/config/.env.example
 ```
 
-**Step 2: Remove .env.neo4j from tracking**
+**Step 2: Remove the legacy graph DB env file from tracking**
 
 ```bash
-git rm --cached database/config/.env.neo4j
+git rm --cached database/config/.env.graph
 ```
 
 **Step 3: Commit**
 
 ```bash
 git add .gitignore
-git commit -m "chore: stop tracking database/config/.env.neo4j, tighten gitignore
+git commit -m "chore: stop tracking database/config/.env.graph, tighten gitignore
 
-.env.neo4j was tracked by git. Added precise ignore pattern that
+.env.graph was tracked by git. Added precise ignore pattern that
 covers .env and .env.* but explicitly preserves .env.example."
 ```
 

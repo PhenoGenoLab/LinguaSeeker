@@ -40,7 +40,7 @@
 | 目录 | 职责 | 禁止 import |
 |---|---|---|
 | `graph/` | LangGraph 拓扑、phase 适配、状态写入 | `agentscope`；旧 `src.agents.orchestrator/phase_*_adapter` 路径 |
-| `skills/` | AgentScope 子智能体、prompt、模型档位 | SQLAlchemy / Neo4j / asyncpg / psycopg / sqlite3 / `src.dao`；`src.pipeline.graph` |
+| `skills/` | AgentScope 子智能体、prompt、模型档位 | SQLAlchemy / PostgreSQL / asyncpg / psycopg / sqlite3 / `src.dao`；`src.pipeline.graph` |
 | `tools/` | 确定性能力、校验、落盘、事务 | `agentscope`；`src.pipeline.skills`、`src.pipeline.graph` |
 | `mcp/` | 外部服务协议适配 | `src.pipeline.skills`、`src.pipeline.tools` |
 | `contracts/` | 跨层 DTO | 业务逻辑与外部客户端 |

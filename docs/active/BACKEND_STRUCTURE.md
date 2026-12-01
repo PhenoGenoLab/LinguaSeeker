@@ -108,7 +108,6 @@ backend/
 │   │   ├── redis/
 │   │   │   ├── connection.py                           # Redis async client
 │   │   │   └── cache_repo.py                           # Cache operations
-│   │   ├── neo4j/                                      # Placeholder — future graph DB
 │   │   └── minio/                                      # Placeholder — future object storage
 │   └── utils/
 │       ├── logger.py                                   # Loguru logging config
@@ -551,7 +550,7 @@ tests/
 │   ├── source_fact_chain/
 │   ├── tools/           # Tests for core/tools/<agent> (need rust_io/agentscope)
 │   └── test_*.py        # Config, contracts, layer boundaries
-├── dao/                 # postgresql/ redis/ neo4j/
+├── dao/                 # postgresql/ redis/
 ├── integration/         # App startup, literature profile e2e
 ├── pipeline/            # Boundary tests, skills wiring, search service
 ├── runs/                # Runtime, persistence, stage adapters

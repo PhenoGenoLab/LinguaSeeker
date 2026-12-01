@@ -305,7 +305,7 @@ c6d1eaf7... phase_3_adapter.py
 | F10 mypy 4 处 | `classify_phase_error -> NoReturn`；`reconcile` 类型收窄；抽取候选 `or []` | `uvx --from mypy==2.4.1 mypy ...` 通过 |
 | F11 覆盖率 | 新增回归用例；CI 对 changed modules 设 85% 门槛（当前 89%） | CI `backend-test` |
 | F12 M5/M7 survivors | 源版本变化与多基因分组的回归测试分别杀死 M5、M7 | 见 F1/F4 |
-| F13 wiring 随机顺序失败 | 测试内 patch `_configure_lit_acquisition`、`build_neo4j_driver`、`Neo4jRepository`，隔离全局 SDK/Neo4j 构造 | `tests/api/test_wiring_config.py` 3 passed |
+| F13 wiring 随机顺序失败 | 测试内 patch `_configure_lit_acquisition` 与图仓库构造，隔离全局 SDK/图存储依赖 | `tests/api/test_wiring_config.py` 3 passed |
 
 验证命令（同一次运行）：
 

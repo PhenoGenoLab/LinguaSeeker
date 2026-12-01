@@ -104,7 +104,7 @@ docker compose -f deploy/backend/production/docker-compose.yml \
   up -d --build
 ```
 
-This starts the backend container. Postgres, Redis, and Neo4j are external containers (see `POSTGRES_HOST` / `REDIS_HOST` / `NEO4J_URI` in `.env`); the backend waits for them to be reachable before serving.
+This starts the backend container. Postgres and Redis are external containers (see `POSTGRES_HOST` / `REDIS_HOST` in `.env`); the backend waits for them to be reachable before serving.
 
 ### 6. Run database migrations
 

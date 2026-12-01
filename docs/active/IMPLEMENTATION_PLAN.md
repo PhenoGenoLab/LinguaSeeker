@@ -49,7 +49,7 @@ Acceptance criteria for each module task should verify that orchestration contai
 3. Entity Standardization & Evidence Matrix Persistence                                [IN PROGRESS]
 4. Frontend UI: AI Assistant, Task Board, Knowledge Base, Workspace, Settings, Export   [IN PROGRESS]
 P1: HPO autocomplete, NL-to-SQL, batch processing, resource monitoring, ACMG draft     [DEFERRED]
-P1/Future: Redis, Neo4j, MinIO, medical rating, fine-tuning loop                       [DEFERRED]
+P1/Future: Redis, MinIO, medical rating, fine-tuning loop                              [DEFERRED]
 ```
 
 ## 3. Detailed Implementation Plan
@@ -235,7 +235,7 @@ These can run concurrently once dependencies are satisfied:
 | 2.8 Reconciliation prompts *(planned)* | `src/domain/agent/prompts.py` | Add native-vs-translated comparison, dedupe, and conflict prompts |
 | 3.x Matchers | `src/domain/variant/`, `src/tools/external/` | ClinVar/ClinGen clients and normalizers |
 | Supervisor workflow | `src/agents/supervisor.py` | Enforce parse -> native_extract -> translate -> translated_extract -> *(reconcile: planned)* -> standardize -> matrix -> review/export order |
-| Infrastructure | `src/infrastructure/` | PostgreSQL patterns; Redis/Neo4j portions deferred |
+| Infrastructure | `src/infrastructure/` | PostgreSQL patterns; Redis portions deferred |
 
 ## 7. Verification Checkpoints
 
@@ -255,7 +255,6 @@ These are out of current MVP unless explicitly re-scoped:
 - Full ClinGen GDV scoring workflow as a product output.
 - Celery or distributed task queue.
 - Redis-backed task runtime/cache/fanout.
-- Neo4j production graph integration.
 - MinIO object storage.
 - Password reset and refresh-token flows.
 - Multi-user authentication and per-user access control (open-source: audit logs replace permissions).

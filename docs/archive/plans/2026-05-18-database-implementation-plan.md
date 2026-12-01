@@ -43,7 +43,7 @@
 - Use SQLAlchemy 2.0 style only.
 - Keep `raw_payload` JSONB validation in Pydantic, not in database CHECK constraints.
 - Treat JSONB columns as plain storage at the SQLAlchemy layer. FastAPI/Pydantic contracts must validate `raw_payload`, `active_payload`, `source_span`, and other JSONB shapes before DAO writes; do not bind Pydantic models to ORM JSONB fields with `TypeDecorator`.
-- Do not add pgvector or Neo4j implementation to MVP.
+- Do not add pgvector or graph-store implementation to MVP.
 - Do not build a token/session Redis subsystem yet.
 - Avoid bare `dict` return annotations in backend code.
 

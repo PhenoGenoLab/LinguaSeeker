@@ -25,7 +25,7 @@
 
 ### 0.1 一句话结论
 
-技术栈替换**可行**，但“每个节点都变成自主 AgentScope 智能体、ReMe 全面替换现有知识库”如果按字面执行，会把临床事实的产出交给非确定性组件，削弱现有证据链的确定性与可追溯性；建议采用**“LangGraph 定拓扑 + AgentScope 有界子智能体 + ReMe 记忆/文献知识层”**的组合，其中**术语库（HGNC/ClinVar/OMIM/HPO/ClinGen）与证据图（Neo4j）继续作为权威事实存储**，ReMe 承担子智能体的记忆、召回与文献知识沉淀。
+技术栈替换**可行**，但“每个节点都变成自主 AgentScope 智能体、ReMe 全面替换现有知识库”如果按字面执行，会把临床事实的产出交给非确定性组件，削弱现有证据链的确定性与可追溯性；建议采用**“LangGraph 定拓扑 + AgentScope 有界子智能体 + ReMe 记忆/文献知识层”**的组合，其中**术语库（HGNC/ClinVar/OMIM/HPO/ClinGen）与证据图（PostgreSQL）继续作为权威事实存储**，ReMe 承担子智能体的记忆、召回与文献知识沉淀。
 
 ### 0.2 五个事实判断
 
@@ -62,7 +62,7 @@ pipeline 领域层目录调整           →      按职责拆到 src/pipeline/{
 |---|---|
 | 核心替换（阶段 0–4：拓扑、AgentScope 运行时、四阶段 agent 化、ReMe 记忆接入） | **10.5–12.5 人周**（1–2 名熟悉该仓库的工程师；含 20% 缓冲为 12.5–15 人周） |
 | 目录迁移与 import 改写（r2 新增：`src/pipeline/{graph,skills,tools,mcp}`（原计划）） | 约 **1.5 人周**（56 个文件 `git mv`、56 个测试文件/153 行 import 改写、约 15 个 shim） |
-| 可选的知识库整体切换（Neo4j GraphRAG → ReMe，含数据迁移与 Phase 5 QA 改造） | 额外 **3–5 人周**，且不建议在本轮做 |
+| 可选的知识库整体切换（PostgreSQL GraphRAG → ReMe，含数据迁移与 Phase 5 QA 改造） | 额外 **3–5 人周**，且不建议在本轮做 |
 | 风险缓冲 | 上述基础上 +20%（影子运行、对照评测、回滚演练） |
 
 > 目录迁移的 1.5 人周已计入“核心替换”的 10.5–12.5 区间；若不做目录重构，核心部分仍为原估算 9–11 人周。
@@ -95,7 +95,7 @@ pipeline 领域层目录调整           →      按职责拆到 src/pipeline/{
 | 外层调度/持久化 | `backend/src/agents/{runner,dispatcher,state_persistence,processing_cache}.py`、`dao/postgresql/*`、`database/migrations/*` | **不可改**（属于外层服务） |
 | **领域层（本次替换对象）** | 现状：`backend/src/agents/{orchestrator,phase_1..4_adapter}.py` + `backend/src/core/{ingest_and_digitize_data,source_fact_chain,standardize_entities_and_align_knowledge}`；目标：按 `backend/src/pipeline/{graph,skills,tools,mcp,contracts}` 组织（见 §3.2） | **可改**（仅包布局与内部实现） |
 | 领域共享（不迁） | `backend/src/agents/contracts.py`（冻结契约）、`backend/src/core/{graph_rag,evidence_extraction,cross_lingual_translation,terminology_shared}` | 仅允许必要的 import 适配 |
-| 外部依赖 | LLM（OpenAI 兼容）、Embedding/Rerank、MinerU、lit-acquisition、Neo4j、PostgreSQL、Redis、Rust `net_io/files_io` | 接口保持不变 |
+| 外部依赖 | LLM（OpenAI 兼容）、Embedding/Rerank、MinerU、lit-acquisition、PostgreSQL、Redis、Rust `net_io/files_io` | 接口保持不变 |
 | 新增外部服务 | ReMe（知识库调用，HTTP/MCP） | 允许新增；不改动现有外层服务 |
 
 > 说明：`src/agents/runner.py`、`dispatcher.py`、`state_persistence.py` 虽然物理上位于 `agents/`，但它们是**外层契约的实现**（队列、租约、心跳、JSONB 快照）。迁移中把它们视为“不可改”，只允许在其内部实现细节上做兼容性调整。
@@ -195,7 +195,7 @@ flowchart TD
 |---|---|
 | Adapter | `Phase4Adapter.run`（`phase_4_adapter.py:54-168`） |
 | 领域服务 | `EntityStandardizationService.run_dual_result` |
-| 真实执行 | 读 Phase 3 的 `extraction_result.json` → 混合匹配（精确别名优先 → pgvector 语义召回 → rerank 阈值）→ 写 PG（标准实体/匹配/绑定/证据）→ 可选写 Neo4j 文献图 → ACMG 投影 |
+| 真实执行 | 读 Phase 3 的 `extraction_result.json` → 混合匹配（精确别名优先 → pgvector 语义召回 → rerank 阈值）→ 写 PG（标准实体/匹配/绑定/证据）→ 可选写 PostgreSQL 文献图 → ACMG 投影 |
 | 术语库 | HGNC / ClinVar / OMIM / HPO / ClinGen，PG 表 + `terminology_embeddings`（`Vector(1024)`，`models.py:514-542`） |
 | 输出 | `StandardizationOutput(match_count, standardized_count, ambiguous_count, unmapped_count)`；零候选 → `skip_phase_4_reason=no_candidates` |
 | AgentScope 化收益 | **低–中**：核心是确定性匹配与持久化；只有“歧义消解/跨语言疾病名兜底”适合 LLM 参与 |
@@ -247,7 +247,7 @@ PhaseStatus:    PENDING→RUNNING/SKIPPED/FAILED; RUNNING→COMPLETED/FAILED/SKI
 | 调用点 | 存储 | 用途 | 当前开关 |
 |---|---|---|---|
 | 术语匹配 | PostgreSQL 表 + `terminology_embeddings`（pgvector 1024 维）+ 外部 rerank | Phase 4 把基因/变异/疾病/表型映射到标准术语 | 始终启用 |
-| GraphRAG 上下文 | Neo4j（`:Gene/:Variant/:Disease/:Phenotype/:Evidence/:Document/:ProcessingRun`） | 证据抽取时注入子图上下文；Phase 4 写回文献图；Phase 5 QA 查询 | `graph_rag.enabled: false`（`config/defaults/main.yaml:128`），但 Phase 4 写图未受该开关约束（`standardize.../api.py:192`） |
+| GraphRAG 上下文 | PostgreSQL `graph_nodes` / `graph_edges`（Gene/Variant/Disease/Phenotype/Evidence/Document/ProcessingRun） | 证据抽取时注入子图上下文；Phase 4 写回文献图；Phase 5 QA 查询 | `graph_rag.enabled: false`（`config/defaults/main.yaml:128`），但 Phase 4 写图未受该开关约束（`standardize.../api.py:192`） |
 | 处理缓存 | Redis L1 + PG L2 | 相同内容哈希直接返回历史结果 | 可配置 |
 | 文献搜索/画像 | PG（`source_documents`、文献档案）+ 搜索索引 | 前端列表/检索 | 始终启用 |
 
@@ -327,7 +327,7 @@ flowchart TD
   subgraph KB["知识与记忆（领域层边界外）"]
     R["ReMe 服务（HTTP/MCP）<br/>Markdown + BM25/向量 + wikilink"]
     PG[("PostgreSQL 术语库 + 证据表")]
-    NEO[("Neo4j 证据图（保留）")]
+    NEO[("PostgreSQL 证据图（保留）")]
   end
   API --> RUN --> DB
   RUN --> GRAPH
@@ -362,7 +362,7 @@ flowchart TD
 | 目录 | 对应组件 | 只负责 | 明确不负责 |
 |---|---|---|---|
 | `graph/` | LangGraph `StateGraph` | 图拓扑、条件边、PHASE 模式入口、失败/`skip_phase_4` 短路、节点适配、节点级进度 | prompt、模型调用、业务规则、持久化 |
-| `skills/` | AgentScope `Agent` | 每个节点/阶段的 prompt、模型档位、工具白名单、结构化输出 schema、有界重试 | 直接写 PG/Neo4j/文件；最终业务校验；跨阶段状态 |
+| `skills/` | AgentScope `Agent` | 每个节点/阶段的 prompt、模型档位、工具白名单、结构化输出 schema、有界重试 | 直接写 PG/文件；最终业务校验；跨阶段状态 |
 | `tools/` | AgentScope `Toolkit` 函数 / 普通 Python 服务 | 确定性能力：外部 SDK 适配、解析、校验、匹配、投影、落盘、事务 | 自主决策、对话状态、prompt/LLM 调用 |
 | `mcp/` | MCP 客户端（备选 HTTP 客户端） | 外部服务协议：连接、鉴权、超时、重试、健康检查、降级 | 业务规则；权威数据存储；临床事实 |
 | `contracts/` | Pydantic / dataclass | 跨层共享的输入输出、错误、记忆 DTO | 业务逻辑 |
@@ -370,7 +370,7 @@ flowchart TD
 四条硬边界（由 import 边界测试保证）：
 
 1. `graph/` 不 import `agentscope`；只 import `src.agents.contracts`（冻结状态）、`skills/` 注册表与 `tools/` 的产物/契约函数；不写 prompt、不直接调模型。
-2. `skills/` 不直接 import SQLAlchemy / Neo4j 客户端；只 import 本 skill 的 `tools`、`mcp` 与 `pipeline/contracts`；不直接落盘。
+2. `skills/` 不直接 import SQLAlchemy 客户端；只 import 本 skill 的 `tools`、`mcp` 与 `pipeline/contracts`；不直接落盘。
 3. `tools/` 不 import `agentscope`；同一函数既可注册为 AgentScope tool，也可被领域代码/测试直接调用。
 4. `mcp/` 不 import `skills`/`tools`；只依赖 `contracts/` 与配置，保证外部服务故障时可整体禁用。
 
@@ -637,7 +637,7 @@ class AgentNode:
 - **结构化输出**：schema 直接复用现有契约（`AcquisitionOutput`、`ParseOutput`、`TranslationExtractionOutput`、`StandardizationOutput` 或阶段内部 schema）。AgentScope 内置结构化输出工具会强制校验并在失败时回喂错误重试；但**业务校验仍必须在领域代码里再跑一遍**（见 3.4.3）。
 - **工具**：把现有服务包成 AgentScope `Toolkit` 函数（docstring 自动生成 JSON schema），例如 `acquire_document(request_json) -> result_json`、`parse_pdf(path) -> paths`、`match_entities(payload) -> matches`。工具内部仍然调用原服务，**不复制业务逻辑**。
 - **模型接入**：`OpenAIChatModel(credential=OpenAICredential(base_url=cfg..., api_key=...), model=cfg.llm.model, stream=False)`。现有 `LLMPoolAdapter` 有**多 key 轮换**，AgentScope credential 是单 key；需要实现一个 `RotatingCredential`/自定义 model 包装，或在每次节点调用时按轮询选择 key。这是阶段 2 必须先解决的小适配点。
-- **禁用项**：v1 不使用 `GoalPipeline`/`TeamPipeline`（会形成第二套编排器），不使用 AgentScope 的 `service`/`workspace` 运行时，不使用 AgentScope 自带 RAG 知识库（知识层由 ReMe + 现有 PG/Neo4j 承担）。
+- **禁用项**：v1 不使用 `GoalPipeline`/`TeamPipeline`（会形成第二套编排器），不使用 AgentScope 的 `service`/`workspace` 运行时，不使用 AgentScope 自带 RAG 知识库（知识层由 ReMe + 现有 PG 承担）。
 - **超时/预算**：AgentScope `ReActConfig` 的迭代上限、模型层 `max_retries`、节点级 `asyncio.timeout` 三层要显式设定，且总和不得超过阶段级超时。
 
 #### 3.4.2 每个 phase 的 agent 映射
@@ -655,7 +655,7 @@ class AgentNode:
 
 1. **工具白名单**：每个 agent 只暴露本阶段工具，禁止通用 `python`/`shell`/`http` 工具（AgentScope 默认不启用，需显式不注册）。
 2. **输出守门**：所有模型输出必须经过现有校验器（`validate_reply_schema`、`candidate_to_fact`、`reconcile`、`locate_quote`、`db_ready_gate`）；校验失败时 agent 可收到结构化错误并重试一次，仍失败则该窗口/阶段按现有语义失败。
-3. **写权限**：agent 不直接写 PG/Neo4j/文件；写操作只通过工具函数，由工具在领域事务内完成。ReMe 写入是例外，但它是“记忆”，不参与临床事实。
+3. **写权限**：agent 不直接写 PG/文件；写操作只通过工具函数，由工具在领域事务内完成。ReMe 写入是例外，但它是“记忆”，不参与临床事实。
 
 ### 3.5 ReMe 外部知识服务设计（已确认作为外部服务）
 
@@ -665,7 +665,7 @@ class AgentNode:
 
 **已确认（需求方，2026-11-17）：ReMe 作为外部服务，用于知识库的调用**，不装进 backend 进程，也不计入“外层服务不动”的冻结范围。落地形态为独立进程/容器（单独 venv 或镜像），后端通过 HTTP（或 MCP）调用。
 
-> 该确认解决的是“ReMe 能不能作为新外部服务引入”；**不改变**术语库（PG/pgvector）与证据图（Neo4j）作为权威存储的定位（见 D1）。
+> 该确认解决的是“ReMe 能不能作为新外部服务引入”；**不改变**术语库（PG/pgvector）与证据图（PostgreSQL）作为权威存储的定位（见 D1）。
 
 理由（依赖实测，见 §4.4）：`reme-ai` 要求 `fastapi>=0.162.0`、`numpy>=2.5.4`（Py≥3.12），装进 backend 会把 FastAPI 0.136.3→0.163.1、numpy 2.3.5→2.5.5、openai 2.41→3.52、langchain-core 1.4.3→1.8.1 一并升级，直接冲击“外层不动”。独立服务让 ReMe 在自己的环境里用 `reme-ai[core]`（含 agentscope 2.0.11），与 backend 的 AgentScope 2.0.12 解耦。
 
@@ -688,7 +688,7 @@ reme service (独立 env/容器, reme-ai[core] 0.4.2.3, workspace 卷)
 | Phase 2 的 `output.md` + `metadata.json` | `auto_resource`（md/json 均支持） | 文献知识卡：标题、基因/变异/疾病、关键结论（带 `source_resource` 溯源） |
 | 每次 Phase 3 的 `chain_run.json` 摘要 | 领域层生成结构化摘要 → `auto_memory`（session_id=run_id） | 运行记忆：本次抽到哪些事实、哪些被拒/未核验，供后续 run 召回 |
 | 人工审核结论（Phase 5 feedback） | 领域层写卡片（frontmatter: reviewer/decision/date） | 程序性记忆：某类证据的接受/拒绝先例 |
-| 现有 Neo4j 证据图 | 一次性导出脚本：节点→卡片、关系→wikilink/frontmatter | 文献知识迁移（可选，阶段 5） |
+| 现有 PostgreSQL 证据图 | 一次性导出脚本：节点→卡片、关系→wikilink/frontmatter | 文献知识迁移（可选，阶段 5） |
 
 **明确不写入 ReMe 的内容**：原始事实的权威副本、术语表、逐条审计字段、任何需要事务/唯一约束的数据。
 
@@ -702,11 +702,11 @@ reme service (独立 env/容器, reme-ai[core] 0.4.2.3, workspace 卷)
 
 #### 3.5.4 数据迁移（仅当 D1 选择“知识库替换”）
 
-1. 导出 Neo4j：`MATCH (n)-[r]->(m) RETURN ...` → JSONL（节点/关系/来源文档/run）。
+1. 导出 PostgreSQL 图谱：从 `graph_nodes` / `graph_edges` 生成 JSONL（节点/关系/来源文档/run）。
 2. 卡片模板：一个基因/变异/疾病一个 `digest/wiki/<type>/<slug>.md`，frontmatter 保存 `source_document_id`、`processing_run_id`、`evidence_label`、`updated_at`；正文用 wikilink 表达关系。
 3. 幂等写入：按 `source_document_id + fact_id` 生成稳定 slug；重复导入覆盖而非追加。
 4. 校验：节点/关系计数对账；抽样 30 条做“图查询 vs ReMe 检索”结果对比；记录不可表达的关系（如带属性的边）作为已知损失。
-5. 回滚：Neo4j 保留只读双写期 ≥ 2 个迭代；ReMe 故障时 Phase 5 回退图查询。
+5. 回滚：PostgreSQL 图保留只读双写期 ≥ 2 个迭代；ReMe 故障时 Phase 5 回退图查询。
 
 ### 3.6 数据流与产物兼容
 
@@ -716,7 +716,7 @@ reme service (独立 env/容器, reme-ai[core] 0.4.2.3, workspace 卷)
 | `data/pipeline/<run>/phase_2/*` | ParseAgent 的工具（原服务） | Phase 3、渲染 | 路径/文件名不变 |
 | `phase_3/chain_run.json`、`*.jsonl`、`extraction_result.json`、`original.json`、`translated.json` | FactChainAgent 的工具（原 `write_outputs`） | Phase 4、证据检索、渲染、benchmark | 字段/行序/ID 规则不变 |
 | PG 术语/匹配/证据表 | StandardizeAgent 的工具（原 repository） | Phase 4 之后、ACMG 投影、前端 | 事务边界不变 |
-| Neo4j 证据图 | 工具（best-effort） | Phase 5 QA | 失败不阻塞 |
+| PostgreSQL 证据图 | 工具（best-effort） | Phase 5 QA | 失败不阻塞 |
 | ReMe workspace | ReMe 服务 | Agent 召回、Phase 5 QA（可选） | 可重建、可备份；不参与审计 |
 
 ---
@@ -756,7 +756,7 @@ reme service (独立 env/容器, reme-ai[core] 0.4.2.3, workspace 卷)
 | `PreciseTerminologyMatcher` / `CrossLingualDiseaseResolver` | `tools/terminology` | **tool** | 确定性查表/模糊匹配 |
 | `SimilarityTerminologyMatcher`（embedding+pgvector+rerank） | `tools/terminology` | **tool**（不单独建 agent；由 `StandardizeAgent` 调用） | 3 个外部依赖、阈值/边际策略、失败降级语义 |
 | `AcmgReadyProjector` | `tools/terminology` | tool 或 merge | 纯投影 |
-| `graph_rag`（Neo4j 读写、QA） | **不迁**：`src/core/graph_rag/` | Phase 4 best-effort 调用 | 与 Phase 5/chat/休眠模块共用，迁入会形成反向依赖 |
+| `graph_rag`（图读写、QA） | **不迁**：`src/core/graph_rag/` | Phase 4 best-effort 调用 | 与 Phase 5/chat/休眠模块共用，迁入会形成反向依赖 |
 | `evidence_extraction`（12k 行，18 节点，595 测试） | **不迁**（D7） | 生产未接线；若产品需要 166 字段，整体作为 1 个 `DeepExtractionAgent`，不要拆 18 个 | — |
 | `cross_lingual_translation`（5.3k 行，275 测试） | **不迁**（D7） | 全文翻译已被 fact-level presentation 取代；只抽 `estimate_tokens`/`detect_language` | — |
 | `FeedbackService.patch_evidence`（Phase 5） | **不迁**（图外） | 可独立为 HITL agent（后续） | 唯一人工改判点，需要审计链；不属于 pipeline 图 |
@@ -771,23 +771,23 @@ reme service (独立 env/容器, reme-ai[core] 0.4.2.3, workspace 卷)
 |---|---|---|---|
 | 术语精确匹配（HGNC/ClinVar/OMIM/HPO/ClinGen） | PG 表 + 别名优先级 + 唯一约束 | 无表/无唯一约束；Markdown 卡片 | ❌ 不能替代 |
 | 语义检索 | pgvector 1024 维 + rerank（top_k=10、阈值 0.7、margin 0.05） | BM25 + 可选向量（faiss/zvec）+ RRF；需注入 embedding | ⚠️ 可提供近似召回，但阈值/边际/维度需重建 |
-| 类型化图谱查询 | Neo4j Cypher（节点/关系/属性） | wikilink 图（frontmatter 存少量属性） | ⚠️ 只能表达“链接”，不能表达带属性关系与约束 |
+| 类型化图谱查询 | PostgreSQL 图查询（节点/关系/属性） | wikilink 图（frontmatter 存少量属性） | ⚠️ 只能表达“链接”，不能表达带属性关系与约束 |
 | 证据溯源/审计 | PG 行 + JSONL + fact_id + span | 卡片 frontmatter + line range；无事务 | ⚠️ 不能作为权威审计源 |
 | 文档接入 | MinerU→Markdown | `auto_resource` 支持 md/txt/json/jsonl/csv/yaml/html | ✅ Phase 2 产物可直接接入 |
 | 跨会话记忆 | 无 | 内建（daily/digest、auto_memory/auto_dream） | ✅ 新增能力 |
 | 多租户/权限 | PG + owner_user_id + 404 语义 | 无多租户，一个 workspace 一个 owner | ❌ 不能承载用户私有数据 |
-| 运维 | PG 备份、Neo4j 备份 | Markdown 目录 + 可重建索引 | ✅ 简单，但需文件备份策略 |
+| 运维 | PG 备份（含图表） | Markdown 目录 + 可重建索引 | ✅ 简单，但需文件备份策略 |
 
 #### 4.3.2 两种落地范围
 
 **范围 A（推荐，与已确认的“外部知识库服务”一致）：ReMe 作为“记忆/文献知识层”，不替换权威 KB**
 - 新增：ReMe 服务 + Phase 3 召回 + Phase 5 QA 的补充上下文。
-- 保留：PG 术语库、Neo4j 证据图、JSONL 审计产物。
+- 保留：PG 术语库、PostgreSQL 证据图、JSONL 审计产物。
 - 成本：**2–3 人周**（服务部署、卡片模板、召回评测、降级）。
 - 风险：低（不改变证据路径）。
 
 **范围 B（字面）：ReMe 替换现有知识库**
-- 需要：Neo4j 全量迁移到 Markdown 卡片；Phase 4 语义匹配改为 ReMe 检索（失去精确别名优先级与唯一约束）；Phase 5 QA 改为卡片检索；补充事务/审计的替代方案。
+- 需要：PostgreSQL 证据图全量迁移到 Markdown 卡片；Phase 4 语义匹配改为 ReMe 检索（失去精确别名优先级与唯一约束）；Phase 5 QA 改为卡片检索；补充事务/审计的替代方案。
 - 成本：**3–5 人周**迁移 + **2–3 人周** Phase 4/5 改造 + 持续的对账成本。
 - 风险：高（临床证据可追溯性、精确匹配回退、性能/一致性）。
 - 结论：**不建议在本轮做**；若一定要做，先做范围 A，用 2 个迭代验证召回质量，再决定是否切换。
@@ -795,7 +795,7 @@ reme service (独立 env/容器, reme-ai[core] 0.4.2.3, workspace 卷)
 #### 4.3.3 数据迁移方式（范围 B 时）
 
 见 §3.5.4（导出→卡片→幂等导入→对账→双写回滚）。关键难点：
-- Neo4j 关系上的属性（如 `evidence_label`、`source_span`）在 wikilink 中只能放进目标卡片 frontmatter，多来源同一关系会合并/丢失；
+- 图关系上的属性（如 `evidence_label`、`source_span`）在 wikilink 中只能放进目标卡片 frontmatter，多来源同一关系会合并/丢失；
 - 同一实体多别名（HGNC symbol/previous symbol、ClinVar 别名）在 Markdown 中需要显式 alias 列表，否则检索召回下降；
 - 删除/更正语义：文件系统没有事务，需“软删除 + 版本目录”。
 
@@ -813,7 +813,6 @@ langgraph==1.2.4      ✅ 保持不变
 langchain-core==1.4.3 ✅ 保持不变
 fastapi==0.136.3      ✅ 保持不变
 numpy==2.3.5          ✅ 保持不变
-neo4j==6.2.0          ✅ 保持不变
 pydantic==2.13.4      ✅ 保持不变
 openai==2.41.0        ✅ 保持不变
 certifi==2026.10.23   ⬆ 从 2026.5.20 升级（agentscope 要求 >=2026.10.19）
@@ -835,7 +834,7 @@ mcp==2.3.0            ➕ 新增
     requirements are unsatisfiable.
 ```
 
-不钉旧版本时，解析器给出的一体化升级集为：`fastapi 0.163.1`、`numpy 2.5.5`、`openai 3.52.0`、`langchain-core 1.8.1`、`pydantic 2.14.3`、`neo4j 6.4.1`、`certifi 2026.10.23`。这直接触碰“外层服务不动”，因此 **ReMe 应独立部署**。
+不钉旧版本时，解析器给出的一体化升级集为：`fastapi 0.163.1`、`numpy 2.5.5`、`openai 3.52.0`、`langchain-core 1.8.1`、`pydantic 2.14.3`、`certifi 2026.10.23`。这直接触碰“外层服务不动”，因此 **ReMe 应独立部署**。
 
 #### 4.4.3 结论三：`reme-ai[core]` 与 AgentScope 2.0.12 互斥（同环境）
 
@@ -847,7 +846,7 @@ mcp==2.3.0            ➕ 新增
 原因：`reme-ai` 的 `as` extra 钉 `agentscope[...]==2.0.11`，`core` 依赖 `as`；`hermes` extra 更旧（2.0.10）。可选路径：
 - **A**：backend 用 `agentscope==2.0.12`；ReMe 服务独立环境用 `reme-ai[core]`（内部 2.0.11）——推荐；
 - **B**：同环境 `agentscope==2.0.11` + `reme-ai[core]`——牺牲 AgentScope 一个补丁版本，换取“单环境”；
-- **C**：同环境 `agentscope[reme]==2.0.12` + 显式 `faiss-cpu`/`zvec`/`neo4j`——能装，但 `reme-ai` 仍会拉高 fastapi/numpy，等于回到结论二。
+- **C**：同环境 `agentscope[reme]==2.0.12` + 显式 `faiss-cpu`/`zvec`——能装，但 `reme-ai` 仍会拉高 fastapi/numpy，等于回到结论二。
 
 #### 4.4.4 其他版本事实
 
@@ -949,11 +948,11 @@ mcp==2.3.0            ➕ 新增
 
 | 项 | 内容 |
 |---|---|
-| 前提 | D1 明确选择“ReMe 替代 Neo4j/术语库”；阶段 4 的召回评测达标；Phase 5 产品确认可接受语义变化 |
-| 目录迁移 | 不新增目录；Neo4j → Markdown 迁移脚本放 `backend/scripts/`（或 `pipeline/mcp/reme/migrations/`，待定），不改变已定布局 |
-| 产出 | ① Neo4j → Markdown 卡片迁移脚本（幂等、可重跑、计数对账）；② Phase 4 语义匹配的 ReMe 适配（保留精确匹配作为第一层）；③ Phase 5 QA 检索切换 + 双写期；④ 回滚手册 |
+| 前提 | D1 明确选择“ReMe 替代图存储/术语库”；阶段 4 的召回评测达标；Phase 5 产品确认可接受语义变化 |
+| 目录迁移 | 不新增目录；PostgreSQL 图 → Markdown 迁移脚本放 `backend/scripts/`（或 `pipeline/mcp/reme/migrations/`，待定），不改变已定布局 |
+| 产出 | ① PostgreSQL 图 → Markdown 卡片迁移脚本（幂等、可重跑、计数对账）；② Phase 4 语义匹配的 ReMe 适配（保留精确匹配作为第一层）；③ Phase 5 QA 检索切换 + 双写期；④ 回滚手册 |
 | 验证 | ① 节点/关系计数与抽样一致；② QA 评测集上答案质量不低于基线；③ 术语精确匹配零回退（精确层不动）；④ 双写期数据一致性对账 |
-| 回滚 | Neo4j 保留只读 ≥2 个迭代；开关切回图查询 |
+| 回滚 | PostgreSQL 图保留只读 ≥2 个迭代；开关切回图查询 |
 | 退出条件 | 评测达标 + 产品签字 + 运维接受文件型存储 |
 
 ### 阶段依赖与关键路径
@@ -1027,8 +1026,8 @@ mcp==2.3.0            ➕ 新增
 
 | 选项 | 内容 | 成本 | 风险 | 推荐 |
 |---|---|---|---|---|
-| A | **记忆/文献知识层**：ReMe 存运行记忆、文献卡片、审核先例；术语库（PG）与证据图（Neo4j）继续权威 | 2–3 人周 | 低 | ✅ |
-| B | **整体替换**：Neo4j 图 + 术语语义匹配都迁到 ReMe | +3–5 人周迁移 + 2–3 人周改造 | 高（精确匹配、审计、事务） | ❌ |
+| A | **记忆/文献知识层**：ReMe 存运行记忆、文献卡片、审核先例；术语库（PG）与证据图（PostgreSQL）继续权威 | 2–3 人周 | 低 | ✅ |
+| B | **整体替换**：PostgreSQL 图 + 术语语义匹配都迁到 ReMe | +3–5 人周迁移 + 2–3 人周改造 | 高（精确匹配、审计、事务） | ❌ |
 
 **推荐 A**。若选 B，必须先完成阶段 4 的召回评测，并提供“精确匹配零回退”的证明。
 
@@ -1107,7 +1106,7 @@ mcp==2.3.0            ➕ 新增
 
 1. **skills 与 tools 的边界**：§3.2.1 的口径是“需要 prompt/模型调用 → `skills/`，纯确定性 → `tools/`”。灰区是 Phase 1/2 中**不使用 LLM 的 agent**：推荐仍保留为 skill（统一运行时、观测与未来扩展），但也可以降级为“graph 节点直接调 tool、不建 AgentScope agent”。需确认是否接受“无 LLM 的 skill”。
 2. **MCP 配置存放位置**：推荐非敏感拓扑（`transport`/`url`/`timeout_ms`/`workspace`）放 `deploy/backend/config/defaults/main.yaml` 的 `pipeline.mcp.reme.*`，密钥（token）放 `deploy/backend/config/vault/<env>.yaml`，部署端口/卷放 `deploy/backend/<env>/`；备选是单独 `deploy/backend/config/mcp/*.yaml`。需确认采用“应用配置 + vault”模式，避免 MCP 配置分裂。
-3. **外部知识服务是否统一收口到 `mcp/`**：本轮 `graph_rag` 不迁（它不是 MCP，且有 Phase 5/chat 调用方）；若未来 Neo4j/ReMe 都统一为 MCP 服务，再单独立项。
+3. **外部知识服务是否统一收口到 `mcp/`**：本轮 `graph_rag` 不迁（它不是 MCP，且有 Phase 5/chat 调用方）；若未来图存储/ReMe 都统一为 MCP 服务，再单独立项。
 4. **`AGENTS.md` 映射更新**：`src/pipeline/` 是 pipeline 专属例外，阶段 1 需同步更新 AGENTS §2.1 的后端映射（单独 docs PR，不在本次修订内）。
 5. **测试目录是否镜像源码**：本轮只改 import、不移动测试；终态是否把 `tests/core/<feature>` 迁到 `tests/pipeline/*`，可后续决定。
 6. **shim 生命周期**：建议保留一个发布周期；需与团队发布节奏对齐后确认。

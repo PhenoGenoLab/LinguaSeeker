@@ -1,5 +1,5 @@
 # ── Dev 数据库（Postgres/pgvector + Redis）已统一到 06_Docker ───────────────
-# Neo4j 已从应用移除（图数据改为 PostgreSQL graph_nodes/graph_edges）。
+# 独立图数据库已从应用移除（图数据改为 PostgreSQL graph_nodes/graph_edges）。
 # 真正的定义在：
 #   /data/yangzs/Projects/06_Docker/database/docker-compose.yml   (compose 项目 database)
 # 凭据在：

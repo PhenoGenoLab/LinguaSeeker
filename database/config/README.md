@@ -1,6 +1,6 @@
 # database/config
 
-> Lingua Seeker 数据库基础设施的配置文件：PostgreSQL、Redis 和 Qdrant（知识图谱已迁移到 PostgreSQL，不再使用 Neo4j）。
+> Lingua Seeker 数据库基础设施的配置文件：PostgreSQL、Redis 和 Qdrant（知识图谱存放在 PostgreSQL `graph_nodes` / `graph_edges`）。
 
 ## 概述
 

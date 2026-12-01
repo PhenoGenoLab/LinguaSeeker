@@ -23,7 +23,7 @@
 | Vector Search | pgvector | — | Entity fuzzy matching and feedback dataset retrieval |
 | Database | PostgreSQL | 16 | Current MVP primary store |
 | Task Runtime State | In-memory | — | Pending/running task status in MVP |
-| Graph DB | Neo4j | 5.x | Placeholder; future knowledge graph exploration |
+| Graph Store | PostgreSQL | 18 | `graph_nodes` / `graph_edges` tables; no separate graph service |
 | Cache/Queue | Redis | 8.0 | Used for caching; future distributed runtime |
 | Storage | Local filesystem | — | Current document/result storage |
 | Object Storage | MinIO | — | Placeholder; deferred production storage option |
@@ -214,7 +214,7 @@ backend/
 │   │   ├── redis/                                          #   Redis cache layer
 │   │   │   ├── connection.py
 │   │   │   └── cache_repo.py
-│   │   ├── neo4j/                                          #   Neo4j (placeholder)
+│   │   ├── postgresql/graph_repository.py                  #   Knowledge graph tables
 │   │   └── minio/                                          #   MinIO (placeholder)
 │   └── utils/                                              # Shared utilities
 │       ├── logger.py                                       #   loguru setup
@@ -461,7 +461,7 @@ services:
   redis:       # Redis 8.0 Alpine, port 6379
 ```
 
-Environment variables are passed directly via docker-compose `environment` block for `DATABASE_URL`, `REDIS_URL`, `POSTGRES_*`, and `REDIS_*`. Neo4j, MinIO, and inference services are optional/future integrations unless explicitly enabled.
+Environment variables are passed directly via docker-compose `environment` block for `DATABASE_URL`, `REDIS_URL`, `POSTGRES_*`, and `REDIS_*`. MinIO and inference services are optional/future integrations unless explicitly enabled.
 
 ### 6.2 Configuration Domains
 
@@ -483,7 +483,6 @@ NETWORK_*              # Network/proxy settings
 Legacy/optional prefixes that may exist but are not primary:
 
 ```text
-NEO4J_*                # Future Neo4j knowledge graph
 MINIO_*                # Future object storage
 ```
 
@@ -514,5 +513,5 @@ uv run python -c "import rust_io.net, rust_io.files"
 | `src/agents/parsing/translation_tool.py` | Phase 2 translation | Terminology/structure/draft/review pipeline between extraction passes |
 | `src/domain/agent/prompts.py` | Phase 2 prompts | Native extraction, translated extraction prompts; cross-track reconciliation prompts (planned) |
 | `src/domain/variant/` | Phase 3 standardization | ClinVar/ClinGen clients and normalizers |
-| `src/infrastructure/` | DAO layer | PostgreSQL patterns; Redis/Neo4j deferred |
+| `src/infrastructure/` | DAO layer | PostgreSQL patterns; Redis deferred |
 | `src/tools/external/` | Public DB integrations | External database tooling |

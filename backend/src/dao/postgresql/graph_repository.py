@@ -493,7 +493,7 @@ def _collapse_evidence_rows(records: Sequence[Mapping[str, Any]]) -> SubgraphCon
 
 
 def _node_params(node: LiteratureGraphNode) -> dict[str, Any]:
-    """Build one upsert row, mirroring the former Neo4j node parameter shape."""
+    """Build one upsert row, mirroring the graph node parameter shape."""
     properties = _sanitize(node.properties)
     properties.setdefault("display_name", node.display_name)
     aliases = properties.get("aliases")
