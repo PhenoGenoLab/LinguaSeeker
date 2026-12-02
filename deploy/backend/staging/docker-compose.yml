@@ -1,5 +1,5 @@
 # ============================================================================
-# Staging — FastAPI only. Postgres, Redis, and Neo4j are external containers.
+# Staging — FastAPI only. Postgres and Redis are external containers.
 # ============================================================================
 # Mirrors production structure for pre-release validation.
 #
@@ -12,7 +12,7 @@
 #                  up -d
 #
 # Required env vars (set in .env or export):
-#   POSTGRES_HOST, POSTGRES_PASSWORD, REDIS_HOST, NEO4J_URI, NEO4J_PASSWORD,
+#   POSTGRES_HOST, POSTGRES_PASSWORD, REDIS_HOST,
 #   API_KEY, CORS_ORIGINS, EMBEDDING_BASE_URL, RERANK_BASE_URL,
 #   FAST_LLM_BASE_URL, REASONING_LLM_BASE_URL
 #
@@ -51,11 +51,6 @@ services:
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_DB: ${REDIS_DB:-0}
-      # -- Neo4j (external container) --
-      NEO4J_URI: ${NEO4J_URI:?NEO4J_URI must point to the external Neo4j container}
-      NEO4J_USER: ${NEO4J_USER:-neo4j}
-      NEO4J_PASSWORD: ${NEO4J_PASSWORD:?NEO4J_PASSWORD is required}
-      NEO4J_DATABASE: ${NEO4J_DATABASE:-neo4j}
       # -- Inference / LLM endpoints (point at GPU host) --
       EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL}
       EMBEDDING_API_STYLE: ${EMBEDDING_API_STYLE:-openai}
