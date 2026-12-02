@@ -47,6 +47,33 @@ docker compose -f deploy/backend/production/docker-compose.yml up -d
 
 前端构建按 Vite mode 选择 env 目录：`development` → `deploy/frontend/dev`，`production`/`staging` → `deploy/frontend/production`。
 
+## 离线部署（推荐，不走 Docker Hub）
+
+本地与云端都优先 `docker compose`（v2）；云端无 v2 插件时脚本自动回退 `docker-compose`（v1）。
+所有目标从本地仓库执行，经 SSH 到 `SSH_HOST`（默认 `npd`），远程步骤会 `sudo` 提示密码。
+
+```bash
+# 1) 同步 compose / 生产 YAML（默认不覆盖 .env 与 vault，密钥以服务器为准）
+make deploy-config
+
+# 2) 全量离线镜像：本地 delta 构建 → gzip → rsync → docker load → tag latest
+make deploy-image TAG=20261202
+
+# 3) 或增量热修：只传变更文件并 commit 进镜像，秒级完成
+make deploy-hotfix FILES="backend/src/dao/postgresql/graph_repository.py"
+
+# 4) 启动 / 重启并等待 /health
+make deploy-restart
+
+# 5) 重建图数据（术语 seed 前台 + 文献 backfill 后台）
+make deploy-graph
+
+# 6) 验收（本地 health、公网 health、MECP2 图接口）
+make deploy-verify
+```
+
+可选环境变量：`SSH_HOST`、`DEPLOY_ROOT`、`IMAGE`、`TAG`、`BASE_IMAGE`、`FORCE_ENV=1`（强制上传 `.env`，会覆盖服务器凭据）、`DRY_RUN=1`（只打印命令）。
+
 ## 配置与密钥
 
 | 环境 | compose | 配置 / 密钥 |
