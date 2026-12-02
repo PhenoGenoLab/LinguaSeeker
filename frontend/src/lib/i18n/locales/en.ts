@@ -1,4 +1,6 @@
 const en = {
+  "workspace.retry": "Retry",
+
   // ── Navigation ──
   "nav.chat": "Chat",
   "nav.tasks": "Tasks",
@@ -14,6 +16,7 @@ const en = {
 
   // ── Pipeline page ──
   "pipeline.title": "Task Pipeline",
+  "pipeline.filter.label": "Run status",
   "pipeline.filter.all": "All",
   "pipeline.filter.running": "Running",
   "pipeline.filter.pending": "Pending",
@@ -23,10 +26,10 @@ const en = {
   "pipeline.upload.dragText": "Click or drag a PDF file to this area",
   "pipeline.upload.hint": "Supports single PDF upload",
   "pipeline.search.title": "Online Search",
-  "pipeline.search.queryPlaceholder":
-    "Search query (e.g. BRCA1 pathogenic variant)",
-  "pipeline.search.identifiersPlaceholder":
-    "Identifiers — one per line (PMID, DOI, or URL)",
+  "pipeline.search.queryLabel": "Search query",
+  "pipeline.search.queryPlaceholder": "e.g. BRCA1 pathogenic variant",
+  "pipeline.search.identifiersLabel": "Identifiers: one PMID, DOI, or URL per line",
+  "pipeline.search.identifiersPlaceholder": "e.g. 28499369",
   "pipeline.submit": "Submit",
   "pipeline.cancel": "Cancel",
   "pipeline.newTask": "New Task",
@@ -70,7 +73,6 @@ const en = {
   "pipeline.queue.syncing": "Syncing…",
   "pipeline.queue.live": "Live",
   "pipeline.queue.close": "Close task queue",
-  "pipeline.queue.dropHint": "Drop a PDF above to start a new pipeline",
   "pipeline.queue.loadError": "Unable to load pipelines",
   "pipeline.queue.loadErrorHint": "Check the backend connection and try again",
 
@@ -116,19 +118,18 @@ const en = {
   "pipeline.history.loadingAria": "Loading runs",
   "pipeline.history.noMatch": "No matching runs",
   "pipeline.history.noRuns": "No runs yet",
-  "pipeline.history.filterEmpty": 'No runs with status "{status}"',
+  "pipeline.history.filterEmpty": "Try a different search or status filter.",
   "pipeline.history.chatLink": "Supervisor",
-  "pipeline.history.guidance":
-    "Start a pipeline from Supervisor or upload a PDF to begin processing literature.",
+  "pipeline.history.guidance": "Upload a PDF to start, or open",
   "pipeline.history.loadError": "Failed to load runs",
   "pipeline.history.loadErrorHint":
     "We could not reach the pipeline service. Check that the backend is running.",
-  "pipeline.history.retry": "Retry",
 
   // ── Pipeline — PipelineStatusView ──
   "pipeline.status.title": "Pipeline Status",
   "pipeline.status.loading": "Loading",
   "pipeline.status.connecting": "Connecting to pipeline service…",
+  "pipeline.status.loadError": "Couldn’t load run status",
   "pipeline.status.errorPrefix": "Pipeline failed:",
   "pipeline.status.phaseFailed": "Phase {phase} failed:",
   "pipeline.status.runLabel": "Run",
@@ -245,6 +246,7 @@ const en = {
 
   // ── Evidence Search — Form ──
   "evidence.search.heading": "Literature Evidence Search",
+  "evidence.search.loadError": "Couldn’t load literature evidence",
   "evidence.search.description":
     "Search by gene, variant, disease, or PMID to find literature evidence.",
   "evidence.search.btn": "Search",
@@ -412,9 +414,11 @@ const en = {
   "evidenceDb.class.benign": "Benign",
   "evidenceDb.class.all": "All",
   "evidenceDb.filters.title": "Filters",
+  "evidenceDb.summary.title": "Database summary",
   "evidenceDb.searchGenePh": "Search by gene or variant…",
   "evidenceDb.filterDiseasePh": "Filter by disease…",
   "evidenceDb.language.label": "Source language",
+  "evidenceDb.language.shortLabel": "Language",
   "evidenceDb.language.en": "English",
   "evidenceDb.language.zh": "Chinese",
   "evidenceDb.language.ja": "Japanese",
@@ -429,13 +433,19 @@ const en = {
   "evidenceDb.summary.variants": "variants",
   "evidenceDb.summary.groups": "groups",
   "evidenceDb.summary.sources": "sources",
-  "evidenceDb.summary.avg": "avg",
+  "evidenceDb.summary.avg": "avg confidence",
   "evidenceDb.columns": "Columns",
-  "evidenceDb.loadError": "Failed to load variant data. Please try again.",
+  "evidenceDb.loadError": "Couldn’t load variants",
+  "evidenceDb.loadErrorHint": "Retry to load results with your current filters.",
+  "evidenceDb.loading": "Loading variants",
   "evidenceDb.empty.noVariants": "No variants found",
   "evidenceDb.empty.adjustFilters": "Try adjusting your search filters",
-  "evidenceDb.variantsFound": "variant(s) found",
+  "evidenceDb.empty.noData": "Variants appear here after evidence is extracted.",
+  "evidenceDb.variantFound": "variant found",
+  "evidenceDb.variantsFound": "variants found",
   "evidenceDb.pageInfo": "Page {current} of {total}",
+  "evidenceDb.prevPage": "Previous page",
+  "evidenceDb.nextPage": "Next page",
   "evidenceDb.jumpToPage": "Jump to page",
   "evidenceDb.listGene": "Gene",
   "evidenceDb.listVariant": "Variant",
@@ -463,6 +473,8 @@ const en = {
     "Most recent evidence timestamp for this variant row.",
   "evidenceDb.statGroups": "groups",
   "evidenceDb.statRefs": "refs",
+  "evidenceDb.statGroup": "group",
+  "evidenceDb.statRef": "ref",
   "evidenceDb.unknownGene": "Unknown Gene",
   "evidenceDb.unknownVariant": "Unknown Variant",
   "evidenceDb.noClass": "No classification",
@@ -626,6 +638,9 @@ const en = {
   "audit.pipelineEvents.apply": "Apply",
   "audit.pipelineEvents.count": "{count} event(s)",
   "audit.pipelineEvents.empty": "No pipeline events matched the filters",
+  "audit.pipelineEvents.loading": "Loading pipeline events…",
+  "audit.pipelineEvents.loadError": "Couldn’t load pipeline events",
+  "audit.pipelineEvents.kind.label": "Event type",
   "audit.pipelineEvents.prompt": "Prompt",
   "audit.pipelineEvents.hash": "Source hash",
   "audit.pipelineEvents.artifacts": "{count} artifact(s)",
@@ -644,6 +659,7 @@ const en = {
   "audit.filter.corrected": "Corrected",
   "audit.filter.rejected": "Rejected",
   "audit.searchPh": "Search evidence ID, field, reason…",
+  "audit.filter.label": "Review status",
   "audit.showing": "Showing {count} of {total}",
   "audit.reviewEvidence": "Review Evidence",
 
@@ -657,6 +673,8 @@ const en = {
   "audit.statusOnly": "status only",
   "audit.events": "{count} events",
   "audit.noEvents": "No audit events found.",
+  "audit.loading": "Loading review events…",
+  "audit.loadError": "Couldn’t load review events",
   "audit.col.reviewer": "Reviewer",
   "audit.col.actions": "Actions",
   "audit.action.approve": "Approve",
@@ -1026,8 +1044,7 @@ const en = {
   // ── GraphRAG ──
   "nav.graphRag": "Knowledge Graph",
   "graphRag.title": "Knowledge Graph",
-  "graphRag.description":
-    "Ask natural-language questions against the knowledge graph built from terminology baselines and literature evidence.",
+  "graphRag.description": "Explore relationships among genes, variants, diseases, and phenotypes.",
   "graphRag.questionLabel": "Question",
   "graphRag.questionPlaceholder":
     "e.g. What diseases are associated with the COL2A1 gene?",
@@ -1052,9 +1069,9 @@ const en = {
   "graphRag.geneLabel": "Gene",
   "graphRag.genePlaceholder": "e.g. COL2A1",
   "graphRag.diseaseLabel": "Disease",
-  "graphRag.diseasePlaceholder": "e.g. Stickler syndrome",
+  "graphRag.diseasePlaceholder": "e.g. Stickler",
   "graphRag.variantLabel": "Variant (HGVS p.)",
-  "graphRag.variantPlaceholder": "e.g. p.Gly triple substitution",
+  "graphRag.variantPlaceholder": "e.g. p.Gly12Asp",
   "graphRag.phenotypeLabel": "Phenotype",
   "graphRag.phenotypePlaceholder": "e.g. hearing loss",
   "graphRag.exploreButton": "Explore",
@@ -1065,7 +1082,9 @@ const en = {
   "graphRag.exampleHint":
     "Showing an example graph for {gene}. Search any entity above to explore your own.",
   "graphRag.demoBadge": "Demo data",
-  "graphRag.demoHint": "Sample graph shown while loading or when the backend graph is empty. Real data replaces it automatically.",
+  "graphRag.demoHint": "This sample graph is not a result for your search.",
+  "graphRag.legendNodes": "Node types",
+  "graphRag.legendEdges": "Relationships",
   "graphRag.detailTitle": "Entity details",
   "graphRag.detailType": "Type",
   "graphRag.detailName": "Name",

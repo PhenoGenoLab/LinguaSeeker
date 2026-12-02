@@ -18,6 +18,7 @@ ui/
 ├── PageTransition.tsx    # 页面切换动画（AnimatedOutlet）
 ├── Skeleton.tsx          # 骨架屏加载占位
 ├── Spinner.tsx           # 旋转加载指示器
+├── WorkspaceState.tsx   # 加载、空结果、可恢复错误
 ├── ThemeToggle.tsx       # 主题切换按钮（亮/暗）
 ├── UserGuide.tsx         # 新手引导（Ant Design Tour）
 └── README.md
@@ -78,6 +79,18 @@ React 错误边界，捕获子组件渲染错误。
 SVG 旋转加载指示器。
 
 - **Props**: `size?` (sm: 16px / md: 24px / lg: 40px)
+
+### `WorkspaceState`
+
+跨页面复用的加载、空结果和错误反馈。`kind` 决定外观与播报方式；业务页面提供本地化的 `title`、可选 `description` 和操作 `action`，自行管理重试和筛选状态。已有数据在后台刷新时应继续展示，不用加载提示替换。
+
+```tsx
+<WorkspaceState
+  kind="error"
+  title={t("audit.loadError")}
+  action={<Button type="primary" onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+/>
+```
 
 ### `Badge`
 

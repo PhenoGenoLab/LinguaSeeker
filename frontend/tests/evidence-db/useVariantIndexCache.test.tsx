@@ -10,8 +10,9 @@ import {
   readCachedVariantIndex,
 } from "@/features/evidence-db/services/variantDb";
 
-vi.mock("@/features/auth/hooks/useAuthAccount", () => ({
-  useAccountCacheScope: () => ({ isReady: true, scope: "public" }),
+vi.mock("@/features/auth/hooks/useAuthAccount", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useAccountCacheScope: () => ({ error: null, isReady: true, scope: "public" }),
 }));
 
 vi.mock("@/features/evidence-db/services/variantDb", () => ({

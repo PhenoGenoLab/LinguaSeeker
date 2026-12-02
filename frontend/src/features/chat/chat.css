@@ -1,14 +1,171 @@
-/* ── Chat feature styles ── */
-/* Extracted from globals.css: WelcomeBlock, ChatView, ChatMarkdown,
-   ThinkingIndicator, streaming cursor, and their dark-mode overrides. */
+/* ── Chat workspace ── */
+.chat-route {
+  height: calc(100dvh - var(--shell-header-height) - var(--shell-bottom-space));
+}
 
-/* ── WelcomeBlock ── */
-.cv-suggestion-list {
+.chat-workspace {
+  --cv-gutter: 20px;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-deco);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-workspace .cv-toolbar {
+  flex: none;
+  min-height: 60px;
+  padding-inline: var(--cv-gutter);
+}
+
+.cv-toolbar .cv-route-title {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.cv-toolbar-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.cv-toolbar .cv-conv-toggle {
+  width: 36px;
+  padding: 0;
+}
+
+.cv-toolbar .cv-tq-btn {
+  padding-inline: 12px;
+}
+
+.cv-toolbar .cv-panel-toggle:is([aria-expanded="true"], [aria-pressed="true"]) {
+  border-color: var(--color-primary-200);
+  background-color: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+.cv-session-label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cv-body {
+  display: grid;
+  grid-template:
+    "stream" minmax(0, 1fr)
+    "composer" auto / minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.cv-body[data-pinned-panels="true"] {
+  grid-template:
+    "conversations stream queue" minmax(0, 1fr)
+    "conversations composer queue" auto / auto minmax(0, 1fr) auto;
+}
+
+.cv-stream {
+  grid-area: stream;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chat-workspace .cv-stream .ant-bubble-list-scroll-content {
+  padding-inline: var(--cv-gutter);
+}
+
+.cv-composer {
+  display: flex;
+  grid-area: composer;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px var(--cv-gutter);
+  border-top: 1px solid var(--color-border);
+}
+
+.chat-conv-list:not([hidden]) {
+  display: flex;
+  grid-area: conversations;
+  flex-direction: column;
+  width: 240px;
+  min-height: 0;
   background: var(--color-surface);
+  border-inline-end: 1px solid var(--color-border);
+}
+
+.cv-conv-actions {
+  padding: 12px var(--cv-gutter) 0;
+}
+
+.cv-conv-actions .ls-pill {
+  width: 100%;
+}
+
+.chat-conv-list .cv-conversations {
+  min-height: 0;
+  padding: 12px var(--cv-gutter);
+  overflow-y: auto;
+}
+
+.chat-conv-list .cv-conversations .ant-conversations-item {
+  border-radius: var(--radius-deco);
+}
+
+.chat-conv-list .cv-conversations .ant-conversations-item-active {
+  background: var(--color-primary-50);
+}
+
+.chat-conv-list .cv-conversations .ant-conversations-item-active .ant-conversations-label {
+  color: var(--color-primary-700);
+}
+
+.cv-body > .chat-queue-panel {
+  grid-area: queue;
+  min-height: 0;
+}
+
+/* Overlays share only the transcript row, so the toolbar and composer remain usable. */
+.cv-body:not([data-pinned-panels="true"]) > :is(.chat-conv-list, .chat-queue-panel) {
+  grid-area: stream;
+  z-index: 1;
+  max-width: 100%;
+  box-shadow: var(--shadow-light);
+}
+
+.cv-body:not([data-pinned-panels="true"]) > .chat-conv-list {
+  justify-self: start;
+}
+
+.cv-body:not([data-pinned-panels="true"]) > .chat-queue-panel {
+  justify-self: end;
+}
+
+@media (max-width: 640px) {
+  .chat-workspace {
+    --cv-gutter: 12px;
+  }
+}
+
+/* ── WelcomeBlock ── */
+.cv-welcome {
+  display: grid;
+  gap: 12px;
+  max-width: 640px;
+  margin-inline: auto;
+  padding-block: var(--cv-gutter);
+}
+
+.cv-welcome .cv-suggestion-list {
+  border-radius: var(--radius-deco);
   overflow: hidden;
 }
 
@@ -20,7 +177,7 @@
   border: 0;
   border-bottom: 1px solid var(--color-border);
   background: transparent;
-  padding: 12px 16px;
+  padding: 10px var(--cv-gutter);
   text-align: left;
   cursor: pointer;
   transition: background-color 150ms ease-out;
@@ -50,6 +207,12 @@
   color: var(--color-text-muted);
 }
 
+.cv-suggestion-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .cv-suggestion-title {
   display: block;
   font-size: 14px;
@@ -60,70 +223,20 @@
 
 .cv-suggestion-desc {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 12px;
   line-height: 16px;
   color: var(--color-text-muted);
 }
 
-/* ── ChatView ── */
-.cv-tq-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
-  padding: 0 10px;
+.cv-welcome-disclaimer {
+  margin: 0;
+  color: var(--color-text-muted);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: var(--tracking-cn);
-  transition:
-    color 150ms ease-out,
-    background-color 150ms ease-out,
-    border-color 150ms ease-out;
-  background: none;
-  cursor: pointer;
-}
-.cv-tq-btn:hover {
-  background-color: var(--color-bg-muted);
-  border-color: var(--color-border-strong);
-}
-.cv-tq-btn:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  line-height: 18px;
+  text-wrap: pretty;
 }
 
-.cv-conv-toggle {
-  align-self: center;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 48px;
-  border: none;
-  border-left: 1px solid var(--color-border);
-  border-radius: 6px;
-  background-color: var(--color-surface);
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  padding: 0;
-  transition: color 150ms, background-color 150ms;
-}
-.cv-conv-toggle[data-collapsed="true"] {
-  border-left: none;
-}
-.cv-conv-toggle:hover {
-  color: var(--color-primary);
-  background-color: var(--color-bg-muted);
-}
-.cv-conv-toggle:focus-visible {
-  outline: 2px solid var(--color-primary-600, #0891b2);
-  outline-offset: 2px;
-}
+/* ── Follow-up suggestions ── */
 
 .cv-followups {
   display: flex;
@@ -133,7 +246,6 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  padding: 0 16px;
   -ms-overflow-style: none;
 }
 .cv-followups::-webkit-scrollbar {
@@ -164,8 +276,8 @@
   color: var(--color-text);
 }
 .cv-followup-chip:focus-visible {
-  outline: 2px solid var(--color-primary-600, #0891b2);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 .cv-followup-chip:disabled {
   cursor: not-allowed;
@@ -221,9 +333,6 @@
 }
 
 /* ── Dark mode overrides ── */
-[data-theme="dark"] .cv-tq-btn {
-  color: var(--color-text-secondary);
-}
 [data-theme="dark"] .cv-followup-chip {
   background-color: var(--color-surface);
 }
@@ -232,36 +341,4 @@
 }
 [data-theme="dark"] .chat-markdown-list li::marker {
   color: var(--color-text-muted);
-}
-
-/* Task queue becomes an overlay on narrow screens instead of squeezing chat. */
-@media (max-width: 1023px) {
-  .chat-queue-panel {
-    position: fixed;
-    top: 64px;
-    right: 0;
-    bottom: 0;
-    z-index: 1100;
-    max-width: calc(100vw - 24px);
-    border-radius: var(--radius-card) 0 0 var(--radius-card);
-    box-shadow: var(--shadow-light);
-  }
-}
-
-/* Conversation list is an overlay on narrow screens, not a 240px squeeze. */
-@media (max-width: 1023px) {
-  .chat-conv-list {
-    position: fixed;
-    top: 64px;
-    bottom: 0;
-    left: 0;
-    z-index: 1100;
-    background: var(--color-surface);
-    border-right: 1px solid var(--color-border);
-    box-shadow: var(--shadow-light);
-  }
-  .chat-conv-list[data-collapsed="true"] {
-    border-right: 0;
-    box-shadow: none;
-  }
 }

@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { useAccountCacheScope } from "@/features/auth/hooks/useAuthAccount";
+import { authMeQueryKey, useAccountCacheScope } from "@/features/auth/hooks/useAuthAccount";
 import {
   fetchKnowledgeGraph,
   isKnowledgeGraphNoMatchError,
@@ -44,6 +44,7 @@ export function useKnowledgeGraph(
   options: UseKnowledgeGraphOptions = {},
 ): UseKnowledgeGraphResult {
   const accountCache = useAccountCacheScope();
+  const queryClient = useQueryClient();
   const {
     geneSymbol,
     diseaseName,
@@ -64,6 +65,7 @@ export function useKnowledgeGraph(
     limit,
   };
   const queryScope = accountCache.isReady ? accountCache.scope : "auth-pending";
+  const canQuery = enabled && Boolean(geneSymbol || diseaseName || variantHgvsP || phenotype);
 
   const query = useQuery<KnowledgeGraph, Error>({
     queryKey: [
@@ -88,14 +90,10 @@ export function useKnowledgeGraph(
         : undefined,
     refetchOnMount: "always",
     staleTime: 0,
-    // A 400 "no matching nodes" response is a deterministic empty-result
-    // signal from older backends (newer ones return 200 with an empty graph).
-    // Retrying it only produces repeated failing requests in the console.
-    retry: (_failureCount, error) => !isKnowledgeGraphNoMatchError(error),
-    enabled:
-      accountCache.isReady &&
-      enabled &&
-      Boolean(geneSymbol || diseaseName || variantHgvsP || phenotype),
+    // No-match responses are deterministic; transient failures get the same
+    // single retry as other queries before exposing the error to the workspace.
+    retry: (failureCount, error) => failureCount < 1 && !isKnowledgeGraphNoMatchError(error),
+    enabled: accountCache.isReady && canQuery,
   });
 
   const { data, isError, error, isFetching, isPending, refetch } = query;
@@ -125,6 +123,13 @@ export function useKnowledgeGraph(
     isPending,
     isError,
     error: accountCache.error ?? error ?? null,
-    refetch,
+    refetch: () => {
+      if (!canQuery) return;
+      if (accountCache.isReady) {
+        void refetch();
+      } else {
+        void queryClient.refetchQueries({ queryKey: authMeQueryKey, exact: true });
+      }
+    },
   };
 }

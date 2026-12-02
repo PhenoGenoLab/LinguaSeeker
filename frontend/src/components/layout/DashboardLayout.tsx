@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { AnimatedOutlet } from "@/components/ui/PageTransition";
@@ -12,11 +12,8 @@ import "./layout.css";
 
 export function DashboardLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileButtonRef = useRef<HTMLButtonElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
-  const drawerWasOpen = useRef(false);
+  const drawerRef = useRef<HTMLDialogElement>(null);
   const { t } = useI18n();
-  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   const [guideOpen, setGuideOpen] = useState(false);
 
   // Auto-show guide for first-time visitors
@@ -28,27 +25,16 @@ export function DashboardLayout() {
     }
   }, []);
 
-  // Close the drawer on Escape.
   useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileMenuOpen(false);
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) drawerRef.current?.close();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mobileMenuOpen]);
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
 
-  // Move focus into the drawer on open and return it to the trigger on close.
-  useEffect(() => {
-    if (mobileMenuOpen) {
-      drawerWasOpen.current = true;
-      const first = drawerRef.current?.querySelector<HTMLElement>("a, button");
-      first?.focus();
-    } else if (drawerWasOpen.current) {
-      drawerWasOpen.current = false;
-      mobileButtonRef.current?.focus();
-    }
-  }, [mobileMenuOpen]);
+  const closeMobileMenu = () => drawerRef.current?.close();
 
   return (
     <div className="dl-root">
@@ -56,24 +42,33 @@ export function DashboardLayout() {
         <Sidebar onGuideOpen={() => setGuideOpen(true)} />
       </div>
 
-      {mobileMenuOpen && (
-        <div
-          className="dl-drawer"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t("layout.openMenu")}
+      <dialog
+        id="mobile-navigation"
+        className="dl-drawer-panel"
+        aria-label={t("aria.mainNav")}
+        ref={drawerRef}
+        onClose={() => setMobileMenuOpen(false)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) closeMobileMenu();
+        }}
+      >
+        <Sidebar
+          mobile
+          onNavigate={closeMobileMenu}
+          onGuideOpen={() => {
+            closeMobileMenu();
+            setGuideOpen(true);
+          }}
+        />
+        <button
+          type="button"
+          className="ls-icon-btn dl-drawer-close"
+          aria-label={t("layout.closeMenu")}
+          onClick={closeMobileMenu}
         >
-          <button
-            type="button"
-            className="dl-drawer-scrim"
-            onClick={closeMobileMenu}
-            aria-label={t("layout.closeMenu")}
-          />
-          <div className="dl-drawer-panel" ref={drawerRef}>
-            <Sidebar mobile onNavigate={closeMobileMenu} onGuideOpen={() => setGuideOpen(true)} />
-          </div>
-        </div>
-      )}
+          <X size={20} strokeWidth={1.5} />
+        </button>
+      </dialog>
 
       <main className="dl-main">
         <header className="dl-header">
@@ -81,16 +76,15 @@ export function DashboardLayout() {
             <button
               type="button"
               className="ls-icon-btn dl-mobile-btn"
-              ref={mobileButtonRef}
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-label={mobileMenuOpen ? t("layout.closeMenu") : t("layout.openMenu")}
+              onClick={() => {
+                drawerRef.current?.showModal();
+                setMobileMenuOpen(true);
+              }}
+              aria-label={t("layout.openMenu")}
+              aria-controls="mobile-navigation"
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? (
-                <X size={20} strokeWidth={1.5} />
-              ) : (
-                <Menu size={20} strokeWidth={1.5} />
-              )}
+              <Menu size={20} strokeWidth={1.5} />
             </button>
           </div>
 

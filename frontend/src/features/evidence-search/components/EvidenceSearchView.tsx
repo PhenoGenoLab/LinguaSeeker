@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Typography } from "antd";
+import { Button } from "antd";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { EvidenceSearchForm } from "./EvidenceSearchForm";
 import { EvidenceResultsTable } from "./EvidenceResultsTable";
 import { useEvidenceSearch } from "../hooks/useEvidenceSearch";
@@ -36,7 +37,7 @@ export function EvidenceSearchView() {
   const { t } = useI18n();
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div className="page-stack">
       <ErrorBoundary>
         <EvidenceSearchForm
           filters={filters}
@@ -49,21 +50,11 @@ export function EvidenceSearchView() {
 
       <ErrorBoundary>
         {error ? (
-          <div style={{
-            borderRadius: "var(--radius-card)",
-            border: "1px solid var(--color-error-border)",
-            backgroundColor: "var(--color-error-bg)",
-            padding: "40px 24px",
-            textAlign: "center",
-          }} role="alert">
-            <Typography.Text strong style={{ color: "var(--color-error-text)", fontSize: 14 }}>
-              {t("evidence.detail.loadError")}
-            </Typography.Text>
-            <br />
-            <Typography.Text type="secondary" style={{ color: "var(--color-error-text)", fontSize: 12 }}>
-              {error.message}
-            </Typography.Text>
-          </div>
+          <WorkspaceState
+            kind="error"
+            title={t("evidence.search.loadError")}
+            action={<Button type="primary" loading={isFetching} onClick={applyFilters}>{t("workspace.retry")}</Button>}
+          />
         ) : (
           <EvidenceResultsTable
             results={results}

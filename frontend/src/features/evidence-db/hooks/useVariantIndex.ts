@@ -1,7 +1,7 @@
 
 import { useState, useCallback } from "react";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { useAccountCacheScope } from "@/features/auth/hooks/useAuthAccount";
+import { useQuery, keepPreviousData, useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { authMeQueryKey, useAccountCacheScope } from "@/features/auth/hooks/useAuthAccount";
 import { fetchVariantIndex, readCachedVariantIndex } from "../services/variantDb";
 import type {
   ClassificationLevel,
@@ -138,6 +138,8 @@ export function useVariantIndex() {
   const [filters, setFilters] = useState<VariantIndexFilters>(() => loadFilters());
   const accountCache = useAccountCacheScope();
   const queryScope = accountCache.isReady ? accountCache.scope : "auth-pending";
+  const queryClient = useQueryClient();
+  const isFetchingAccount = useIsFetching({ queryKey: authMeQueryKey, exact: true }) > 0;
 
   // Server-side variant pagination: the backend aggregates evidence groups
   // into variant rows and returns only the current page, plus pre-filter
@@ -197,13 +199,15 @@ export function useVariantIndex() {
     stats: query.data?.stats,
     candidates: query.data?.candidates ?? { genes: [], variants: [], diseases: [] },
     isLoading: !accountCache.isReady || query.isLoading,
-    isFetching: query.isFetching,
+    isFetching: accountCache.isReady ? query.isFetching : isFetchingAccount,
     isPlaceholder: query.isPlaceholderData,
     error: accountCache.error ?? query.error,
     filters,
     updateFilter,
     setPage,
     clearFilters,
-    refetch: query.refetch,
+    refetch: () => accountCache.isReady
+      ? query.refetch()
+      : queryClient.refetchQueries({ queryKey: authMeQueryKey, exact: true }),
   };
 }

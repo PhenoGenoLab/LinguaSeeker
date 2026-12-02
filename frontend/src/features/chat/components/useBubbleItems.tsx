@@ -242,9 +242,8 @@ export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleIte
     if (items.length === 0) {
       items.unshift({
         key: "__welcome__",
-        role: "assistant",
+        role: "welcome",
         content: "",
-        variant: "borderless" as const,
         contentRender: () => (
           <WelcomeBlock onPick={handleWelcomeAction} />
         ),

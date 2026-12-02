@@ -1,0 +1,133 @@
+.ls-toolbar.graph-explorer-form {
+  align-items: flex-end;
+}
+
+.graph-explorer-form .graph-explorer-field {
+  flex: 1 1 144px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.graph-explorer-field .ls-field-label {
+  margin-bottom: 0;
+}
+
+.graph-explorer .ls-state-description {
+  overflow-wrap: anywhere;
+}
+
+.graph-explorer-heading {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.graph-explorer-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.graph-explorer-demo {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-running-bg);
+  color: var(--color-running-text);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.graph-explorer-counts {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.knowledge-graph {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.graph-explorer-graph .knowledge-graph {
+  border: 0;
+  border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+}
+
+.knowledge-graph-viewport {
+  position: relative;
+  width: 100%;
+  height: 500px;
+  overflow: hidden;
+  background: var(--color-canvas);
+}
+
+.knowledge-graph-renderer {
+  width: 100%;
+  height: 100%;
+}
+
+.graph-explorer-graph .knowledge-graph-viewport {
+  height: clamp(360px, 64svh, 560px);
+}
+
+@media (max-width: 640px) {
+  .graph-explorer-graph .knowledge-graph-viewport {
+    height: clamp(320px, 48svh, 380px);
+  }
+}
+
+.ls-toolbar.knowledge-graph-legend {
+  align-items: flex-start;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.knowledge-graph-legend-group {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.knowledge-graph-legend-group > p {
+  margin: 0 0 4px;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.knowledge-graph-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knowledge-graph-legend-items > li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.knowledge-graph-node-swatch,
+.knowledge-graph-edge-swatch {
+  flex-shrink: 0;
+  border-radius: 999px;
+}
+
+.knowledge-graph-node-swatch {
+  width: 10px;
+  height: 10px;
+  border: 1px solid;
+}
+
+.knowledge-graph-edge-swatch {
+  width: 20px;
+  height: 3px;
+}

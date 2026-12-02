@@ -68,50 +68,32 @@ export function WelcomeBlock({ onPick }: WelcomeBlockProps) {
   const suggestions = getSuggestions(t);
 
   return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-        <div>
-          <h2 style={{ fontSize: 20, lineHeight: "30px", fontWeight: 600, letterSpacing: "var(--tracking-title)", color: "var(--color-text-strong)", margin: 0 }}>
-            {t("chat.welcome.heading")}
-          </h2>
-          <p style={{ margin: "4px 0 0", fontSize: 14, lineHeight: "20px", color: "var(--color-text-muted)" }}>
-            {t("chat.welcome.description")}
-          </p>
-        </div>
-
-        <div className="cv-suggestion-list">
-          {suggestions.map((chip) => {
-            const isInteractive = Boolean(onPick);
-            return (
-              <button
-                key={chip.title}
-                type="button"
-                onClick={() => onPick?.(chip.action)}
-                disabled={!isInteractive}
-                className="cv-suggestion-row"
-              >
-                <span className="cv-suggestion-icon">{chip.icon}</span>
-                <span style={{ minWidth: 0, flex: 1 }}>
-                  <span className="cv-suggestion-title">{chip.title}</span>
-                  <span className="cv-suggestion-desc">{chip.description}</span>
-                </span>
-                <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-
-        <p
-          style={{
-            borderTop: "1px solid var(--color-border)",
-            paddingTop: 12,
-            margin: 0,
-            fontSize: 12,
-            lineHeight: "18px",
-            color: "var(--color-text-muted)",
-          }}
-        >
-          {t("chat.welcome.disclaimer")}
-        </p>
+    <div className="cv-welcome">
+      <div>
+        <h2 className="ls-section-title">{t("chat.welcome.heading")}</h2>
+        <p className="ls-section-sub">{t("chat.welcome.description")}</p>
       </div>
+
+      <div className="cv-suggestion-list ls-panel ls-panel--flush">
+        {suggestions.map((chip) => (
+          <button
+            key={chip.title}
+            type="button"
+            onClick={() => onPick?.(chip.action)}
+            disabled={!onPick}
+            className="cv-suggestion-row"
+          >
+            <span className="cv-suggestion-icon" aria-hidden>{chip.icon}</span>
+            <span className="cv-suggestion-copy">
+              <span className="cv-suggestion-title">{chip.title}</span>
+              <span className="cv-suggestion-desc">{chip.description}</span>
+            </span>
+            <ChevronRight className="cv-suggestion-icon" size={16} strokeWidth={1.5} aria-hidden />
+          </button>
+        ))}
+      </div>
+
+      <p className="cv-welcome-disclaimer">{t("chat.welcome.disclaimer")}</p>
+    </div>
   );
 }

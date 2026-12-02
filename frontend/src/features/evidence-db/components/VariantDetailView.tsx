@@ -5,13 +5,13 @@ import {
   BookOpen,
   Stethoscope,
   Layers3,
-  AlertCircle,
   ChevronRight,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useVariantDetail } from "../hooks/useVariantDetail";
 import { VariantDetailSkeleton } from "./VariantDetailSkeleton";
 import type { LiteratureReference, VariantIndexEntry, ClassificationLevel } from "../types/variantDb";
@@ -843,7 +843,7 @@ export function VariantDetailView({
 
   if (error || !detail) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="page-stack">
         <Link
           to="/evidence-db"
           className="vdv-back-link"
@@ -859,20 +859,7 @@ export function VariantDetailView({
           <ArrowLeft style={{ width: 16, height: 16 }} />
           {t("evidenceDb.detail.back")}
         </Link>
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          borderRadius: "var(--radius-card)",
-          border: "1px solid var(--color-error-border)",
-          backgroundColor: "var(--color-error-bg)",
-          padding: 16,
-          fontSize: 14,
-          color: "var(--color-error-text)",
-        }}>
-          <AlertCircle style={{ width: 20, height: 20, flexShrink: 0 }} />
-          <span>{t("evidenceDb.detail.notFound")}</span>
-        </div>
+        <WorkspaceState kind={error ? "error" : "empty"} title={t("evidenceDb.detail.notFound")} />
       </div>
     );
   }

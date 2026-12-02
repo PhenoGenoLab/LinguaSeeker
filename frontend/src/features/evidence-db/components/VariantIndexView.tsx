@@ -1,13 +1,11 @@
 import "../evidence-db.css";
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useState, useCallback, useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
-  Dna,
   Search,
   X,
   ChevronLeft,
   ChevronRight,
-  AlertCircle,
   ArrowUp,
   ArrowDown,
   Check,
@@ -15,9 +13,10 @@ import {
   Download,
   CircleHelp,
 } from "lucide-react";
-import { AutoComplete, Checkbox, Dropdown, Input, Select, Tooltip, message } from "antd";
+import { AutoComplete, Button, Checkbox, Dropdown, Input, Select, Tooltip, message } from "antd";
 import { CategoryDistributionBar } from "./CategoryDistributionBar";
 import { Spinner } from "@/components/ui/Spinner";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useVariantIndex } from "../hooks/useVariantIndex";
 import { useEvidenceDbViewPrefs } from "../hooks/useEvidenceDbViewPrefs";
 import { VariantIndexSkeleton } from "./VariantIndexSkeleton";
@@ -57,14 +56,12 @@ function hasQualityColumn(prefs: EvidenceDbViewPrefs): boolean {
   return prefs.showCategories || prefs.showReviewProgress;
 }
 
-function variantGridTemplateColumns(prefs: EvidenceDbViewPrefs, hasSelection: boolean): string {
-  const columns: string[] = ["4px"];
-  if (hasSelection) columns.push("36px");
-  columns.push("2fr", "1.5fr", "100px", "100px", "100px");
-  if (hasQualityColumn(prefs)) columns.push("120px");
-  if (prefs.showFieldCount) columns.push("70px");
-  if (prefs.showSourceLanguage) columns.push("96px");
-  if (prefs.showUpdated) columns.push("90px");
+function variantGridTemplateColumns(prefs: EvidenceDbViewPrefs): string {
+  const columns = ["4px", "24px", "minmax(0, 2fr)", "minmax(0, 1.5fr)", "100px", "72px", "80px"];
+  if (hasQualityColumn(prefs)) columns.push("110px");
+  if (prefs.showFieldCount) columns.push("64px");
+  if (prefs.showSourceLanguage) columns.push("100px");
+  if (prefs.showUpdated) columns.push("80px");
   return columns.join(" ");
 }
 
@@ -252,6 +249,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
     updateFilter,
     setPage,
     clearFilters,
+    refetch,
   } = useVariantIndex();
   const { prefs: viewPrefs, setPreference } = useEvidenceDbViewPrefs();
 
@@ -403,8 +401,10 @@ export function VariantIndexView({ activeClassification, onClearClassification }
     return merged;
   }, [geneCandidates, variantCandidates]);
 
+  const gridTemplateColumns = variantGridTemplateColumns(viewPrefs);
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+    <div className="viv-index">
 
       {/* Search & filter — a single compact toolbar, not a dashboard block */}
       <section
@@ -416,69 +416,40 @@ export function VariantIndexView({ activeClassification, onClearClassification }
           overflow: "hidden",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 16,
-            padding: "10px 20px",
-            borderBottom: "1px solid var(--color-border)",
-          }}
-        >
-          <p
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "baseline",
-              gap: 6,
-              margin: 0,
-              fontFamily: "var(--font-mono)",
-              fontSize: 12,
-              lineHeight: "16px",
-              letterSpacing: "var(--tracking-num)",
-              color: "var(--color-text-muted)",
-            }}
-          >
-            <span>
-              <strong style={{ color: "var(--color-text-strong)", fontWeight: 600 }}>
-                {(stats?.totalVariants ?? 0).toLocaleString()}
-              </strong>{" "}
-              {t("evidenceDb.summary.variants")}
+        <div className="viv-summary-strip">
+          <div className="viv-summary-metrics" role="group" aria-label={t("evidenceDb.summary.title")}>
+            <span className="viv-summary-item viv-summary-item--primary">
+              <strong>{stats?.totalVariants?.toLocaleString() ?? "—"}</strong>
+              <span>{t("evidenceDb.summary.variants")}</span>
             </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {(stats?.totalEvidenceGroups ?? 0).toLocaleString()}{" "}
-              {t("evidenceDb.summary.groups")}
+            <span className="viv-summary-item">
+              <strong>{stats?.totalEvidenceGroups?.toLocaleString() ?? "—"}</strong>
+              <span>{t("evidenceDb.summary.groups")}</span>
             </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {(stats?.totalLiterature ?? 0).toLocaleString()}{" "}
-              {t("evidenceDb.summary.sources")}
+            <span className="viv-summary-item">
+              <strong>{stats?.totalLiterature?.toLocaleString() ?? "—"}</strong>
+              <span>{t("evidenceDb.summary.sources")}</span>
             </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {t("evidenceDb.summary.avg")}{" "}
-              {formatConfidencePercent(stats?.avgConfidence ?? 0)}
+            <span className="viv-summary-item">
+              <strong>{stats ? formatConfidencePercent(stats.avgConfidence) : "—"}</strong>
+              <span>{t("evidenceDb.summary.avg")}</span>
             </span>
-          </p>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          </div>
+          <div className="viv-summary-actions">
             <button
               type="button"
               onClick={() => updateFilter("unmappedOnly", !filters.unmappedOnly || undefined)}
               className="ls-pill ls-pill-outline"
-              style={{ height: 30, padding: "0 12px", fontSize: 12 }}
+              aria-pressed={!!filters.unmappedOnly}
             >
-              {filters.unmappedOnly
-                ? t("evidenceDb.filter.mapped")
-                : `${t("evidenceDb.filter.unmapped")} (${(stats?.unmappedVariants ?? 0).toLocaleString()})`}
+              {t("evidenceDb.filter.unmapped")}
+              {stats && ` (${stats.unmappedVariants.toLocaleString()})`}
             </button>
             {hasAnyFilter && (
               <button
                 type="button"
                 onClick={() => { clearFilters(); onClearClassification?.(); }}
                 className="ls-pill ls-pill-outline viv-clear-btn"
-                style={{ height: 30, padding: "0 12px", fontSize: 12 }}
               >
                 {t("evidenceDb.clearAll")}
               </button>
@@ -500,6 +471,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             <Input
               size="middle"
               placeholder={t("evidenceDb.searchGenePh")}
+              aria-label={t("evidenceDb.searchGenePh")}
               prefix={<Search style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />}
               suffix={
                 searchText ? (
@@ -542,6 +514,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             <Input
               size="middle"
               placeholder={t("evidenceDb.filterDiseasePh")}
+              aria-label={t("evidenceDb.filterDiseasePh")}
             />
           </AutoComplete>
 
@@ -582,6 +555,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             </span>
             <Select
               size="middle"
+              aria-label={t("evidenceDb.sort.label")}
               value={filters.sortBy ?? "__clear__"}
               onChange={(v) => handleSortChange(v as SortBy | "__clear__")}
               style={{ flex: 1, minWidth: 0 }}
@@ -620,80 +594,29 @@ export function VariantIndexView({ activeClassification, onClearClassification }
       </section>
 
       {/* Results */}
-      {error && effectiveItems.length === 0 ? (
-        <div
-          role="alert"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 16,
-            borderRadius: "var(--radius-card)",
-            border: "1px solid var(--color-error-border)",
-            backgroundColor: "var(--color-error-bg)",
-            padding: "20px 24px",
-            fontSize: 14,
-            lineHeight: "20px",
-            color: "var(--color-error-text)",
-          }}
-        >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-            <AlertCircle style={{ width: 18, height: 18, flexShrink: 0 }} />
-            {t("evidenceDb.loadError")}
-          </span>
-          {hasAnyFilter && (
-            <button
-              type="button"
-              className="ls-pill ls-pill-outline"
-              onClick={() => { clearFilters(); onClearClassification?.(); }}
-            >
-              {t("evidenceDb.clearAll")}
-            </button>
-          )}
+      {error && (
+        <WorkspaceState
+          kind="error"
+          title={t("evidenceDb.loadError")}
+          description={t("evidenceDb.loadErrorHint")}
+          action={<Button type="primary" loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+        />
+      )}
+      {!error && isLoading ? (
+        <div role="status">
+          <span className="sr-only">{t("evidenceDb.loading")}</span>
+          <VariantIndexSkeleton />
         </div>
-      ) : isLoading ? (
-        <VariantIndexSkeleton />
-      ) : effectiveItems.length === 0 ? (
-        <div style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: "var(--radius-card)",
-          border: "1px dashed var(--color-border-strong)",
-          backgroundColor: "var(--color-surface)",
-          padding: "72px 24px",
-          textAlign: "center",
-        }}>
-          <Dna style={{ width: 32, height: 32, color: "var(--color-text-muted)", marginBottom: 12 }} />
-          <p style={{ fontSize: 14, fontWeight: 500, color: "var(--color-text-strong)", margin: 0 }}>
-            {t("evidenceDb.empty.noVariants")}
-          </p>
-          <p style={{ fontSize: 13, lineHeight: "19px", color: "var(--color-text-muted)", marginTop: 4, margin: 0 }}>
-            {t("evidenceDb.empty.adjustFilters")}
-          </p>
-          {hasAnyFilter && (
-            <button
-              type="button"
-              className="ls-pill ls-pill-outline"
-              style={{ marginTop: 16 }}
-              onClick={() => { clearFilters(); onClearClassification?.(); }}
-            >
-              {t("evidenceDb.clearAll")}
-            </button>
-          )}
-        </div>
-      ) : (
+      ) : !error && effectiveItems.length === 0 ? (
+        <WorkspaceState
+          kind="empty"
+          title={t("evidenceDb.empty.noVariants")}
+          description={t(hasAnyFilter ? "evidenceDb.empty.adjustFilters" : "evidenceDb.empty.noData")}
+        />
+      ) : effectiveItems.length > 0 && (
         <div className="content-fade-in">
           {/* Result count + column visibility */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "0 4px 8px",
-            }}
-          >
+          <div className="viv-results-toolbar">
             <span
               style={{
                 display: "inline-flex",
@@ -707,10 +630,27 @@ export function VariantIndexView({ activeClassification, onClearClassification }
               <strong style={{ color: "var(--color-text-strong)", fontWeight: 600 }}>
                 {effectiveTotal.toLocaleString()}
               </strong>
-              {t("evidenceDb.variantsFound")}
+              {t(effectiveTotal === 1 ? "evidenceDb.variantFound" : "evidenceDb.variantsFound")}
               {isFetching && <Spinner size="sm" />}
             </span>
 
+            {!anySelected && (
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: [
+                    { key: "csv", label: t("evidenceDb.export.csv") },
+                    { key: "json", label: t("evidenceDb.export.json") },
+                  ],
+                  onClick: ({ key }) => handleExport(key === "csv" ? "csv" : "json", "filtered"),
+                }}
+              >
+                <button type="button" className="ls-pill ls-pill-ghost">
+                  <Download size={16} aria-hidden="true" />
+                  {t("evidenceDb.export.downloadPage")}
+                </button>
+              </Dropdown>
+            )}
             <Dropdown
               trigger={["click"]}
               menu={{
@@ -752,17 +692,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                 },
               }}
             >
-              <button
-                type="button"
-                className="ls-pill ls-pill-ghost"
-                style={{
-                  marginLeft: "auto",
-                  height: 28,
-                  padding: "0 8px",
-                  fontSize: 12,
-                  color: "var(--color-text-secondary)",
-                }}
-              >
+              <button type="button" className="ls-pill ls-pill-ghost">
                 <Columns3 size={14} />
                 {t("evidenceDb.columns")}
               </button>
@@ -795,7 +725,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
               >
                 {t("evidenceDb.export.selected", { count: String(selectedSlugs.size) })}
               </span>
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
                 <button
                   type="button"
                   className="ls-pill ls-pill-outline"
@@ -826,48 +756,10 @@ export function VariantIndexView({ activeClassification, onClearClassification }
             </div>
           )}
 
-          {!anySelected && effectiveItems.length > 0 && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "flex-end",
-                gap: 4,
-                marginBottom: 8,
-                flexWrap: "wrap",
-              }}
-            >
-              <span style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
-                {t("evidenceDb.export.downloadPage")}
-              </span>
-              <button
-                type="button"
-                className="ls-pill ls-pill-ghost"
-                style={{ height: 30, padding: "0 10px", fontSize: 12 }}
-                onClick={() => handleExport("csv", "filtered")}
-                disabled={effectiveItems.length === 0}
-              >
-                <Download size={14} />
-                {t("evidenceDb.export.csv")}
-              </button>
-              <button
-                type="button"
-                className="ls-pill ls-pill-ghost"
-                style={{ height: 30, padding: "0 10px", fontSize: 12 }}
-                onClick={() => handleExport("json", "filtered")}
-                disabled={effectiveItems.length === 0}
-              >
-                <Download size={14} />
-                {t("evidenceDb.export.json")}
-              </button>
-            </div>
-          )}
-
           {/* Variant list */}
-          <div className="viv-variant-list" style={{ marginTop: 8 }}>
+          <div className="viv-variant-list" style={{ "--viv-columns": gridTemplateColumns } as CSSProperties}>
             <div
               className="viv-list-header"
-              style={{ gridTemplateColumns: variantGridTemplateColumns(viewPrefs, true) }}
             >
               <span aria-hidden />
               <div style={{ display: "flex", alignItems: "center" }}>
@@ -911,7 +803,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
               )}
               {viewPrefs.showSourceLanguage && (
                 <ColumnHeader
-                  label={t("evidenceDb.language.label")}
+                  label={t("evidenceDb.language.shortLabel")}
                   help={t("evidenceDb.columnHelp.sourceLanguage")}
                 />
               )}
@@ -931,7 +823,6 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                     state={{ variantEntry: entry }}
                     className="viv-row"
                     style={{
-                      gridTemplateColumns: variantGridTemplateColumns(viewPrefs, true),
                       backgroundColor: isSelected ? "var(--color-blue-50)" : undefined,
                     }}
                   >
@@ -1051,12 +942,11 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                   <div className="viv-cell-desktop" style={{ minWidth: 0 }}>
                     <span className="viv-row-stat">
                       <span className="viv-row-stat-val">{entry.literatureCount}</span>
-                      <span>{t("evidenceDb.statRefs")}</span>
                     </span>
                   </div>
 
                   {/* Confidence */}
-                  <div className="viv-cell-desktop" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div className="viv-cell-desktop viv-confidence-cell">
                     <div className="viv-row-stat">
                       <span className="viv-row-stat-val">{formatConfidencePercent(entry.avgConfidence)}</span>
                     </div>
@@ -1116,28 +1006,15 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                   <div className="viv-row-mobile-stats">
                     <span>
                       <span className="viv-row-stat-val">{entry.evidenceGroupCount}</span>{" "}
-                      {t("evidenceDb.summary.groups")}
+                      {t(entry.evidenceGroupCount === 1 ? "evidenceDb.statGroup" : "evidenceDb.summary.groups")}
                     </span>
                     <span>
                       <span className="viv-row-stat-val">{entry.literatureCount}</span>{" "}
-                      {t("evidenceDb.statRefs")}
+                      {t(entry.literatureCount === 1 ? "evidenceDb.statRef" : "evidenceDb.statRefs")}
                     </span>
                     <span>
                       <span className="viv-row-stat-val">{formatConfidencePercent(entry.avgConfidence)}</span>
                     </span>
-                    {entry.classification && entry.classificationLevel !== "uncertain" && (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          fontSize: 12,
-                          fontWeight: 500,
-                          color: classificationColor(entry.classificationLevel),
-                        }}
-                      >
-                        {classificationShortLabel(entry.classificationLevel)}
-                      </span>
-                    )}
                     {viewPrefs.showUpdated && (
                       <span style={{ color: "var(--color-text-muted)", fontSize: 12 }}>
                         {formatDate(entry.createdAt)}
@@ -1174,6 +1051,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                 type="button"
                 onClick={goPrev}
                 disabled={!canPrev}
+                aria-label={t("evidenceDb.prevPage")}
                 className={canPrev ? "viv-page-btn" : undefined}
                 style={{
                   display: "flex",
@@ -1208,6 +1086,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                     key={p}
                     type="button"
                     onClick={() => goTo(p)}
+                    aria-current={isActive ? "page" : undefined}
                     className={!isActive ? "viv-page-btn" : undefined}
                     style={{
                       display: "flex",
@@ -1251,6 +1130,7 @@ export function VariantIndexView({ activeClassification, onClearClassification }
                 type="button"
                 onClick={goNext}
                 disabled={!canNext}
+                aria-label={t("evidenceDb.nextPage")}
                 className={canNext ? "viv-page-btn" : undefined}
                 style={{
                   display: "flex",

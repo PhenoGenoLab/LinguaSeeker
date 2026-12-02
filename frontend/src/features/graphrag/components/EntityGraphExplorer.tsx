@@ -1,35 +1,15 @@
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useI18n } from "@/lib/i18n";
-import { SearchOutlined } from "@ant-design/icons";
-import {
-  Tag,
-  Button,
-  Card,
-  Col,
-  Empty,
-  Form,
-  Input,
-  Row,
-  Spin,
-  Tooltip,
-  Typography,
-} from "antd";
-import { useCallback, useEffect, useState } from "react";
+import { Form, Input } from "antd";
+import { LoaderCircle, Search } from "lucide-react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useKnowledgeGraph } from "../hooks/useKnowledgeGraph";
+import { DEMO_GRAPH_GENE } from "../services/demoGraph";
 import { isKnowledgeGraphNoMatchError } from "../services/graphRag";
 import { KnowledgeGraphCanvas } from "./KnowledgeGraphCanvas";
 import { EntityDetailDrawer } from "./EntityDetailDrawer";
 import type { GraphNode } from "../types/graphRag";
-
-const { Text } = Typography;
-
-/**
- * Gene used to seed the default example graph when the page opens without any
- * search input or deep-link params. It carries the full gene-disease-variant
- * triple in the graph (terminology baseline plus literature evidence), so the
- * default view demonstrates the triple relation instead of opening empty.
- */
-const EXAMPLE_GENE = "EGFR";
 
 interface ExplorerFormValues {
   gene?: string;
@@ -45,20 +25,10 @@ interface ExplorerQuery {
   phenotype?: string;
 }
 
-/**
- * Entity-driven explorer for the gene-disease-variant triple.
- *
- * Queries the knowledge graph directly by entity and renders the resulting
- * subgraph, where each gene-disease-variant relation is bridged by the
- * evidence documents that support it. On first load (no deep-link params) it
- * shows an example graph so the workspace is never empty.
- *
- * When the backend hasn't returned yet, returned an empty graph, or hit a
- * "no matching nodes" 400, the canvas falls back to a built-in demo graph so
- * the page never looks empty. A "Demo data" badge makes that transparent.
- */
+/** Explore relations for a set of entities, starting with a labelled example. */
 export function EntityGraphExplorer() {
   const { t } = useI18n();
+  const graphTitleId = useId();
   const [form] = Form.useForm<ExplorerFormValues>();
   const [searchParams] = useSearchParams();
   const urlQuery = {
@@ -74,7 +44,7 @@ export function EntityGraphExplorer() {
       urlQuery.phenotype,
   );
   const [query, setQuery] = useState<ExplorerQuery>(() =>
-    hasUrlQuery ? urlQuery : { geneSymbol: EXAMPLE_GENE },
+    hasUrlQuery ? urlQuery : { geneSymbol: DEMO_GRAPH_GENE },
   );
   const [isExample, setIsExample] = useState(!hasUrlQuery);
   const [selectedNode, setSelectedNode] = useState<GraphNode | null>(null);
@@ -89,6 +59,7 @@ export function EntityGraphExplorer() {
     const phenotype = searchParams.get("phenotype") ?? undefined;
     if (!gene && !disease && !variant && !phenotype) return;
     setIsExample(false);
+    setSelectedNode(null);
     form.setFieldsValue({ gene, disease, variant, phenotype });
     setQuery({
       geneSymbol: gene,
@@ -102,7 +73,7 @@ export function EntityGraphExplorer() {
     query.geneSymbol || query.diseaseName || query.variantHgvsP || query.phenotype,
   );
 
-  const { data, isDemo, isFetching, isPending, error } = useKnowledgeGraph({
+  const { data, isDemo, isFetching, isPending, error, refetch } = useKnowledgeGraph({
     ...query,
     mode: "full",
     enabled: hasQuery,
@@ -132,106 +103,106 @@ export function EntityGraphExplorer() {
     [graphNodes],
   );
 
-  const graphTitle = (
-    <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
-      {t("graphRag.graphTitle")}
-      {isDemo && (
-        <Tooltip title={t("graphRag.demoHint")}>
-          <Tag color="warning" style={{ margin: 0 }}>
-            {t("graphRag.demoBadge")}
-          </Tag>
-        </Tooltip>
-      )}
-    </span>
-  );
+  let graphStatus: ReactNode = null;
+  if (!hasQuery) {
+    graphStatus = <WorkspaceState kind="empty" title={t("graphRag.exploreHint")} />;
+  } else if (error && !noMatchError) {
+    graphStatus = (
+      <WorkspaceState
+        kind="error"
+        title={t("graphRag.error")}
+        description={error.message}
+        action={
+          <button
+            type="button"
+            className="ls-pill ls-pill-outline"
+            onClick={refetch}
+            disabled={isFetching}
+          >
+            {t("workspace.retry")}
+          </button>
+        }
+      />
+    );
+  } else if (!noMatchError && (isFetching || isPending) && (!hasGraph || isDemo)) {
+    graphStatus = <WorkspaceState kind="loading" title={t("graphRag.exploreLoading")} />;
+  } else if (!hasGraph || isDemo) {
+    graphStatus = <WorkspaceState kind="empty" title={t("graphRag.exploreEmpty")} />;
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <Card>
-        <Form form={form} layout="vertical" onFinish={handleSubmit}>
-          <Row gutter={16}>
-            <Col xs={24} sm={12} md={6}>
-              <Form.Item name="gene" label={t("graphRag.geneLabel")}>
-                <Input placeholder={t("graphRag.genePlaceholder")} allowClear />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={6}>
-              <Form.Item name="disease" label={t("graphRag.diseaseLabel")}>
-                <Input placeholder={t("graphRag.diseasePlaceholder")} allowClear />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={6}>
-              <Form.Item name="variant" label={t("graphRag.variantLabel")}>
-                <Input placeholder={t("graphRag.variantPlaceholder")} allowClear />
-              </Form.Item>
-            </Col>
-            <Col xs={24} sm={12} md={6}>
-              <Form.Item name="phenotype" label={t("graphRag.phenotypeLabel")}>
-                <Input placeholder={t("graphRag.phenotypePlaceholder")} allowClear />
-              </Form.Item>
-            </Col>
-          </Row>
-          <Button
-            type="primary"
-            htmlType="submit"
-            icon={<SearchOutlined />}
-            loading={isFetching}
-          >
-            {t("graphRag.exploreButton")}
-          </Button>
-        </Form>
-      </Card>
+    <div className="page-stack graph-explorer">
+      <Form
+        className="ls-panel ls-panel--flush ls-toolbar graph-explorer-form"
+        aria-label={t("graphRag.tabExplore")}
+        form={form}
+        layout="vertical"
+        onFinish={handleSubmit}
+      >
+        <Form.Item
+          className="graph-explorer-field"
+          name="gene"
+          label={<span className="ls-field-label">{t("graphRag.geneLabel")}</span>}
+        >
+          <Input placeholder={t("graphRag.genePlaceholder")} allowClear />
+        </Form.Item>
+        <Form.Item
+          className="graph-explorer-field"
+          name="disease"
+          label={<span className="ls-field-label">{t("graphRag.diseaseLabel")}</span>}
+        >
+          <Input placeholder={t("graphRag.diseasePlaceholder")} allowClear />
+        </Form.Item>
+        <Form.Item
+          className="graph-explorer-field"
+          name="variant"
+          label={<span className="ls-field-label">{t("graphRag.variantLabel")}</span>}
+        >
+          <Input placeholder={t("graphRag.variantPlaceholder")} allowClear />
+        </Form.Item>
+        <Form.Item
+          className="graph-explorer-field"
+          name="phenotype"
+          label={<span className="ls-field-label">{t("graphRag.phenotypeLabel")}</span>}
+        >
+          <Input placeholder={t("graphRag.phenotypePlaceholder")} allowClear />
+        </Form.Item>
+        <button type="submit" className="ls-pill ls-pill-solid" disabled={isFetching}>
+          {isFetching ? (
+            <LoaderCircle size={18} strokeWidth={1.5} className="spin" aria-hidden="true" />
+          ) : (
+            <Search size={18} strokeWidth={1.5} aria-hidden="true" />
+          )}
+          {t("graphRag.exploreButton")}
+        </button>
+      </Form>
 
-      {!hasQuery && (
-        <Card>
-          <Empty description={t("graphRag.exploreHint")} />
-        </Card>
-      )}
-
-      {isExample && hasQuery && (nodeCount > 0 || isFetching) && (
-        <Text type="secondary">
-          {t("graphRag.exampleHint", { gene: EXAMPLE_GENE })}
-        </Text>
-      )}
-
-      {hasQuery && (isFetching || isPending) && !error && !hasGraph && (
-        <div style={{ textAlign: "center", padding: 24 }}>
-          <Spin size="large" />
-          <Text type="secondary" style={{ display: "block", marginTop: 12 }}>
-            {t("graphRag.exploreLoading")}
-          </Text>
-        </div>
-      )}
-
-      {hasQuery && error && !hasGraph && !noMatchError && !isDemo && (
-        <Card>
-          <Text type="danger">
-            {t("graphRag.error")}: {error.message}
-          </Text>
-        </Card>
-      )}
-
-      {hasQuery && !isFetching && !hasGraph && (noMatchError || !error) && !isDemo && (
-        <Card>
-          <Empty description={t("graphRag.exploreEmpty")} />
-        </Card>
-      )}
+      {graphStatus}
 
       {hasQuery && data && hasGraph && (
-        <Card
-          title={graphTitle}
-          extra={
-            <Text type="secondary">
+        <section className="ls-panel ls-panel--flush graph-explorer-graph" aria-labelledby={graphTitleId}>
+          <header className="ls-toolbar ls-toolbar--ruled">
+            <div className="graph-explorer-heading">
+              <div className="graph-explorer-title-row">
+                <h2 className="ls-section-title" id={graphTitleId}>
+                  {t("graphRag.graphTitle")}
+                </h2>
+                {isDemo && (
+                  <span className="graph-explorer-demo">{t("graphRag.demoBadge")}</span>
+                )}
+              </div>
+              {isDemo ? (
+                <p className="ls-section-sub">{t("graphRag.demoHint")}</p>
+              ) : isExample ? (
+                <p className="ls-section-sub">{t("graphRag.exampleHint", { gene: DEMO_GRAPH_GENE })}</p>
+              ) : null}
+            </div>
+            <p className="ls-section-sub graph-explorer-counts">
               {t("graphRag.exploreCounts", { nodes: nodeCount, edges: edgeCount })}
-            </Text>
-          }
-        >
-          <KnowledgeGraphCanvas
-            graph={data}
-            height={560}
-            onNodeClick={handleNodeClick}
-          />
-        </Card>
+            </p>
+          </header>
+          <KnowledgeGraphCanvas graph={data} onNodeClick={handleNodeClick} />
+        </section>
       )}
 
       <EntityDetailDrawer

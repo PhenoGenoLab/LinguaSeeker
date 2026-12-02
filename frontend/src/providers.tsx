@@ -38,6 +38,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute("data-theme", mode);
   }, [mode]);
 
+  useEffect(() => {
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  }, [locale]);
+
   return (
     <ConfigProvider theme={mode === "dark" ? darkTheme : lightTheme} locale={locale === "zh" ? zhCN : enUS}>
       {children}

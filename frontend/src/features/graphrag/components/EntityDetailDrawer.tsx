@@ -69,7 +69,7 @@ export function EntityDetailDrawer({ node, open, onClose }: EntityDetailDrawerPr
       title={t("graphRag.detailTitle")}
       open={open}
       onClose={onClose}
-      styles={{ body: { padding: "16px 24px" }, wrapper: { width: 420 } }}
+      styles={{ body: { padding: "16px 24px" }, wrapper: { width: "min(420px, 100vw)" } }}
     >
       {!node ? (
         <Empty description={t("graphRag.detailHint")} />

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, AlertCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { Button } from "antd";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { Link } from "react-router-dom";
 import { useEvidenceGroupDetail } from "../hooks/useEvidenceGroupDetail";
 import { useI18n } from "@/lib/i18n";
@@ -21,7 +23,7 @@ export function EvidenceDetailView({
   initialEvidenceId,
   initialView = "overview",
 }: EvidenceDetailViewProps) {
-  const { detail, isLoading, error } = useEvidenceGroupDetail(groupId);
+  const { detail, isLoading, error, isFetching, refetch } = useEvidenceGroupDetail(groupId);
   const { t } = useI18n();
   const [selectedOverrideId, setSelectedOverrideId] = useState<string | null>(
     null,
@@ -48,50 +50,17 @@ export function EvidenceDetailView({
 
   if (error || !detail) {
     return (
-        <div className="edb-detail-error">
-          <div style={{ position: "relative" }}>
-            <div
-              style={{
-                margin: "0 auto",
-                display: "flex",
-                height: 56,
-                width: 56,
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 16,
-                backgroundColor: "var(--color-error-bg)",
-              }}
-            >
-              <AlertCircle style={{ width: 28, height: 28, color: "var(--color-error-text)" }} />
-            </div>
-            <p style={{ marginTop: 16, fontSize: 14, fontWeight: 600, color: "var(--color-error-text)" }}>
-              {t("evidence.detail.loadError")}
-            </p>
-            <p style={{ marginTop: 4, fontSize: 14, color: "var(--color-error-text)" }}>
-              {error?.message ?? t("evidence.detail.notFound")}
-            </p>
-            <Link
-              to="/evidence"
-              style={{
-                marginTop: 20,
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 8,
-                borderRadius: 6,
-                backgroundColor: "var(--color-error-text)",
-                padding: "8px 16px",
-                fontSize: 14,
-                fontWeight: 500,
-                color: "var(--color-surface)",
-                textDecoration: "none",
-                transition: "background-color 0.15s",
-              }}
-            >
-              <ArrowLeft style={{ width: 16, height: 16 }} />
-              {t("evidence.detail.back")}
-            </Link>
-          </div>
-        </div>
+      <div className="page-stack">
+        <Link to="/evidence" className="ls-pill ls-pill-outline" style={{ alignSelf: "flex-start", textDecoration: "none" }}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          {t("evidence.detail.back")}
+        </Link>
+        <WorkspaceState
+          kind="error"
+          title={t("evidence.detail.loadError")}
+          action={<Button type="primary" loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+        />
+      </div>
     );
   }
 

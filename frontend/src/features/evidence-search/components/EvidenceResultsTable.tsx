@@ -4,12 +4,12 @@ import {
   ChevronRight,
   FileText,
   Layers3,
-  Search,
   BarChart3,
   Calendar,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Badge } from "@/components/ui/Badge";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import type { EvidenceSearchResult } from "../types/evidenceSearch";
 import { EvidenceTableSkeleton } from "./EvidenceTableSkeleton";
 import {
@@ -67,36 +67,16 @@ export function EvidenceResultsTable({
 
   if (rows.length === 0) {
     return (
-      <div
-        style={{
-          borderRadius: "var(--radius-card)",
-          border: "1px dashed var(--color-border-strong)",
-          backgroundColor: "var(--color-surface)",
-          padding: "64px 24px",
-          textAlign: "center",
-        }}
-      >
-        <Search
-          style={{ width: 28, height: 28, color: "var(--color-text-muted)", margin: "0 auto 12px" }}
-          aria-hidden="true"
-        />
-        <p style={{ margin: 0, fontSize: 14, fontWeight: 500, color: "var(--color-text)" }}>
-          {t("evidence.results.empty")}
-        </p>
-        <p style={{ margin: "4px auto 0", maxWidth: 384, fontSize: 13, lineHeight: "19px", color: "var(--color-text-secondary)" }}>
-          {t("evidence.results.guidance")}
-        </p>
-        {onClear && (
-          <button
-            type="button"
-            className="ls-pill ls-pill-outline"
-            style={{ marginTop: 16 }}
-            onClick={onClear}
-          >
+      <WorkspaceState
+        kind="empty"
+        title={t("evidence.results.empty")}
+        description={t("evidence.results.guidance")}
+        action={onClear && (
+          <button type="button" className="ls-pill ls-pill-outline" onClick={onClear}>
             {t("evidence.search.clear")}
           </button>
         )}
-      </div>
+      />
     );
   }
 

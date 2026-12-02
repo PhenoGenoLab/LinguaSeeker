@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, RefreshCcw, Search, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { RefreshCcw, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { App, Button, Input } from "antd";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useI18n } from "@/lib/i18n";
 import { usePagination } from "@/lib/hooks/usePagination";
 import { RunListItem } from "./RunListItem";
@@ -65,6 +66,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
     includeArchived,
   });
 
+  const hasFilter = Boolean(search || (statusFilter && statusFilter !== "all"));
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.ceil(total / PAGE_SIZE);
@@ -203,35 +205,14 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
   );
 
   return (
-    <section
-      className={className}
-      style={{
-        borderRadius: "var(--radius-panel)",
-        border: "1px solid var(--color-border)",
-        backgroundColor: "var(--color-surface)",
-      }}
-    >
+    <section className={["ls-panel ls-panel--flush", className].filter(Boolean).join(" ")}>
       <style>{paginationCSS}</style>
-      <header style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 16,
-        borderBottom: "1px solid var(--color-border)",
-        padding: "20px 28px",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          <h2 style={{
-            fontSize: 20,
-            lineHeight: "30px",
-            fontWeight: 600,
-            letterSpacing: "var(--tracking-title)",
-            color: "var(--color-text-strong)",
-            margin: 0,
-          }}>
+      <header className="ls-toolbar ls-toolbar--ruled">
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginInlineEnd: "auto", minWidth: 0 }}>
+          <h2 className="ls-section-title">
             {t("pipeline.history.title")}
           </h2>
-          {!isLoading && (
+          {data && (
             <span style={{
               display: "inline-flex",
               height: 20,
@@ -250,19 +231,19 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
           )}
         </div>
         <Button
-          type="text"
+          className="rh-toggle"
           onClick={() => setIncludeArchived((value) => !value)}
-          style={{ color: "var(--color-text-secondary)" }}
+          aria-pressed={includeArchived}
         >
           {includeArchived
             ? t("pipeline.history.hideArchived")
             : t("pipeline.history.showArchived")}
         </Button>
         <Button
-          type="text"
+          className="rh-toggle"
           onClick={() => setGroupDuplicates((value) => !value)}
           aria-label={t("pipeline.history.groupDuplicates")}
-          style={{ color: "var(--color-text-secondary)" }}
+          aria-pressed={groupDuplicates}
         >
           {groupDuplicates
             ? t("pipeline.history.grouped")
@@ -270,59 +251,30 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         </Button>
         <Button
           type="text"
-          onClick={() => refetch()}
+          onClick={() => void refetch()}
           loading={isFetching && !isLoading}
           aria-label={t("pipeline.history.refreshAria")}
-          style={{ color: "var(--color-text-secondary)" }}
+          icon={<RefreshCcw size={16} />}
         >
-          <RefreshCcw style={{ width: 18, height: 18 }} />
           {t("pipeline.history.refresh")}
         </Button>
       </header>
 
       {/* Search bar */}
-      <div style={{ padding: "20px 28px 0" }}>
+      <div className="ls-toolbar">
         <Input
+          aria-label={t("pipeline.history.searchPlaceholder")}
           placeholder={t("pipeline.history.searchPlaceholder")}
-          prefix={<Search style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />}
-          suffix={
-            search ? (
-              <button
-                type="button"
-                onClick={() => handleSearchChange("")}
-                style={{
-                  cursor: "pointer",
-                  border: "none",
-                  background: "none",
-                  padding: 2,
-                  color: "var(--color-text-muted)",
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                <X style={{ width: 14, height: 14 }} />
-              </button>
-            ) : undefined
-          }
+          prefix={<Search size={16} aria-hidden="true" />}
           value={search}
           onChange={(e) => handleSearchChange(e.target.value)}
-          allowClear={false}
-          style={{ borderRadius: 8 }}
+          allowClear
+          style={{ maxWidth: 440 }}
         />
       </div>
 
       {selectableItems.length > 0 && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "12px 28px 0",
-            fontSize: 12,
-            color: "var(--color-text-secondary)",
-            flexWrap: "wrap",
-          }}
-        >
+        <div className="ls-toolbar rh-selection">
           <button
             type="button"
             onClick={toggleAllSelectable}
@@ -356,13 +308,24 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
         </div>
       )}
 
-      <div style={{ padding: "20px 28px 28px" }}>
+      <div className="rh-results">
         {isLoading ? (
           <RunHistorySkeleton t={t} />
         ) : error ? (
-          <RunHistoryError onRetry={() => refetch()} t={t} />
+          <WorkspaceState
+            kind="error"
+            title={t("pipeline.history.loadError")}
+            description={t("pipeline.history.loadErrorHint")}
+            action={<Button type="primary" loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+          />
         ) : items.length === 0 ? (
-          <RunHistoryEmpty hasFilter={Boolean(statusFilter && statusFilter !== "all") || !!search} t={t} />
+          <WorkspaceState
+            kind="empty"
+            title={t(hasFilter ? "pipeline.history.noMatch" : "pipeline.history.noRuns")}
+            description={hasFilter ? t("pipeline.history.filterEmpty") : (
+              <>{t("pipeline.history.guidance")} <Link to="/chat">{t("pipeline.history.chatLink")}</Link></>
+            )}
+          />
         ) : (
           <>
             <ol className="content-fade-in" style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -387,6 +350,7 @@ export function RunHistory({ className, statusFilter }: RunHistoryProps) {
                 alignItems: "center",
                 justifyContent: "center",
                 gap: 8,
+                flexWrap: "wrap",
                 paddingTop: 16,
                 marginTop: 12,
                 borderTop: "1px solid var(--color-bg-muted)",
@@ -520,81 +484,17 @@ function RunHistorySkeleton({ t }: { t: TFn }) {
         >
           <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
             <Skeleton variant="circle" style={{ marginTop: 4, width: 10, height: 10 }} />
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <Skeleton style={{ width: 192, height: 12 }} />
+            <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <Skeleton style={{ width: "min(60%, 192px)", height: 12 }} />
                 <Skeleton variant="pill" style={{ width: 64 }} />
               </div>
-              <Skeleton style={{ width: 256, height: 8 }} />
+              <Skeleton style={{ width: "min(80%, 256px)", height: 8 }} />
               <Skeleton style={{ width: "100%", height: 4 }} />
             </div>
           </div>
         </li>
       ))}
     </ol>
-  );
-}
-
-function RunHistoryEmpty({ hasFilter, t }: { hasFilter: boolean; t: TFn }) {
-  return (
-    <div style={{
-      display: "grid",
-      placeItems: "center",
-      padding: "40px 24px",
-      textAlign: "center",
-    }}>
-      <div style={{
-        display: "flex",
-        width: 40,
-        height: 40,
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: "50%",
-        backgroundColor: "var(--color-primary-50)",
-        color: "var(--color-primary-600)",
-      }}>
-        <Activity style={{ width: 20, height: 20 }} aria-hidden />
-      </div>
-      {hasFilter ? (
-        <>
-          <p style={{ marginTop: 12, fontSize: 14, fontWeight: 500, color: "var(--color-text)" }}>
-            {t("pipeline.history.noMatch")}
-          </p>
-          <p style={{ marginTop: 4, maxWidth: 384, fontSize: 12, color: "var(--color-text-secondary)" }}>
-            {t("pipeline.history.filterEmpty", { status: "" })}
-          </p>
-        </>
-      ) : (
-        <>
-          <p style={{ marginTop: 12, fontSize: 14, fontWeight: 500, color: "var(--color-text)" }}>{t("pipeline.history.noRuns")}</p>
-          <p style={{ marginTop: 4, maxWidth: 384, fontSize: 12, color: "var(--color-text-secondary)" }}>
-            {t("pipeline.history.guidance")}{" "}
-            <Link to="/chat" style={{ fontWeight: 500, color: "var(--color-primary-600)" }}>
-              {t("pipeline.history.chatLink")}
-            </Link>
-          </p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function RunHistoryError({ onRetry, t }: { onRetry: () => void; t: TFn }) {
-  return (
-    <div style={{
-      display: "grid",
-      placeItems: "center",
-      padding: "40px 24px",
-      textAlign: "center",
-    }}>
-      <p style={{ fontSize: 14, color: "var(--color-error-text)", margin: 0 }}>{t("pipeline.history.loadError")}</p>
-      <p style={{ marginTop: 4, maxWidth: 384, fontSize: 12, color: "var(--color-text-secondary)" }}>
-        {t("pipeline.history.loadErrorHint")}
-      </p>
-      <Button size="small" style={{ marginTop: 12 }} onClick={onRetry}>
-        <RefreshCcw style={{ width: 14, height: 14 }} />
-        {t("pipeline.history.retry")}
-      </Button>
-    </div>
   );
 }

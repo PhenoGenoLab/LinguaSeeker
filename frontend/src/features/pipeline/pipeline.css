@@ -192,3 +192,26 @@
 .rli-copy-btn {
   flex: none;
 }
+
+.rh-selection {
+  padding-block: 0 12px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.rh-results {
+  min-width: 0;
+  padding: 0 20px 20px;
+}
+
+button.ant-btn.rh-toggle[aria-pressed="true"] {
+  background: var(--color-highlight);
+  border-color: var(--color-primary-200);
+  color: var(--color-primary-700);
+}
+
+@media (max-width: 640px) {
+  .rh-results {
+    padding-inline: 16px;
+  }
+}

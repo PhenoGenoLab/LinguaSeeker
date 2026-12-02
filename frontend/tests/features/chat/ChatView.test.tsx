@@ -156,14 +156,18 @@ afterEach(() => {
 });
 
 describe("ChatView", () => {
-  it("shows the conversation list by default even with a stale collapse preference", () => {
+  it("keeps conversations available on wide screens despite a stale collapse preference", () => {
     window.localStorage.setItem("chat.convCollapsed", "1");
+    const matchMedia = window.matchMedia;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      ...matchMedia(query),
+      matches: query === "(min-width: 1280px)",
+    }));
 
     render(<ChatView />);
 
-    expect(screen.getByTestId("conversations").parentElement).toHaveStyle({
-      width: "240px",
-    });
+    expect(screen.getByRole("button", { name: "chat.collapseConversations" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("conversations")).toBeVisible();
   });
 
   it("starts SSE with the latest onRequest after creating the first session", async () => {

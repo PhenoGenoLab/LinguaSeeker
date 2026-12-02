@@ -2,11 +2,11 @@ import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
-  AlertCircle,
   ChevronRight,
   CircleHelp,
 } from "lucide-react";
-import { Switch, Tooltip } from "antd";
+import { Button, Switch, Tooltip } from "antd";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useEvidenceGroupDetail } from "@/features/evidence-search/hooks/useEvidenceGroupDetail";
 import {
   EVIDENCE_CATEGORIES,
@@ -199,6 +199,8 @@ export function BilingualEvidenceView({
     detail: serverGroupDetail,
     isLoading,
     error,
+    isFetching,
+    refetch,
   } = useEvidenceGroupDetail(undefined, sourceDocumentId);
   const [localGroupDetail, setLocalGroupDetail] = useState<EvidenceGroupDetailResponse | null>(null);
   useEffect(() => {
@@ -692,7 +694,7 @@ export function BilingualEvidenceView({
 
   if (error || !groupDetail) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className="page-stack">
         <Link
           to={`/evidence-db/${encodeURIComponent(variantSlug)}`}
           className="bev-link"
@@ -708,20 +710,11 @@ export function BilingualEvidenceView({
           <ArrowLeft style={{ width: 16, height: 16 }} />
           {t("evidenceDb.bilingual.back")}
         </Link>
-        <div style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          borderRadius: "var(--radius-card)",
-          border: "1px solid var(--color-error-border)",
-          backgroundColor: "var(--color-error-bg)",
-          padding: 16,
-          fontSize: 14,
-          color: "var(--color-error-text)",
-        }}>
-          <AlertCircle style={{ width: 20, height: 20, flexShrink: 0 }} />
-          <span>{t("evidenceDb.bilingual.loadError")}</span>
-        </div>
+        <WorkspaceState
+          kind="error"
+          title={t("evidenceDb.bilingual.loadError")}
+          action={<Button type="primary" loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+        />
       </div>
     );
   }

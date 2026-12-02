@@ -1,10 +1,11 @@
 
 import { useI18n } from "@/lib/i18n";
+import { Button } from "antd";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { usePipelineStatus } from "../hooks/usePipelineStatus";
 import { usePhaseTimeline } from "../hooks/usePhaseTimeline";
 import { PhaseTimeline } from "./PhaseTimeline";
 import { PhaseDetailCard, PhaseDetailCardSkeleton } from "./PhaseDetailCard";
-import { Spinner } from "@/components/ui/Spinner";
 import { LivePulse } from "@/components/ui/LivePulse";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RunHistory } from "./RunHistory";
@@ -51,7 +52,7 @@ const statusBadgeStyles = (
 
 export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
   const { t } = useI18n();
-  const { data, isLoading, error, isFetching } = usePipelineStatus(runId);
+  const { data, isLoading, error, isFetching, refetch } = usePipelineStatus(runId);
   const timelineSteps = usePhaseTimeline(data, t);
   const isLive = data ? !NON_LIVE.includes(data.pipeline_status) : false;
   // For terminal runs, compute duration from start to completion; for live, use real-time timer
@@ -64,7 +65,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
 
   if (isLoading) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="page-stack">
         <PageHeader
           title={t("pipeline.status.title")}
           description={
@@ -90,19 +91,7 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
             </span>
           }
         />
-        <div
-          style={{
-            borderRadius: "var(--radius-card)",
-            border: "1px dashed var(--color-border-strong)",
-            backgroundColor: "var(--color-surface)",
-            padding: 24,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: "var(--color-text-secondary)" }}>
-            <Spinner size="sm" />
-            {t("pipeline.status.connecting")}
-          </div>
-        </div>
+        <WorkspaceState kind="loading" title={t("pipeline.status.connecting")} />
         <div className="psv-grid" style={{ display: "grid", gap: 16 }}>
           {[0, 1, 2].map((i) => (
             <PhaseDetailCardSkeleton key={i} index={i} />
@@ -114,29 +103,18 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
 
   if (error) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="page-stack">
         <PageHeader
           title={t("pipeline.status.title")}
           description={
             <span style={{ fontFamily: "var(--font-mono, monospace)", color: "var(--color-text-secondary)" }}>{runId}</span>
           }
         />
-        <div
-          style={{
-            borderRadius: "var(--radius-card)",
-            border: "1px solid var(--color-error-border)",
-            backgroundColor: "var(--color-error-bg)",
-            padding: 24,
-            textAlign: "center",
-          }}
-        >
-          <p style={{ fontSize: 14, fontWeight: 500, color: "var(--color-error-text)" }}>
-            {t("pipeline.status.errorPrefix")}
-          </p>
-          <p style={{ marginTop: 4, fontSize: 12, color: "var(--color-error-text)" }}>
-            {t("pipeline.status.connecting")}
-          </p>
-        </div>
+        <WorkspaceState
+          kind="error"
+          title={t("pipeline.status.loadError")}
+          action={<Button type="primary" loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+        />
         <RunHistory />
       </div>
     );
@@ -145,11 +123,11 @@ export function PipelineStatusView({ runId }: PipelineStatusViewProps) {
   if (!data) return null;
 
   return (
-    <div className="content-fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div className="page-stack content-fade-in">
       <PageHeader
         title={t("pipeline.status.title")}
         description={
-          <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <span style={{ color: "var(--color-text-secondary)" }}>{t("pipeline.status.runLabel")}</span>
             <code
               style={{

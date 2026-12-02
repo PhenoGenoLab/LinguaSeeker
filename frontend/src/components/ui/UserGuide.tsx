@@ -25,12 +25,15 @@ const TARGETS = [
 ] as const;
 
 function buildSteps(t: (key: string) => string): NonNullable<TourProps["steps"]> {
-  return STEP_KEYS.map((s, i) => ({
-    title: t(s.titleKey),
-    description: t(s.descKey),
-    target: () => document.querySelector(TARGETS[i]) as HTMLElement,
-    placement: "right" as const,
-  }));
+  return STEP_KEYS.map((step, index) => {
+    const target = document.querySelector<HTMLElement>(`.dl-desktop-sidebar ${TARGETS[index]}`);
+    return {
+      title: t(step.titleKey),
+      description: t(step.descKey),
+      target: target?.getClientRects().length ? target : null,
+      placement: "right",
+    };
+  });
 }
 
 /* ── Component ─────────────────────────────────────────────────── */

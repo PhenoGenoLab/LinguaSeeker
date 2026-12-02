@@ -9,11 +9,9 @@ export function GraphRagPage() {
     <div className="page-stack">
       <PageHeader
         title={t("graphRag.title")}
-        description={t("graphRag.description")}
+        description={t("graphRag.exploreDescription")}
       />
-      <div style={{ display: "flex", flexDirection: "column", minHeight: "calc(100vh - 180px)" }}>
-        <GraphRagView />
-      </div>
+      <GraphRagView />
     </div>
   );
 }

@@ -1,14 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router-dom";
 import { XProvider, Bubble, Sender, Conversations } from "@ant-design/x";
 import type { SenderRef } from "@ant-design/x/es/sender/interface";
 import { App, Button, Tooltip, Upload as AntdUpload } from "antd";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ListChecks,
-  Upload as UploadIcon,
-} from "lucide-react";
+import { ListChecks, PanelLeft, Plus, Upload as UploadIcon } from "lucide-react";
 import { TaskQueuePanel } from "@/features/pipeline";
 import { useI18n } from "@/lib/i18n";
 import { extractErrorMessage } from "@/lib/api/error";
@@ -19,6 +14,7 @@ import {
   type ChatViewProps,
   readInitialQueueOpen,
   roles,
+  TASK_QUEUE_STORAGE_KEY,
 } from "./chatConfig";
 import { SingleSessionChat } from "./SingleSessionChat";
 import { useChatProvider } from "./useChatProvider";
@@ -31,9 +27,22 @@ import type { WelcomeAction } from "./WelcomeBlock";
 import type { PipelineSummarySlots } from "./forms";
 import { isPdfFile } from "./forms";
 
+// Reserve pinned sidebars for viewports that fit both panels and the composer.
+const PINNED_PANELS_QUERY = "(min-width: 1280px)";
+
+function subscribeToPanelViewport(onChange: () => void) {
+  const viewport = window.matchMedia(PINNED_PANELS_QUERY);
+  viewport.addEventListener("change", onChange);
+  return () => viewport.removeEventListener("change", onChange);
+}
+
+function getPinnedPanelViewport() {
+  return window.matchMedia(PINNED_PANELS_QUERY).matches;
+}
+
 function persistQueuePreference(next: boolean) {
   try {
-    window.localStorage.setItem("chat.taskQueueOpen", next ? "1" : "0");
+    window.localStorage.setItem(TASK_QUEUE_STORAGE_KEY, next ? "1" : "0");
   } catch {
     // Storage quota or sandboxed env — silently ignore.
   }
@@ -55,9 +64,14 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
   const { message } = App.useApp();
   const navigate = useNavigate();
 
-  const [taskQueueOpen, setTaskQueueOpen] = useState<boolean>(
-    readInitialQueueOpen,
-  );
+  const panelsPinned = useSyncExternalStore(subscribeToPanelViewport, getPinnedPanelViewport, () => false);
+  const [queuePinnedOpen, setQueuePinnedOpen] = useState(readInitialQueueOpen);
+  const [conversationsPinnedOpen, setConversationsPinnedOpen] = useState(true);
+  const [overlay, setOverlay] = useState<"conversations" | "queue" | null>(null);
+  const conversationsOpen = panelsPinned ? conversationsPinnedOpen : overlay === "conversations";
+  const taskQueueOpen = panelsPinned ? queuePinnedOpen : overlay === "queue";
+  const conversationsId = useId();
+  const convToggleRef = useRef<HTMLButtonElement>(null);
   const [isPreparingResponse, setIsPreparingResponse] = useState(false);
   const titleRefreshTimersRef = useRef<number[]>([]);
 
@@ -69,29 +83,31 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
       titleRefreshTimersRef.current = [];
     };
   }, []);
-  const [convCollapsed, setConvCollapsed] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 768,
-  );
 
-
-  const toggleTaskQueue = useCallback(() => {
-    const next = !taskQueueOpen;
-    setTaskQueueOpen(next);
-    persistQueuePreference(next);
-    // On narrow screens the two panels are overlays; keep only one open.
-    if (next && window.innerWidth < 1024) {
-      setConvCollapsed(true);
+  function toggleTaskQueue() {
+    if (panelsPinned) {
+      const next = !queuePinnedOpen;
+      setQueuePinnedOpen(next);
+      persistQueuePreference(next);
+    } else {
+      setOverlay((open) => open === "queue" ? null : "queue");
     }
-  }, [taskQueueOpen]);
+  }
 
-  const toggleConv = useCallback(() => {
-    const opening = convCollapsed;
-    setConvCollapsed(!opening);
-    if (opening && window.innerWidth < 1024) {
-      setTaskQueueOpen(false);
-      persistQueuePreference(false);
+  function toggleConversations() {
+    if (panelsPinned) {
+      setConversationsPinnedOpen((open) => !open);
+    } else {
+      setOverlay((open) => open === "conversations" ? null : "conversations");
     }
-  }, [convCollapsed]);
+  }
+
+  const closeOverlayConversations = useCallback(() => {
+    if (!panelsPinned) {
+      setOverlay(null);
+      convToggleRef.current?.focus();
+    }
+  }, [panelsPinned]);
 
   // ── Session & conversation management ──
   // clearSessionUI is called asynchronously inside Modal.confirm's onOk,
@@ -334,14 +350,20 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
     [handleSendMessage],
   );
 
+  const handleSelectConversation = useCallback((key: string) => {
+    handleActiveConversationChange(key);
+    closeOverlayConversations();
+  }, [handleActiveConversationChange, closeOverlayConversations]);
+
   const handleNewChat = useCallback(() => {
+    closeOverlayConversations();
     void (async () => {
       const sessionKey = await handleCreateSession();
       if (sessionKey) {
         clearSessionUI(sessionKey);
       }
     })();
-  }, [clearSessionUI, handleCreateSession]);
+  }, [clearSessionUI, closeOverlayConversations, handleCreateSession]);
 
   // ── Auto-dispatch read-only knowledge-graph questions ──
   //
@@ -452,156 +474,117 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
   );
 
 
+  const conversationToggleLabel = t(conversationsOpen ? "chat.collapseConversations" : "chat.expandConversations");
+
   return (
     <XProvider>
-      <div style={{ display: "flex", height: "100%", overflow: "hidden", backgroundColor: "var(--color-surface)" }}>
-        {/* Conversation list (clipped) */}
-        <div
-          className="chat-conv-list"
-          data-collapsed={convCollapsed}
-          style={{
-            width: convCollapsed ? 0 : 240,
-            overflow: "hidden",
-            transition: "width 200ms ease-out",
-            height: "100%",
-            flexShrink: 0,
-          }}
-        >
-          <Conversations
-            style={{ width: 240, boxSizing: "border-box" }}
-            items={conversations}
-            activeKey={activeConversationKey}
-            onActiveChange={handleActiveConversationChange}
-            menu={conversationsMenu}
-            creation={{
-              onClick: handleNewChat,
-              disabled: isCreating,
-            }}
-          />
-        </div>
-
-        {/* Toggle — flex item, never clipped */}
-        <Tooltip
-          title={
-            convCollapsed
-              ? t("chat.expandConversations")
-              : t("chat.collapseConversations")
-          }
-          placement="right"
-        >
-          <button
-            type="button"
-            onClick={toggleConv}
-            aria-label={
-              convCollapsed
-                ? t("chat.expandConversations")
-                : t("chat.collapseConversations")
-            }
-            className="cv-conv-toggle"
-            data-collapsed={convCollapsed}
-          >
-            {convCollapsed ? (
-              <ChevronRight size={14} />
-            ) : (
-              <ChevronLeft size={14} />
-            )}
-          </button>
-        </Tooltip>
-
-        {/* Main chat area */}
-        <div style={{ display: "flex", minWidth: 0, flex: 1, flexDirection: "column" }}>
-          {/* Task-queue toolbar: a slim bar above the bubble stream so the
-              user can collapse/expand the right-side queue without losing
-              chat scroll position. */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "flex-end",
-              gap: 8,
-              borderBottom: "1px solid var(--color-border)",
-              padding: "8px 24px",
-            }}
-          >
+      <div className="chat-workspace ls-panel ls-panel--flush">
+        <header className="cv-toolbar ls-toolbar ls-toolbar--ruled">
+          <h1 className="cv-route-title ls-section-title">{t("chat.title")}</h1>
+          <div className="cv-toolbar-actions">
+            <Tooltip title={conversationToggleLabel}>
+              <button
+                ref={convToggleRef}
+                type="button"
+                onClick={toggleConversations}
+                aria-label={conversationToggleLabel}
+                aria-expanded={conversationsOpen}
+                aria-controls={conversationsId}
+                className="cv-conv-toggle cv-panel-toggle ls-pill ls-pill-outline"
+              >
+                <PanelLeft size={16} aria-hidden />
+              </button>
+            </Tooltip>
             <button
               type="button"
               onClick={toggleTaskQueue}
               aria-pressed={taskQueueOpen}
-              aria-label={
-                taskQueueOpen ? t("chat.hideTaskQueue") : t("chat.showTaskQueue")
-              }
-              className="cv-tq-btn"
-              style={
-                taskQueueOpen
-                  ? { backgroundColor: "var(--color-bg-muted)", color: "var(--color-text)" }
-                  : { color: "var(--color-text-secondary)" }
-              }
+              aria-label={taskQueueOpen ? t("chat.hideTaskQueue") : t("chat.showTaskQueue")}
+              className="cv-tq-btn cv-panel-toggle ls-pill ls-pill-outline"
             >
-              <ListChecks style={{ width: 14, height: 14 }} aria-hidden />
+              <ListChecks size={14} aria-hidden />
               <span>{t("chat.taskQueue")}</span>
             </button>
           </div>
+        </header>
 
-          <div style={{ display: "flex", minHeight: 0, flex: 1 }}>
-            <div style={{ display: "flex", minWidth: 0, flex: 1, flexDirection: "column" }}>
-              <Bubble.List
-                style={{ flex: 1, overflow: "auto", padding: 16 }}
-                items={bubbleItems}
-                role={roles}
-                autoScroll
-              />
-              {followUp.show && (
-                <FollowUpSuggestions
-                  content={followUp.lastAssistantContent}
-                  disabled={isRequesting || isPreparingResponse || isPipelineSubmitting}
-                  onPick={handleWelcomeAction}
-                />
-              )}
-              <Sender
-                ref={senderRef}
-                style={{ borderTop: "1px solid var(--color-border)", padding: 16 }}
-                loading={isRequesting || isPreparingResponse}
-                onCancel={() => {
-                  // Cancel via the provider's own AbortController for
-                  // reliable fetch termination. Also try the SDK's
-                  // abort as a secondary cleanup for internal state.
-                  try {
-                    activeProvider?.abort();
-                  } catch {
-                    // noop
-                  }
-                  try {
-                    abort?.();
-                  } catch {
-                    // noop
-                  }
-                }}
-                onSubmit={handleSubmitAndClear}
-                onPasteFile={handlePasteFile}
-                placeholder={t("chat.agentPlaceholder")}
-                prefix={
-                  <Tooltip title={t("chat.upload.open")}>
-                    <AntdUpload
-                      accept="application/pdf,.pdf"
-                      maxCount={1}
-                      showUploadList={false}
-                      beforeUpload={handleSenderPdfUpload}
-                      disabled={isRequesting || isPreparingResponse || isPipelineSubmitting}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<UploadIcon size={16} />}
-                        aria-label={t("chat.upload.open")}
-                        disabled={isRequesting || isPreparingResponse || isPipelineSubmitting}
-                      />
-                    </AntdUpload>
-                  </Tooltip>
-                }
-              />
+        <div className="cv-body" data-pinned-panels={panelsPinned}>
+          <div
+            id={conversationsId}
+            className="chat-conv-list"
+            data-collapsed={!conversationsOpen}
+            hidden={!conversationsOpen}
+          >
+            <div className="cv-conv-actions">
+              <button
+                type="button"
+                className="ls-pill ls-pill-solid"
+                disabled={isCreating}
+                onClick={handleNewChat}
+              >
+                <Plus size={14} aria-hidden />
+                {t("chat.newSession")}
+              </button>
             </div>
+            <Conversations
+              className="cv-conversations"
+              items={conversations}
+              activeKey={activeConversationKey}
+              onActiveChange={handleSelectConversation}
+              menu={conversationsMenu}
+            />
+          </div>
 
-            {taskQueueOpen && <TaskQueuePanel onClose={toggleTaskQueue} />}
+          <Bubble.List className="cv-stream" items={bubbleItems} role={roles} autoScroll />
+          {taskQueueOpen && <TaskQueuePanel onClose={toggleTaskQueue} />}
+
+          <div className="cv-composer">
+            {followUp.show && (
+              <FollowUpSuggestions
+                content={followUp.lastAssistantContent}
+                disabled={isRequesting || isPreparingResponse || isPipelineSubmitting}
+                onPick={handleWelcomeAction}
+              />
+            )}
+            <Sender
+              ref={senderRef}
+              loading={isRequesting || isPreparingResponse}
+              onCancel={() => {
+                // Cancel via the provider first, then clean up SDK state.
+                try {
+                  activeProvider?.abort();
+                } catch {
+                  // noop
+                }
+                try {
+                  abort?.();
+                } catch {
+                  // noop
+                }
+              }}
+              onSubmit={handleSubmitAndClear}
+              onPasteFile={handlePasteFile}
+              placeholder={t("chat.agentPlaceholder")}
+              prefix={
+                <Tooltip title={t("chat.upload.open")}>
+                  <AntdUpload
+                    accept="application/pdf,.pdf"
+                    maxCount={1}
+                    showUploadList={false}
+                    beforeUpload={handleSenderPdfUpload}
+                    disabled={isRequesting || isPreparingResponse || isPipelineSubmitting}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<UploadIcon size={16} />}
+                      aria-label={t("chat.upload.open")}
+                      disabled={isRequesting || isPreparingResponse || isPipelineSubmitting}
+                    />
+                  </AntdUpload>
+                </Tooltip>
+              }
+            />
           </div>
         </div>
       </div>

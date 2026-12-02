@@ -1,0 +1,29 @@
+.audit-timeline-list {
+  padding-inline: 20px;
+}
+
+.audit-timeline-event {
+  display: grid;
+  grid-template-columns: minmax(0, 148px) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.audit-timeline-event:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 640px) {
+  .audit-timeline-list {
+    padding-inline: 16px;
+  }
+
+  .audit-timeline-event {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}

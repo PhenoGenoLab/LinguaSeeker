@@ -11,6 +11,8 @@ import {
   X,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Button } from "antd";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useI18n } from "@/lib/i18n";
 import { formatTime } from "@/lib/utils/format";
 import { usePipelineRuns } from "../hooks/usePipelineRuns";
@@ -36,7 +38,7 @@ function isFailed(run: PipelineRunSummary): boolean {
 
 export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
   const { t } = useI18n();
-  const { data, isLoading, isError, dataUpdatedAt } = usePipelineRuns();
+  const { data, isLoading, isError, dataUpdatedAt, isFetching, refetch } = usePipelineRuns();
   const [tab, setTab] = useState<TabKey>("active");
   const runs = useMemo(() => data?.items ?? [], [data?.items]);
   const { activeRuns, recentRuns, failedRuns } = useMemo(() => {
@@ -83,7 +85,6 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
       className="chat-queue-panel"
       style={{
         display: "flex",
-        height: "100%",
         width: 320,
         flexShrink: 0,
         flexDirection: "column",
@@ -128,11 +129,12 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
           >
             {t("pipeline.queue.title")}
           </h2>
-          <p
+          {data && <p
             style={{
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
+              margin: 0,
               fontSize: 12,
               color: "var(--color-text-secondary)",
             }}
@@ -152,7 +154,7 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
             ) : (
               <>{total} {t("pipeline.queue.total")}</>
             )}
-          </p>
+          </p>}
         </div>
         {onClose && (
           <button
@@ -222,9 +224,14 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
         {isLoading && runs.length === 0 ? (
           <LoadingSkeleton />
         ) : isError ? (
-          <ErrorState t={t} />
+          <WorkspaceState
+            kind="error"
+            title={t("pipeline.queue.loadError")}
+            description={t("pipeline.queue.loadErrorHint")}
+            action={<Button loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
+          />
         ) : visible.length === 0 ? (
-          <EmptyState message={emptyMessage} t={t} />
+          <WorkspaceState kind="empty" title={emptyMessage} />
         ) : (
           <ul style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {visible.map((run) => (
@@ -237,7 +244,7 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
       </div>
 
       {/* Footer */}
-      <footer
+      {!isError && <footer
         style={{
           display: "flex",
           alignItems: "center",
@@ -268,7 +275,7 @@ export function TaskQueuePanel({ onClose }: TaskQueuePanelProps) {
           <Layers3 style={{ width: 12, height: 12 }} aria-hidden />
           <span>{t("pipeline.queue.live")}</span>
         </span>
-      </footer>
+      </footer>}
     </aside>
   );
 }
@@ -405,81 +412,5 @@ function LoadingSkeleton() {
         </li>
       ))}
     </ul>
-  );
-}
-
-type TFn = (key: string) => string;
-
-function ErrorState({ t }: { t: TFn }) {
-  return (
-    <div
-      style={{
-        margin: "24px 12px 0",
-        borderRadius: 8,
-        border: "1px solid var(--color-error-100)",
-        backgroundColor: "var(--color-error-bg)",
-        padding: 16,
-        textAlign: "center",
-      }}
-    >
-      <p style={{ fontSize: 12, fontWeight: 500, color: "var(--color-error-text)" }}>
-        {t("pipeline.queue.loadError")}
-      </p>
-      <p
-        style={{
-          marginTop: 4,
-          fontSize: 12,
-          lineHeight: 1.625,
-          color: "var(--color-error-text)",
-        }}
-      >
-        {t("pipeline.queue.loadErrorHint")}
-      </p>
-    </div>
-  );
-}
-
-function EmptyState({ message: msg, t }: { message: string; t: TFn }) {
-  return (
-    <div
-      style={{
-        margin: "40px 12px 0",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        textAlign: "center",
-      }}
-    >
-      <span
-        style={{
-          display: "flex",
-          height: 40,
-          width: 40,
-          alignItems: "center",
-          justifyContent: "center",
-          borderRadius: "50%",
-          backgroundColor: "var(--color-bg-muted)",
-          color: "var(--color-text-muted)",
-        }}
-      >
-        <Inbox style={{ width: 16, height: 16 }} aria-hidden />
-      </span>
-      <p
-        style={{ marginTop: 12, fontSize: 12, fontWeight: 500, color: "var(--color-text-strong)" }}
-      >
-        {msg}
-      </p>
-      <p
-        style={{
-          marginTop: 4,
-          maxWidth: 220,
-          fontSize: 12,
-          lineHeight: 1.625,
-          color: "var(--color-text-secondary)",
-        }}
-      >
-        {t("pipeline.queue.dropHint")}
-      </p>
-    </div>
   );
 }

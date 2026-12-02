@@ -1,8 +1,9 @@
 import { useMemo, useState, useCallback } from "react";
-import { Button, Input, Segmented, Flex, Typography, App } from "antd";
+import { Button, Input, Segmented, App } from "antd";
 import { Search, ClipboardCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/lib/i18n";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
 import { useAuditEvents } from "../hooks/useAuditEvents";
 import { AuditEventTable } from "./AuditEventTable";
 import { AuditEventDetailDrawer } from "./AuditEventDetailDrawer";
@@ -14,15 +15,9 @@ import type { ReviewAuditEventResponse, ReviewStatusValue } from "@/lib/types/ev
 
 type StatusFilter = "all" | "provisional" | "approved" | "corrected" | "rejected";
 
-/**
- * Demo audit trail — shown when the backend has no curated review content
- * (empty result, or only bare auto-generated events). Mirrors the real
- * system: `evidence_item` target type, catalog field IDs (A.* / B.* / D.* /
- * F.* / J.* / K.*), and a coherent review workflow with human reviewers.
- */
 export function AuditView() {
   const { t } = useI18n();
-  const { data: events, isLoading } = useAuditEvents({ limit: 500 });
+  const { data: events, isLoading, error, refetch, isFetching } = useAuditEvents({ limit: 500 });
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<ReviewAuditEventResponse | null>(null);
@@ -72,121 +67,94 @@ export function AuditView() {
   }, [effectiveEvents, statusFilter, search]);
 
   const stats = useMemo(() => {
-    return {
-      total: effectiveEvents.length,
-      approved: effectiveEvents.filter((e) => e.new_status === "approved").length,
-      corrected: effectiveEvents.filter((e) => e.new_status === "corrected").length,
-      rejected: effectiveEvents.filter((e) => e.new_status === "rejected").length,
-    };
+    let approved = 0;
+    let corrected = 0;
+    let rejected = 0;
+    for (const event of effectiveEvents) {
+      if (event.new_status === "approved") approved += 1;
+      else if (event.new_status === "corrected") corrected += 1;
+      else if (event.new_status === "rejected") rejected += 1;
+    }
+    return { total: effectiveEvents.length, approved, corrected, rejected };
   }, [effectiveEvents]);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-      {/* Filters + compact event metrics */}
-      <section
-        style={{
-          borderRadius: "var(--radius-panel)",
-          border: "1px solid var(--color-border)",
-          backgroundColor: "var(--color-surface)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "baseline",
-            gap: 6,
-            borderBottom: "1px solid var(--color-border)",
-            padding: "10px 20px",
-            fontFamily: "var(--font-mono)",
-            fontSize: 12,
-            lineHeight: "16px",
-            letterSpacing: "var(--tracking-num)",
-            color: "var(--color-text-muted)",
-          }}
-        >
+    <div className="page-stack">
+      <section className="ls-panel ls-panel--flush">
+        <div className="ls-toolbar ls-toolbar--ruled" style={{ fontSize: 13, color: "var(--color-text-secondary)" }}>
           <span>
             <strong style={{ color: "var(--color-text-strong)", fontWeight: 600 }}>
-              {stats.total}
+              {events ? stats.total.toLocaleString() : "—"}
             </strong>{" "}
             {t("audit.metric.total")}
           </span>
-          <span aria-hidden="true">·</span>
-          <span>{t("audit.metric.approved")} {stats.approved}</span>
-          <span aria-hidden="true">·</span>
-          <span>{t("audit.metric.corrected")} {stats.corrected}</span>
-          <span aria-hidden="true">·</span>
-          <span>{t("audit.metric.rejected")} {stats.rejected}</span>
+          <span>{t("audit.metric.approved")} {events ? stats.approved.toLocaleString() : "—"}</span>
+          <span>{t("audit.metric.corrected")} {events ? stats.corrected.toLocaleString() : "—"}</span>
+          <span>{t("audit.metric.rejected")} {events ? stats.rejected.toLocaleString() : "—"}</span>
         </div>
 
-        <Flex
-          gap={12}
-          align="center"
-          wrap="wrap"
-          justify="space-between"
-          style={{ padding: "12px 20px" }}
-        >
-          <Flex gap={12} align="center" wrap="wrap" style={{ flex: 1, minWidth: 280 }}>
+        <div className="ls-toolbar">
+          <div className="ls-segment-scroll">
             <Segmented
+              aria-label={t("audit.filter.label")}
               value={statusFilter}
               onChange={(val) => setStatusFilter(val as StatusFilter)}
               options={STATUS_FILTERS}
             />
-            <Input
-              placeholder={t("audit.searchPh")}
-              prefix={<Search style={{ width: 16, height: 16, color: "var(--color-text-muted)" }} />}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: "1 1 260px", maxWidth: 420, minWidth: 220 }}
-              allowClear
-            />
-            {filtered.length < effectiveEvents.length && (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {t("audit.showing", { count: filtered.length, total: effectiveEvents.length })}
-              </Typography.Text>
-            )}
-          </Flex>
+          </div>
+          <Input
+            aria-label={t("audit.searchPh")}
+            placeholder={t("audit.searchPh")}
+            prefix={<Search size={16} aria-hidden="true" />}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            style={{ flex: "1 1 220px", minWidth: 0 }}
+            allowClear
+          />
           <Button
-            icon={<ClipboardCheck style={{ width: 18, height: 18 }} />}
+            icon={<ClipboardCheck size={18} />}
             onClick={() => setReviewDrawerOpen(true)}
           >
             {t("audit.reviewEvidence")}
           </Button>
-        </Flex>
+          {filtered.length < effectiveEvents.length && (
+            <span className="ls-section-sub" style={{ flexBasis: "100%" }} role="status">
+              {t("audit.showing", { count: filtered.length, total: effectiveEvents.length })}
+            </span>
+          )}
+        </div>
       </section>
 
-      {/* Table */}
-      <section
-        style={{
-          borderRadius: "var(--radius-panel)",
-          border: "1px solid var(--color-border)",
-          backgroundColor: "var(--color-surface)",
-          padding: "8px 24px 16px",
-          minWidth: 0,
-        }}
-      >
-        <AuditEventTable
-          events={filtered}
-          loading={isLoading}
-          onRowClick={setSelectedEvent}
-          onQuickReview={handleQuickReview}
+      {isLoading ? (
+        <WorkspaceState kind="loading" title={t("audit.loading")} />
+      ) : error ? (
+        <WorkspaceState
+          kind="error"
+          title={t("audit.loadError")}
+          action={<Button type="primary" loading={isFetching} onClick={() => void refetch()}>{t("workspace.retry")}</Button>}
         />
-      </section>
+      ) : filtered.length === 0 && (
+        <WorkspaceState kind="empty" title={t("audit.noEvents")} />
+      )}
+      {filtered.length > 0 && (
+        <section className="ls-panel ls-panel--flush">
+          <AuditEventTable
+            events={filtered}
+            onRowClick={setSelectedEvent}
+            onQuickReview={handleQuickReview}
+          />
+        </section>
+      )}
 
       {/* Derived pipeline + translation audit events */}
       <PipelineAuditTimeline />
 
       {/* Pipeline activity — same run source as the Pipeline page */}
-      <section style={{ marginTop: 12 }}>
-        <div style={{ marginBottom: 8 }}>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: "var(--color-text-strong)" }}>
-            {t("audit.pipelineTitle")}
-          </h2>
-          <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--color-text-muted)" }}>
-            {t("audit.pipelineDesc")}
-          </p>
-        </div>
+      <section className="page-stack" style={{ marginTop: 12 }}>
+        <header>
+          <h2 className="ls-section-title">{t("audit.pipelineTitle")}</h2>
+          <p className="ls-section-sub">{t("audit.pipelineDesc")}</p>
+        </header>
         <RunHistory />
       </section>
 

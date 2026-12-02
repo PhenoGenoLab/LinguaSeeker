@@ -9,7 +9,6 @@ import {
   Segmented,
   Space,
   Tabs,
-  Typography,
   Upload,
 } from "antd";
 import type { TabsProps } from "antd";
@@ -195,25 +194,26 @@ export function PipelinePage() {
       children: (
         <Space direction="vertical" style={{ width: "100%", padding: "8px 0" }} size="middle">
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t("pipeline.search.queryPlaceholder")}
-            </Typography.Text>
+            <label className="ls-field-label" htmlFor="pipeline-search-query">
+              {t("pipeline.search.queryLabel")}
+            </label>
             <Input
+              id="pipeline-search-query"
               placeholder={t("pipeline.search.queryPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ marginTop: 4 }}
             />
           </div>
           <div>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {t("pipeline.search.identifiersPlaceholder")}
-            </Typography.Text>
-            <Input
+            <label className="ls-field-label" htmlFor="pipeline-search-identifiers">
+              {t("pipeline.search.identifiersLabel")}
+            </label>
+            <Input.TextArea
+              id="pipeline-search-identifiers"
+              autoSize={{ minRows: 2, maxRows: 4 }}
               placeholder={t("pipeline.search.identifiersPlaceholder")}
               value={searchIdentifiers}
               onChange={(e) => setSearchIdentifiers(e.target.value)}
-              style={{ marginTop: 4 }}
             />
           </div>
         </Space>
@@ -239,12 +239,14 @@ export function PipelinePage() {
         }
       />
 
-      <Segmented
-        value={filter}
-        onChange={(val) => setFilter(val as FilterValue)}
-        options={FILTER_TABS.map((tab) => ({ value: tab.value, label: tab.label }))}
-        style={{ alignSelf: "flex-start" }}
-      />
+      <div className="ls-segment-scroll" style={{ alignSelf: "flex-start" }}>
+        <Segmented
+          aria-label={t("pipeline.filter.label")}
+          value={filter}
+          onChange={(val) => setFilter(val as FilterValue)}
+          options={FILTER_TABS.map((tab) => ({ value: tab.value, label: tab.label }))}
+        />
+      </div>
 
       <RunHistory statusFilter={filter === "all" ? undefined : filter} />
 

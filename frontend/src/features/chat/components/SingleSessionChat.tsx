@@ -263,11 +263,10 @@ export function SingleSessionChat({ sessionId }: { sessionId: string }) {
     if (items.length === 0) {
       items.unshift({
         key: "__welcome__",
-        role: "assistant",
+        role: "welcome",
         content: "",
         streaming: false,
         loading: false,
-        variant: "borderless",
         contentRender: () => <WelcomeBlock onPick={handleQuickAction} />,
       });
     }
@@ -337,66 +336,69 @@ export function SingleSessionChat({ sessionId }: { sessionId: string }) {
   );
 
 
+  const sessionLabel = `${t("chat.sessionLabel")}: ${sessionId}`;
+
   return (
     <XProvider>
-      <div style={{ display: "flex", height: "100%", flexDirection: "column", overflow: "hidden", backgroundColor: "var(--color-surface)" }}>
-        <Bubble.List
-          style={{ flex: 1, overflow: "auto", padding: 16 }}
-          items={bubbleItems}
-          role={roles}
-          autoScroll
-        />
+      <div className="chat-workspace ls-panel ls-panel--flush">
+        <header className="cv-toolbar ls-toolbar ls-toolbar--ruled">
+          <h1 className="cv-route-title ls-section-title">{t("chat.title")}</h1>
+          <p className="cv-session-label" title={sessionLabel}>{sessionLabel}</p>
+        </header>
 
-        {followUp.show && (
-          <FollowUpSuggestions
-            content={followUp.lastAssistantContent}
-            disabled={isRequesting || isPreparingResponse || uploadSubmitting}
-            onPick={handleQuickAction}
-          />
-        )}
+        <div className="cv-body">
+          <Bubble.List className="cv-stream" items={bubbleItems} role={roles} autoScroll />
 
-        <Sender
-          ref={senderRef}
-          style={{ borderTop: "1px solid var(--color-bg-muted)", padding: 16 }}
-          loading={isRequesting || isPreparingResponse}
-          onCancel={() => {
-            // Cancel via the provider's own AbortController for
-            // reliable fetch termination. Also try the SDK's abort
-            // as a secondary cleanup for internal state.
-            try {
-              provider.abort();
-            } catch {
-                // noop
-            }
-            try {
-              abort?.();
-            } catch {
-                // noop
-            }
-          }}
-          onSubmit={handleSingleSessionSubmit}
-          onPasteFile={handlePasteFile}
-          placeholder={t("chat.agentPlaceholder")}
-          prefix={
-            <Tooltip title={t("chat.upload.open")}>
-              <AntdUpload
-                accept="application/pdf,.pdf"
-                maxCount={1}
-                showUploadList={false}
-                beforeUpload={handleSenderPdfUpload}
+          <div className="cv-composer">
+            {followUp.show && (
+              <FollowUpSuggestions
+                content={followUp.lastAssistantContent}
                 disabled={isRequesting || isPreparingResponse || uploadSubmitting}
-              >
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<UploadIcon size={16} />}
-                  aria-label={t("chat.upload.open")}
-                  disabled={isRequesting || isPreparingResponse || uploadSubmitting}
-                />
-              </AntdUpload>
-            </Tooltip>
-          }
-        />
+                onPick={handleQuickAction}
+              />
+            )}
+
+            <Sender
+              ref={senderRef}
+              loading={isRequesting || isPreparingResponse}
+              onCancel={() => {
+                // Cancel via the provider first, then clean up SDK state.
+                try {
+                  provider.abort();
+                } catch {
+                  // noop
+                }
+                try {
+                  abort?.();
+                } catch {
+                  // noop
+                }
+              }}
+              onSubmit={handleSingleSessionSubmit}
+              onPasteFile={handlePasteFile}
+              placeholder={t("chat.agentPlaceholder")}
+              prefix={
+                <Tooltip title={t("chat.upload.open")}>
+                  <AntdUpload
+                    accept="application/pdf,.pdf"
+                    maxCount={1}
+                    showUploadList={false}
+                    beforeUpload={handleSenderPdfUpload}
+                    disabled={isRequesting || isPreparingResponse || uploadSubmitting}
+                  >
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<UploadIcon size={16} />}
+                      aria-label={t("chat.upload.open")}
+                      disabled={isRequesting || isPreparingResponse || uploadSubmitting}
+                    />
+                  </AntdUpload>
+                </Tooltip>
+              }
+            />
+          </div>
+        </div>
       </div>
     </XProvider>
   );

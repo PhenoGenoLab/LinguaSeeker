@@ -488,12 +488,95 @@ html.theme-transitioning *::after {
   min-width: 0;
 }
 
+.ls-panel--flush {
+  border: 1px solid var(--color-border);
+  padding: 0;
+}
+
+.ls-toolbar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+}
+
+.ls-toolbar--ruled {
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ls-segment-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: -3px;
+  padding: 3px;
+}
+
+.ls-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.ls-state--error {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+.ls-state > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.ls-state-copy {
+  flex: 1 1 144px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ls-state-title {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.ls-state--error .ls-state-title {
+  color: inherit;
+}
+
+.ls-state-description {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+@media (max-width: 640px) {
+  .ls-toolbar,
+  .ls-state {
+    padding-inline: 16px;
+  }
+
+  .ls-state {
+    flex-wrap: wrap;
+  }
+}
+
 .ls-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .ls-section-title {
@@ -538,6 +621,7 @@ html.theme-transitioning *::after {
   font-size: 14px;
   line-height: 20px;
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .page-header-actions {
@@ -576,6 +660,17 @@ html.theme-transitioning *::after {
   background: transparent;
   color: var(--color-text);
 }
+
+.ls-pill-solid {
+  border-color: var(--color-solid);
+  background: var(--color-solid);
+  color: var(--color-solid-text);
+}
+
+.ls-pill-solid:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
 
 .ls-pill-outline:hover {
   border-color: #c9cfdb;
@@ -719,19 +814,6 @@ button.ant-btn.ant-btn-default:not(:disabled):hover {
   letter-spacing: inherit;
 }
 
-/* Full-bleed chat surface: the shell owns the top bar, the chat owns the rest. */
-.chat-page {
-  height: calc(100vh - 84px);
-  margin: 0 -24px -48px;
-}
-
-@media (max-width: 1023px) {
-  .chat-page {
-    height: calc(100vh - 64px);
-    margin: 0 -16px -32px;
-  }
-}
-
 /* Status chip: label first, tint second. */
 .ls-badge {
   display: inline-flex;
@@ -838,26 +920,6 @@ button.ant-btn.ant-btn-default:not(:disabled):hover {
   .page-title {
     font-size: 24px;
     line-height: 32px;
-  }
-}
-
-/* Session-level chat: header plus a viewport-filling conversation. */
-.chat-session-page {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: calc(100vh - 132px);
-  min-height: 0;
-}
-
-.chat-session-body {
-  flex: 1;
-  min-height: 0;
-}
-
-@media (max-width: 1023px) {
-  .chat-session-page {
-    height: calc(100vh - 96px);
   }
 }
 

@@ -20,6 +20,15 @@ export interface ChatViewProps {
 // ─── Role config for Bubble.List ───────────────────────────────────────
 
 export const roles = {
+  welcome: {
+    placement: "start" as const,
+    variant: "borderless" as const,
+    styles: {
+      root: { padding: 0 },
+      body: { width: "100%" },
+      content: { padding: 0 },
+    },
+  },
   assistant: {
     placement: "start" as const,
     avatar: (

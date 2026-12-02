@@ -1,6 +1,9 @@
+import { useI18n } from "@/lib/i18n";
 import { Graph, type GraphData } from "@antv/g6";
+import { theme } from "antd";
 import { useEffect, useMemo, useRef } from "react";
 import type { KnowledgeGraph } from "../types/graphRag";
+import "../graphrag.css";
 
 interface KnowledgeGraphCanvasProps {
   graph: KnowledgeGraph;
@@ -34,18 +37,12 @@ const UNKNOWN_THEME: NodeTheme = {
   size: 16,
 };
 
-/**
- * Scale visual density to the graph size so both tiny triples and large
- * subgraphs stay readable. Small graphs (a handful of nodes) otherwise get
- * blown up by autoFit's zoom-in; large graphs get cramped. Returns a factor in
- * [0.55, 1] applied to node/label/spacing dimensions.
- */
+/** Keep larger subgraphs visually compact without blowing up sparse graphs. */
 interface GraphScale {
   nodeScale: number;
   labelFontSize: number;
   linkDistance: number;
   nodeSpacing: number;
-  nodeStrength: number;
   maxZoom: number;
 }
 
@@ -67,24 +64,14 @@ function computeScale(nodeCount: number): GraphScale {
 
   return {
     nodeScale,
-    labelFontSize: Math.round(12 * (0.75 + 0.25 * nodeScale)),
-    // Wider link distance + node spacing keep entities from clumping together.
-    // The repulsive node force is intentionally mild (constant across sizes)
-    // so small graphs don't collapse onto themselves.
-    linkDistance: Math.round(220 + 220 * nodeScale),
-    nodeSpacing: Math.round(120 + 120 * nodeScale),
-    nodeStrength: -120,
-    // Prevent tiny graphs from being zoomed in until the circles fill the view.
-    // A 4-node graph otherwise gets fitView'd to ~3-4x zoom, making 30px
-    // nodes look like 100px monsters.
-    maxZoom: nodeCount <= smallThreshold ? 0.9 : 1.6,
+    labelFontSize: Math.round(13 * (0.75 + 0.25 * nodeScale)),
+    linkDistance: Math.round(100 + 48 * nodeScale),
+    nodeSpacing: Math.round(14 + 10 * nodeScale),
+    maxZoom: nodeCount <= smallThreshold ? 1.2 : 1.6,
   };
 }
 
-const FONT_FAMILY =
-  'Inter, "PingFang SC", "Noto Sans SC", -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-/** Truncate long labels so nodes stay legible; full text lives in the tooltip. */
+/** Keep long labels from taking over the layout. */
 function truncateLabel(text: string, max = 18): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max - 1)}…`;
@@ -106,11 +93,6 @@ function evidenceToEdgeWidth(evidenceCount: number | null | undefined): number {
   const logScale = Math.log10(evidenceCount);
   const ratio = Math.max(0, Math.min(1, logScale / 3));
   return MIN_EDGE_WIDTH + (MAX_EDGE_WIDTH - MIN_EDGE_WIDTH) * ratio;
-}
-
-function resolveTheme(labels: string[]): NodeTheme {
-  const key = labels.find((label) => label in NODE_THEMES);
-  return key ? NODE_THEMES[key] : UNKNOWN_THEME;
 }
 
 /**
@@ -211,7 +193,8 @@ function resolveEdgeColor(relType: string, properties: Record<string, unknown> |
 
 function buildG6Data(graph: KnowledgeGraph, scale: GraphScale): GraphData {
   const nodes = graph.nodes.map((node) => {
-    const theme = resolveTheme(node.labels);
+    const type = node.labels.find((label) => label in NODE_THEMES) ?? "Unknown";
+    const theme = NODE_THEMES[type] ?? UNKNOWN_THEME;
     const isEvidenceDoc = node.labels.includes("EvidenceDoc");
     // Evidence docs are identified by opaque UUIDs; show a compact marker
     // instead of the raw id so the bridge nodes don't dominate with noise.
@@ -220,24 +203,16 @@ function buildG6Data(graph: KnowledgeGraph, scale: GraphScale): GraphData {
       : node.display_name || node.node_id;
     return {
       id: node.node_id,
-      data: {
-        label: fullLabel,
-        type: node.labels.find((label) => label in NODE_THEMES) ?? "Unknown",
-        ...node.properties,
-      },
+      data: { ...node.properties, label: fullLabel, type },
       style: {
-        size: Math.round(theme.size * scale.nodeScale),
         fill: theme.fill,
         stroke: theme.stroke,
         lineWidth: 2,
         labelText: isEvidenceDoc ? "" : truncateLabel(fullLabel),
-        labelFill: "#1f2733",
         labelFontSize: scale.labelFontSize,
         labelFontWeight: 600,
-        labelFontFamily: FONT_FAMILY,
         labelPlacement: "bottom" as const,
         labelBackground: true,
-        labelBackgroundFill: "rgba(255, 255, 255, 0.92)",
         labelBackgroundStroke: theme.stroke,
         labelBackgroundLineWidth: 1,
         labelBackgroundRadius: 4,
@@ -279,15 +254,10 @@ function buildG6Data(graph: KnowledgeGraph, scale: GraphScale): GraphData {
         ),
         endArrow: true,
         endArrowSize: 7,
-        // Relationship labels are hidden by default to reduce clutter and
-        // revealed on hover via the edge `active` state below.
         labelText: formatEdgeLabel(edge.rel_type, edge.properties as Record<string, unknown> | undefined),
         labelOpacity: 0.85,
         labelFontSize: 10,
-        labelFill: "#5a6472",
-        labelFontFamily: FONT_FAMILY,
         labelBackground: true,
-        labelBackgroundFill: "rgba(249, 250, 251, 0.95)",
         labelBackgroundRadius: 3,
         labelPadding: [1, 4],
         labelAutoRotate: true,
@@ -315,12 +285,14 @@ function usedTypes(graph: KnowledgeGraph): string[] {
 
 export function KnowledgeGraphCanvas({
   graph,
-  height = 500,
+  height,
   onNodeClick,
 }: KnowledgeGraphCanvasProps) {
+  const { t } = useI18n();
+  const { token } = theme.useToken();
+  const { colorBgContainer, colorText, colorTextSecondary, fontFamily } = token;
   const containerRef = useRef<HTMLDivElement>(null);
   const legendTypes = useMemo(() => usedTypes(graph), [graph]);
-  const scale = useMemo(() => computeScale(graph.nodes.length), [graph.nodes.length]);
   const legendEdges = useMemo(() => {
     const seen = new Map<string, { relType: string; color: string; label: string }>();
     for (const edge of graph.edges) {
@@ -336,40 +308,56 @@ export function KnowledgeGraphCanvas({
   }, [graph]);
 
   useEffect(() => {
-    if (!containerRef.current) return;
+    const viewport = containerRef.current;
+    if (!viewport) return;
 
+    // Each render owns its mount so an in-flight layout cannot paint into the next graph.
+    const container = document.createElement("div");
+    container.className = "knowledge-graph-renderer";
+    viewport.append(container);
+
+    const scale = computeScale(graph.nodes.length);
+    const spacingFactor = Math.max(0.72, Math.min(1, viewport.clientWidth / 560));
     let destroyed = false;
     let rendered = false;
 
     const g6 = new Graph({
-      container: containerRef.current,
+      container,
       data: buildG6Data(graph, scale),
       layout: {
         type: "force",
-        linkDistance: scale.linkDistance,
-        nodeStrength: scale.nodeStrength,
-        edgeStrength: 0.25,
+        preLayout: true,
+        animation: false,
+        linkDistance: scale.linkDistance * spacingFactor,
+        nodeStrength: 80,
         preventOverlap: true,
-        nodeSpacing: scale.nodeSpacing,
+        nodeSpacing: scale.nodeSpacing * spacingFactor,
         collideStrength: 2,
-        alpha: 0.8,
-        alphaDecay: 0.028,
       },
       node: {
         type: "circle",
-        // Per-node style.size still wins, but this catches nodes without one
-        // (and the G6 default 32 is what was making everything huge).
-        style: { size: 18 },
+        style: {
+          // The force engine writes collision size (including spacing) into
+          // node data. Keep the visible marker tied to the entity type.
+          size: ({ data }) => Math.round((NODE_THEMES[String(data?.type)] ?? UNKNOWN_THEME).size * scale.nodeScale),
+          labelFill: colorText,
+          labelBackgroundFill: colorBgContainer,
+          labelFontFamily: fontFamily,
+        },
         state: {
-          hover: { lineWidth: 4, shadowColor: "rgba(0,0,0,0.2)", shadowBlur: 12 },
+          active: { lineWidth: 4 },
           inactive: { fillOpacity: 0.35, labelOpacity: 0.35 },
         },
       },
       edge: {
+        style: {
+          labelFill: colorTextSecondary,
+          labelBackgroundFill: colorBgContainer,
+          labelFontFamily: fontFamily,
+        },
         state: {
-          // Reveal the relationship label and emphasize the line on hover.
           active: {
-            stroke: "#5a6472",
+            stroke: colorTextSecondary,
             lineWidth: 4,
             labelOpacity: 1,
             labelFontSize: 12,
@@ -383,14 +371,11 @@ export function KnowledgeGraphCanvas({
         "drag-element",
         { type: "hover-activate", degree: 1 },
       ],
-      // Disable autoFit — the camera zoom was multiplying our 20px nodes to
-      // 150px+ after fitView calculated a tiny bounding box. fitCenter alone
-      // still scales up via the camera, so we keep zoom at 1 and let the
-      // force layout's linkDistance do the spacing.
-      autoFit: "center",
-      zoom: 1,
-      zoomRange: [0.2, scale.maxZoom],
-      padding: 48,
+      // Fit the full layout in both axes; the upper bound prevents oversized
+      // isolated nodes while the lower bound accommodates dense subgraphs.
+      autoFit: { type: "view", animation: false },
+      zoomRange: [0.04, scale.maxZoom],
+      padding: 20,
     });
 
     if (onNodeClick) {
@@ -400,113 +385,68 @@ export function KnowledgeGraphCanvas({
       });
     }
 
+    const resize = new ResizeObserver(() => {
+      const { clientWidth: width, clientHeight: height } = viewport;
+      const [currentWidth, currentHeight] = g6.getSize();
+      if (!width || !height || (width === currentWidth && height === currentHeight)) return;
+      g6.setSize(width, height);
+      void g6.fitView(undefined, false);
+    });
+
     void g6.render().then(
       () => {
         rendered = true;
         if (destroyed) g6.destroy();
+        else resize.observe(viewport);
       },
       () => {
-        rendered = true;
+        g6.destroy();
       },
     );
 
     return () => {
       destroyed = true;
+      resize.disconnect();
+      container.remove();
       if (rendered) g6.destroy();
     };
-  }, [graph, scale, onNodeClick]);
+  }, [graph, onNodeClick, colorBgContainer, colorText, colorTextSecondary, fontFamily]);
 
   return (
-    <div style={{ position: "relative" }}>
-      <div
-        ref={containerRef}
-        style={{
-          width: "100%",
-          height,
-          border: "1px solid var(--color-border)",
-          borderRadius: "var(--radius-card)",
-          backgroundColor: "var(--color-surface)",
-        }}
-      />
-      {legendTypes.length > 0 && (
-        <div
-          style={{
-            position: "absolute",
-            top: 12,
-            left: 12,
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 12,
-            padding: "8px 12px",
-            background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-deco)",
-            fontSize: 12,
-            fontFamily: FONT_FAMILY,
-            color: "var(--color-text-secondary)",
-          }}
-        >
-          {legendTypes.map((type) => (
-            <span
-              key={type}
-              style={{ display: "flex", alignItems: "center", gap: 6 }}
-            >
-              <span
-                style={{
-                  display: "inline-block",
-                  width: 12,
-                  height: 12,
-                  borderRadius: "50%",
-                  background: NODE_THEMES[type].fill,
-                  border: `1.5px solid ${NODE_THEMES[type].stroke}`,
-                }}
-              />
-              {TYPE_LABELS[type] ?? type}
-            </span>
-          ))}
-        </div>
-      )}
-      {legendEdges.length > 0 && (
-        <div
-          style={{
-            position: "absolute",
-            top: 12,
-            right: 12,
-            display: "flex",
-            flexDirection: "column",
-            gap: 6,
-            padding: "8px 12px",
-            background: "var(--color-surface)",
-            border: "1px solid var(--color-border)",
-            borderRadius: "var(--radius-deco)",
-            fontSize: 12,
-            fontFamily: FONT_FAMILY,
-            color: "var(--color-text-secondary)",
-            maxWidth: 320,
-          }}
-        >
-          <span style={{ fontWeight: 600, color: "var(--color-text)" }}>
-            Edge meaning
-          </span>
-          {legendEdges.map((edge) => (
-            <span
-              key={edge.relType}
-              style={{ display: "flex", alignItems: "center", gap: 8 }}
-              title={edge.relType}
-            >
-              <span
-                style={{
-                  display: "inline-block",
-                  width: 22,
-                  height: 3,
-                  borderRadius: 2,
-                  background: edge.color,
-                  flexShrink: 0,
-                }}
-              />
-              <span style={{ flex: 1 }}>{edge.label}</span>
-            </span>
-          ))}
+    <div className="knowledge-graph">
+      <div className="knowledge-graph-viewport" ref={containerRef} style={{ height }} />
+      {(legendTypes.length > 0 || legendEdges.length > 0) && (
+        <div className="ls-toolbar knowledge-graph-legend">
+          {legendTypes.length > 0 && (
+            <div className="knowledge-graph-legend-group" role="group" aria-label={t("graphRag.legendNodes")}>
+              <p aria-hidden="true">{t("graphRag.legendNodes")}</p>
+              <ul className="knowledge-graph-legend-items" role="list">
+                {legendTypes.map((type) => (
+                  <li key={type}>
+                    <span
+                      className="knowledge-graph-node-swatch"
+                      aria-hidden="true"
+                      style={{ backgroundColor: NODE_THEMES[type].fill, borderColor: NODE_THEMES[type].stroke }}
+                    />
+                    {TYPE_LABELS[type] ?? type}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {legendEdges.length > 0 && (
+            <div className="knowledge-graph-legend-group" role="group" aria-label={t("graphRag.legendEdges")}>
+              <p aria-hidden="true">{t("graphRag.legendEdges")}</p>
+              <ul className="knowledge-graph-legend-items" role="list">
+                {legendEdges.map((edge) => (
+                  <li key={edge.relType} title={edge.relType}>
+                    <span className="knowledge-graph-edge-swatch" aria-hidden="true" style={{ backgroundColor: edge.color }} />
+                    <span>{edge.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

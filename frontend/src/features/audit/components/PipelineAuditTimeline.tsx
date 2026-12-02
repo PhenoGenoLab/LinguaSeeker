@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
-import { Button, Empty, Input, Select, Spin, Tag } from "antd";
+import { Button, Input, Select, Tag } from "antd";
 import { useI18n } from "@/lib/i18n";
+import { WorkspaceState } from "@/components/ui/WorkspaceState";
+import "../audit.css";
 import { usePipelineAuditEvents } from "../hooks/usePipelineAuditEvents";
 import type { PipelineAuditEvent } from "../types/audit";
 
@@ -42,14 +44,7 @@ function EventRow({ event, t }: { event: PipelineAuditEvent; t: (key: string, pa
   const statusColor = STATUS_COLORS[event.status] ?? "var(--color-text-secondary)";
   const modelFacts = [event.provider, event.model].filter(Boolean).join(" · ");
   return (
-    <div style={{
-      display: "grid",
-      gridTemplateColumns: "160px minmax(0, 1fr)",
-      gap: 12,
-      padding: "10px 0",
-      borderBottom: "1px solid var(--color-border)",
-      fontSize: 12,
-    }}>
+    <div className="audit-timeline-event">
       <div style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
         <div>{formatTime(event.completed_at ?? event.started_at)}</div>
         <div>{event.duration_seconds != null ? `${event.duration_seconds.toFixed(1)}s` : "—"}</div>
@@ -121,48 +116,43 @@ export function PipelineAuditTimeline() {
   };
 
   return (
-    <section style={{ marginTop: 12 }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
+    <section className="page-stack" style={{ marginTop: 12 }}>
+      <header className="ls-panel-head">
         <div>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: "var(--color-text-strong)" }}>
-            {t("audit.pipelineEventsTitle")}
-          </h2>
-          <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--color-text-muted)" }}>
-            {t("audit.pipelineEventsDesc")}
-          </p>
+          <h2 className="ls-section-title">{t("audit.pipelineEventsTitle")}</h2>
+          <p className="ls-section-sub">{t("audit.pipelineEventsDesc")}</p>
         </div>
-        <span style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
-          {t("audit.pipelineEvents.count", { count: String(events.length) })}
-        </span>
-      </div>
-      <div style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: 8,
-        borderRadius: "var(--radius-panel)",
-        border: "1px solid var(--color-border)",
-        backgroundColor: "var(--color-surface)",
-        padding: "10px 16px",
-        marginBottom: 8,
-      }}>
+        {query.data && (
+          <span className="ls-section-sub">
+            {t("audit.pipelineEvents.count", { count: String(events.length) })}
+          </span>
+        )}
+      </header>
+      <form
+        className="ls-panel ls-panel--flush ls-toolbar"
+        onSubmit={(event) => {
+          event.preventDefault();
+          applyFilters();
+        }}
+      >
         <Input
           allowClear
           value={runInput}
           onChange={(event) => setRunInput(event.target.value)}
-          onPressEnter={applyFilters}
+          aria-label={t("audit.pipelineEvents.runFilter")}
           placeholder={t("audit.pipelineEvents.runFilter")}
-          style={{ width: 260 }}
+          style={{ flex: "1 1 208px", minWidth: 0 }}
         />
         <Input
           allowClear
           value={documentInput}
           onChange={(event) => setDocumentInput(event.target.value)}
-          onPressEnter={applyFilters}
+          aria-label={t("audit.pipelineEvents.documentFilter")}
           placeholder={t("audit.pipelineEvents.documentFilter")}
-          style={{ width: 300 }}
+          style={{ flex: "1 1 232px", minWidth: 0 }}
         />
         <Select
+          aria-label={t("audit.pipelineEvents.kind.label")}
           value={kindFilter}
           onChange={setKindFilter}
           style={{ width: 150 }}
@@ -173,23 +163,23 @@ export function PipelineAuditTimeline() {
             { value: "translation", label: t("audit.pipelineEvents.kind.translation") },
           ]}
         />
-        <Button onClick={applyFilters}>{t("audit.pipelineEvents.apply")}</Button>
-      </div>
-      <div style={{
-        borderRadius: "var(--radius-panel)",
-        border: "1px solid var(--color-border)",
-        backgroundColor: "var(--color-surface)",
-        padding: "4px 20px 12px",
-        minWidth: 0,
-      }}>
-        {query.isLoading ? (
-          <div style={{ padding: 24, textAlign: "center" }}><Spin /></div>
-        ) : events.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("audit.pipelineEvents.empty")} />
-        ) : (
-          events.map((event) => <EventRow key={event.event_id} event={event} t={t} />)
-        )}
-      </div>
+        <Button htmlType="submit" loading={query.isFetching}>{t("audit.pipelineEvents.apply")}</Button>
+      </form>
+      {query.isLoading ? (
+        <WorkspaceState kind="loading" title={t("audit.pipelineEvents.loading")} />
+      ) : query.error ? (
+        <WorkspaceState
+          kind="error"
+          title={t("audit.pipelineEvents.loadError")}
+          action={<Button type="primary" loading={query.isFetching} onClick={() => void query.refetch()}>{t("workspace.retry")}</Button>}
+        />
+      ) : events.length === 0 ? (
+        <WorkspaceState kind="empty" title={t("audit.pipelineEvents.empty")} />
+      ) : (
+        <div className="ls-panel ls-panel--flush audit-timeline-list">
+          {events.map((event) => <EventRow key={event.event_id} event={event} t={t} />)}
+        </div>
+      )}
     </section>
   );
 }
