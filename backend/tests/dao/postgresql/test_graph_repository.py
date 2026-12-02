@@ -86,9 +86,7 @@ class _FakeSession:
             }
             neighbours = {n for n in neighbours if n in nodes}
             if params.get("bio"):
-                neighbours = {
-                    n for n in neighbours if set(nodes[n]["labels"]) & set(params["bio"])
-                }
+                neighbours = {n for n in neighbours if set(nodes[n]["labels"]) & set(params["bio"])}
             return _Result([_Row(nbr=n) for n in sorted(neighbours)][: params["cap"]])
         if "SELECT node_id, labels, properties FROM graph_nodes" in sql:
             wanted = [n for n in params.get("ids", []) if n in nodes]
@@ -100,11 +98,7 @@ class _FakeSession:
             )
         if "SELECT DISTINCT source_id, target_id, rel_type, properties" in sql:
             wanted = set(params["ids"])
-            rows = [
-                _Row(**edge)
-                for edge in edges
-                if edge["source_id"] in wanted and edge["target_id"] in wanted
-            ]
+            rows = [_Row(**edge) for edge in edges if edge["source_id"] in wanted and edge["target_id"] in wanted]
             rows.sort(key=lambda row: (row["source_id"], row["target_id"], row["rel_type"]))
             if "limit" in params:
                 rows = rows[: params["limit"]]
@@ -124,8 +118,18 @@ def _graph() -> dict[str, Any]:
     }
     edges = [
         {"source_id": "gene:GLA", "target_id": "disease:fabry", "rel_type": "ASSOCIATED_WITH", "properties": {}},
-        {"source_id": "disease:fabry", "target_id": "phenotype:angiokeratoma", "rel_type": "HAS_PHENOTYPE", "properties": {}},
-        {"source_id": "gene:UNRELATED", "target_id": "phenotype:angiokeratoma", "rel_type": "HAS_PHENOTYPE", "properties": {}},
+        {
+            "source_id": "disease:fabry",
+            "target_id": "phenotype:angiokeratoma",
+            "rel_type": "HAS_PHENOTYPE",
+            "properties": {},
+        },
+        {
+            "source_id": "gene:UNRELATED",
+            "target_id": "phenotype:angiokeratoma",
+            "rel_type": "HAS_PHENOTYPE",
+            "properties": {},
+        },
     ]
     return {"nodes": nodes, "edges": edges}
 

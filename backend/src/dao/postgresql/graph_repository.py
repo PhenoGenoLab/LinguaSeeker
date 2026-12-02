@@ -73,9 +73,7 @@ class PostgresGraphRepository:
         props.setdefault("display_name", display_name)
         aliases = props.get("aliases")
         aliases_lower = (
-            [str(alias).lower() for alias in aliases if alias is not None]
-            if isinstance(aliases, list)
-            else []
+            [str(alias).lower() for alias in aliases if alias is not None] if isinstance(aliases, list) else []
         )
         merged_labels = list(dict.fromkeys([GRAPH_LABEL, *labels]))
         async with self._session_factory() as session:
@@ -332,10 +330,7 @@ class PostgresGraphRepository:
         where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
         async with self._session_factory() as session:
             result = await session.execute(
-                text(
-                    "SELECT node_id, labels, properties FROM graph_nodes "
-                    f"{where}ORDER BY node_id LIMIT :limit"
-                ),
+                text(f"SELECT node_id, labels, properties FROM graph_nodes {where}ORDER BY node_id LIMIT :limit"),
                 params,
             )
             return [_row_to_node(row) for row in result]
@@ -531,9 +526,7 @@ def _node_params(node: LiteratureGraphNode) -> dict[str, Any]:
     properties = _sanitize(node.properties)
     properties.setdefault("display_name", node.display_name)
     aliases = properties.get("aliases")
-    aliases_lower = (
-        [str(alias).lower() for alias in aliases if alias is not None] if isinstance(aliases, list) else []
-    )
+    aliases_lower = [str(alias).lower() for alias in aliases if alias is not None] if isinstance(aliases, list) else []
     return {
         "node_id": node.node_id,
         "labels": [GRAPH_LABEL, node.entity_type.value],
