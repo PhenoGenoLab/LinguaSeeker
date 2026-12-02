@@ -238,36 +238,54 @@ class PostgresGraphRepository:
         if not gene_names:
             return SubgraphContext()
         names = [name.lower() for name in gene_names]
+        bounded_variants = max(1, variant_limit)
+        # ``DISTINCT ON`` over the full evidence fan-out sorted ~116k wide rows
+        # for MECP2 and took 38s. Bound the evidence set first, then stream the
+        # join; duplicate tuples are collapsed in Python by
+        # ``_collapse_evidence_rows``. A 4k-evidence window measured ~1s and
+        # still surfaces 24 variants / 5 diseases for MECP2, so coverage stays
+        # useful without the sort. The distinct variant count is capped after
+        # collapsing to honour ``variant_limit``.
+        evidence_limit = max(800, bounded_variants * 33)
+        row_limit = evidence_limit * 8
         async with self._session_factory() as session:
             result = await session.execute(
                 text(
-                    "SELECT DISTINCT ON (g.node_id, v.node_id, d.node_id, e.node_id) "
-                    "  g.node_id AS g_id, g.labels AS g_labels, g.properties AS g_props, "
+                    "WITH genes AS ("
+                    "  SELECT node_id FROM graph_nodes "
+                    "  WHERE 'Gene' = ANY(labels) AND display_name_lower = ANY(:names)"
+                    "), evidence AS ("
+                    "  SELECT s.source_id AS eid, s.target_id AS gid "
+                    "  FROM graph_edges s JOIN genes g ON g.node_id = s.target_id "
+                    "  WHERE s.rel_type = 'SUPPORTS' "
+                    "  LIMIT :evidence_limit"
+                    ") "
+                    "SELECT g.node_id AS g_id, g.labels AS g_labels, g.properties AS g_props, "
                     "  v.node_id AS v_id, v.labels AS v_labels, v.properties AS v_props, "
                     "  d.node_id AS d_id, d.labels AS d_labels, d.properties AS d_props, "
                     "  COALESCE(mv.properties ->> 'role', '') AS mv_role, "
                     "  COALESCE(md.properties ->> 'role', '') AS md_role, "
                     "  e.properties AS e_props "
-                    "FROM graph_edges s "
-                    "JOIN graph_nodes g ON g.node_id = s.target_id "
-                    "JOIN graph_edges mv ON mv.source_id = s.source_id AND mv.rel_type = 'MENTIONS' "
-                    "JOIN graph_nodes v ON v.node_id = mv.target_id "
+                    "FROM evidence "
+                    "JOIN graph_nodes g ON g.node_id = evidence.gid "
+                    "JOIN graph_edges mv "
+                    "  ON mv.source_id = evidence.eid AND mv.rel_type = 'MENTIONS' "
+                    "JOIN graph_nodes v ON v.node_id = mv.target_id AND 'Variant' = ANY(v.labels) "
                     "LEFT JOIN graph_edges md "
-                    "  ON md.source_id = s.source_id AND md.rel_type = 'MENTIONS' "
+                    "  ON md.source_id = evidence.eid AND md.rel_type = 'MENTIONS' "
                     "LEFT JOIN graph_nodes d "
                     "  ON d.node_id = md.target_id AND 'Disease' = ANY(d.labels) "
-                    "JOIN graph_nodes e ON e.node_id = s.source_id "
-                    "WHERE s.rel_type = 'SUPPORTS' "
-                    "  AND 'Gene' = ANY(g.labels) "
-                    "  AND 'Variant' = ANY(v.labels) "
-                    "  AND g.display_name_lower = ANY(:names) "
-                    "ORDER BY g.node_id, v.node_id, d.node_id, e.node_id "
-                    "LIMIT :variant_limit"
+                    "JOIN graph_nodes e ON e.node_id = evidence.eid "
+                    "LIMIT :row_limit"
                 ),
-                {"names": names, "variant_limit": max(1, variant_limit)},
+                {
+                    "names": names,
+                    "evidence_limit": evidence_limit,
+                    "row_limit": row_limit,
+                },
             )
             records = [dict(row._mapping) for row in result]
-        return _collapse_evidence_rows(records)
+        return _cap_bridge_variants(_collapse_evidence_rows(records), bounded_variants)
 
     async def find_node_ids_by_name(
         self,
@@ -490,6 +508,22 @@ def _collapse_evidence_rows(records: Sequence[Mapping[str, Any]]) -> SubgraphCon
         for (source, target, relation), count in edge_counts.items()
     ]
     return SubgraphContext(nodes=list(nodes.values()), edges=edges)
+
+
+def _cap_bridge_variants(context: SubgraphContext, limit: int) -> SubgraphContext:
+    """Keep at most ``limit`` distinct variant nodes from a collapsed bridge."""
+    kept: set[str] = set()
+    variants = 0
+    for node in context.nodes:
+        if "Variant" in node.labels:
+            if variants >= limit:
+                continue
+            variants += 1
+        kept.add(node.node_id)
+    edges = [edge for edge in context.edges if edge.source_id in kept and edge.target_id in kept]
+    incident = {node_id for edge in edges for node_id in (edge.source_id, edge.target_id)}
+    nodes = [node for node in context.nodes if node.node_id in incident]
+    return SubgraphContext(nodes=nodes, edges=edges)
 
 
 def _node_params(node: LiteratureGraphNode) -> dict[str, Any]:

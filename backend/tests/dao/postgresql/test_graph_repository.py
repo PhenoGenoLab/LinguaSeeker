@@ -14,11 +14,18 @@ import pytest
 
 from src.dao.postgresql.graph_repository import (
     PostgresGraphRepository,
+    _cap_bridge_variants,
     _chunks,
     _collapse_evidence_rows,
     _node_params,
 )
-from src.core.tools.graph_retrieval.contracts import GraphEntityType, LiteratureGraphNode
+from src.core.tools.graph_retrieval.contracts import (
+    GraphEdge,
+    GraphEntityType,
+    GraphNode,
+    LiteratureGraphNode,
+    SubgraphContext,
+)
 
 
 class _Row(dict):
@@ -247,3 +254,25 @@ async def test_find_nodes_rejects_invalid_property_key() -> None:
 def test_chunks_rejects_non_positive_size() -> None:
     with pytest.raises(ValueError):
         _chunks([1, 2, 3], 0)
+
+
+def test_cap_bridge_variants_limits_variant_nodes_and_edges() -> None:
+    nodes = [
+        GraphNode("gene:GLA", ("Node", "Gene"), {}),
+        GraphNode("variant:1", ("Node", "Variant"), {}),
+        GraphNode("variant:2", ("Node", "Variant"), {}),
+        GraphNode("disease:fabry", ("Node", "Disease"), {}),
+    ]
+    edges = [
+        GraphEdge("gene:GLA", "variant:1", "HAS_REPORTED_VARIANT", {}),
+        GraphEdge("gene:GLA", "variant:2", "HAS_REPORTED_VARIANT", {}),
+        GraphEdge("variant:1", "disease:fabry", "LITERATURE_VARIANT_DISEASE", {}),
+    ]
+
+    capped = _cap_bridge_variants(SubgraphContext(nodes=nodes, edges=edges), 1)
+
+    assert {node.node_id for node in capped.nodes} == {"gene:GLA", "variant:1", "disease:fabry"}
+    assert [(edge.source_id, edge.target_id) for edge in capped.edges] == [
+        ("gene:GLA", "variant:1"),
+        ("variant:1", "disease:fabry"),
+    ]
