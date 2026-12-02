@@ -19,6 +19,13 @@ export default defineConfig(({ mode }) => {
   const rawBasePath = env.VITE_BASE_PATH || "/";
   const base = rawBasePath.endsWith("/") ? rawBasePath : `${rawBasePath}/`;
 
+  const apiProxy = {
+    target: backendUrl,
+    changeOrigin: true,
+    ...(apiKey ? { headers: { "X-API-Key": apiKey } } : {}),
+    ...(base !== "/" ? { rewrite: (requestPath: string) => requestPath.slice(base.length - 1) } : {}),
+  };
+
   const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "package.json"), "utf-8"));
   const appVersion = env.VITE_APP_VERSION || pkg.version;
 
@@ -38,11 +45,8 @@ export default defineConfig(({ mode }) => {
       host: true,
       port: 3000,
       proxy: {
-        [`${base}api/v1`]: {
-          target: backendUrl,
-          changeOrigin: true,
-          ...(apiKey ? { headers: { "X-API-Key": apiKey } } : {}),
-        },
+        [`${base}api/v1`]: apiProxy,
+        [`${base}api/v2`]: apiProxy,
         [`${base}health`]: {
           target: backendUrl,
           changeOrigin: true,

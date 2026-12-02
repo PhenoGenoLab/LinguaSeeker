@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ── CrossEvidence Frontend — Development Server ─────────────────────────────
 # Starts the Vite dev server with hot-module replacement.
-# The dev server proxies /api/v1/* and /health to the backend (default :8000).
+# The dev server proxies /api/v1/*, /api/v2/*, and /health to the backend (default :8000).
 #
 # Usage:
 #   ./scripts/start_frontend_dev.sh              # default port 3000

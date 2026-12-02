@@ -1,6 +1,6 @@
 const en = {
   // ── Navigation ──
-  "nav.chat": "Supervisor",
+  "nav.chat": "Chat",
   "nav.tasks": "Tasks",
   "nav.evidenceDb": "Evidence Database",
   "nav.audit": "Audit",

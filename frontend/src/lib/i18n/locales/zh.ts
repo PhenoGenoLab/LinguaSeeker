@@ -4,7 +4,7 @@ type EnKeys = keyof EnDict;
 
 const zh: Record<EnKeys, string> = {
   // ── 导航 ──
-  "nav.chat": "Supervisor",
+  "nav.chat": "Chat",
   "nav.tasks": "任务",
   "nav.evidenceDb": "证据数据库",
   "nav.audit": "审计",
