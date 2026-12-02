@@ -40,6 +40,14 @@ jobs:
 
           for f in deploy/backend/*/docker-compose.yml; do
             [[ -f "$f" ]] || continue
+            # dev only forwards to a sibling checkout's database project
+            # (06_Docker/database), which does not exist on runners. It is
+            # validated locally via `make dev-up`; skipping keeps the other
+            # environments gated instead of failing on an out-of-repo include.
+            if [[ "$f" == "deploy/backend/dev/docker-compose.yml" ]]; then
+              echo "SKIP: $f (includes an out-of-repo database project)"
+              continue
+            fi
             echo "--- Validating $f ---"
             docker compose -f "$f" config --quiet && echo "OK" || { echo "FAIL: $f"; exit 1; }
           done
