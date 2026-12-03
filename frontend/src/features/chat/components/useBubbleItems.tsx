@@ -25,6 +25,7 @@ export interface FollowUpState {
 }
 
 interface UseBubbleItemsParams {
+  conversationKey?: string;
   messages: MessageInfo<ChatBubbleMessage>[];
   activeForm: PerSessionUIState["activeForm"];
   activeFormSlots: PerSessionUIState["activeFormSlots"];
@@ -36,7 +37,7 @@ interface UseBubbleItemsParams {
   isPipelineSubmitting: boolean;
   dispatchedActions: Set<string>;
   handleDispatchAction: (action: ChatAction, key?: string) => void;
-  handlePipelineConfirm: (slots: PipelineSummarySlots) => void;
+  handlePipelineConfirm: (slots: PipelineSummarySlots) => Promise<void>;
   handleLocalUploadSubmit: (slots: PipelineSummarySlots, file: File) => void;
   handleWelcomeAction: (action: WelcomeAction) => void;
   setActiveForm: (intent: PerSessionUIState["activeForm"]) => void;
@@ -55,6 +56,7 @@ interface UseBubbleItemsParams {
 export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleItemType[]; followUp: FollowUpState } {
   const { t } = useI18n();
   const {
+    conversationKey,
     messages,
     activeForm,
     activeFormSlots,
@@ -95,6 +97,8 @@ export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleIte
       const messageKey = messageKeys[index];
       const action = (message as { action?: ChatAction }).action;
       const dispatchKey = `${id ?? messageKey}`;
+      const pipelineAction = action?.intent === "confirm-pipeline" || action?.intent === "start-pipeline" || action?.intent === "upload-pdf";
+      const hidePipelineAction = pipelineAction && (dispatchedActions.has(dispatchKey) || status === "loading" || status === "updating");
 
       const renderAssistant = (content: string) => {
         const isLoadingEmpty =
@@ -120,13 +124,14 @@ export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleIte
         return (
           <div className={isStreaming ? "chat-streaming-cursor" : undefined}>
             <ChatMarkdown source={content} />
-            {action && action.intent !== "graph-qa" ? (
+            {action && action.intent !== "graph-qa" && !hidePipelineAction ? (
               <ChatActionBubble
                 action={action}
                 dispatched={dispatchedActions.has(dispatchKey)}
                 onDispatch={(payload) =>
                   handleDispatchAction(payload, dispatchKey)
                 }
+                disabled={pipelineAction && (Boolean(activeForm) || isPreparingResponse || isRequesting || isPipelineSubmitting)}
               />
             ) : null}
           </div>
@@ -170,7 +175,7 @@ export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleIte
         variant: "borderless" as const,
         contentRender: () => (
           <PipelineSummaryCard
-            key={`summary:${JSON.stringify(activeFormSlots)}`}
+            key={`summary:${conversationKey}:${JSON.stringify(activeFormSlots)}`}
             slots={(activeFormSlots ?? {}) as PipelineSummarySlots}
             onConfirm={handlePipelineConfirm}
             onModify={() => {
@@ -213,9 +218,8 @@ export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleIte
         variant: "borderless" as const,
         contentRender: () => (
           <PipelineStatusCard
-            runId={pipelineStatus.runId}
-            status={pipelineStatus.status}
-            phases={pipelineStatus.phases}
+            key={pipelineStatus.runId}
+            {...pipelineStatus}
           />
         ),
       });
@@ -260,6 +264,7 @@ export function useBubbleItems(params: UseBubbleItemsParams): { items: BubbleIte
 
     return { items, followUp };
   }, [
+    conversationKey,
     messages,
     activeForm,
     activeFormSlots,

@@ -5,15 +5,34 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatView } from "../../../src/features/chat/components/ChatView";
+import type { MessageInfo } from "@ant-design/x-sdk/es/x-chat";
+import type { ChatBubbleMessage } from "../../../src/features/chat/utils/messageHistory";
+
+const liveConfirmation: MessageInfo<ChatBubbleMessage> = {
+  id: "confirmation",
+  status: "success",
+  message: {
+    role: "assistant",
+    content: "Review the task before starting.",
+    action: {
+      intent: "confirm-pipeline",
+      slots: { source_type: "online", identifiers: "12345", workflow: "bilingual-source-review" },
+    },
+  },
+};
+let messages: MessageInfo<ChatBubbleMessage>[];
+let initialSession: string;
 
 const mocks = vi.hoisted(() => ({
   createAndActivateSession: vi.fn(),
   refreshSessionTitle: vi.fn(),
   onRequest: vi.fn(),
   sendChatMessage: vi.fn(),
+  handlePipelineConfirm: vi.fn(),
 }));
 
-vi.mock("react-router-dom", () => ({
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-router-dom")>(),
   useNavigate: () => vi.fn(),
 }));
 
@@ -32,7 +51,7 @@ vi.mock("../../../src/features/chat/providers/acmgChatProvider", () => ({
 vi.mock("../../../src/features/chat/components/useChatProvider", () => ({
   useChatProvider: (activeConversationKey?: string) => ({
     activeProvider: activeConversationKey ? { abort: vi.fn() } : undefined,
-    messages: [],
+    messages,
     onRequest: activeConversationKey ? mocks.onRequest : undefined,
     isRequesting: false,
     abort: vi.fn(),
@@ -41,33 +60,9 @@ vi.mock("../../../src/features/chat/components/useChatProvider", () => ({
 
 vi.mock("../../../src/features/chat/components/usePipelineActions", () => ({
   usePipelineActions: () => ({
-    handlePipelineConfirm: vi.fn(),
+    handlePipelineConfirm: mocks.handlePipelineConfirm,
     handleLocalUploadSubmit: vi.fn(),
     isPipelineSubmitting: false,
-  }),
-}));
-
-vi.mock("../../../src/features/chat/components/useBubbleItems", () => ({
-  useBubbleItems: () => ({
-    items: [],
-    followUp: { show: false, lastAssistantContent: "" },
-  }),
-}));
-
-vi.mock("../../../src/features/chat/components/useSessionUIState", () => ({
-  useSessionUIState: () => ({
-    activeForm: null,
-    activeFormSlots: null,
-    activeUploadFile: null,
-    dispatchedActions: new Set(),
-    pipelineStatus: null,
-    setActiveForm: vi.fn(),
-    setActiveFormSlots: vi.fn(),
-    setActiveUploadFile: vi.fn(),
-    openUploadFormForSession: vi.fn(),
-    setPipelineStatus: vi.fn(),
-    setDispatchedActions: vi.fn(),
-    clearSessionUI: vi.fn(),
   }),
 }));
 
@@ -76,7 +71,7 @@ vi.mock("../../../src/features/chat/components/useSessionConversations", async (
   return {
     useSessionConversations: () => {
       const [activeConversationKey, setActiveConversationKey] =
-        React.useState("");
+        React.useState(initialSession);
       return {
         isCreating: false,
         conversations: [],
@@ -120,9 +115,15 @@ vi.mock("@ant-design/x", async () => {
 
   return {
     XProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-    Bubble: { List: () => <div data-testid="bubble-list" /> },
+    Bubble: { List: ({ items }: { items: { key: string; content: string; contentRender?: (content: string) => React.ReactNode }[] }) => (
+      <div data-testid="bubble-list">{items.map(({ key, content, contentRender }) => (
+        <div key={key}>{contentRender ? contentRender(content) : content}</div>
+      ))}</div>
+    ) },
     Sender,
-    Conversations: () => <nav data-testid="conversations" />,
+    Conversations: ({ onActiveChange }: { onActiveChange: (key: string) => void }) => (
+      <nav data-testid="conversations"><button onClick={() => onActiveChange("another-session")}>Switch session</button></nav>
+    ),
   };
 });
 
@@ -140,6 +141,8 @@ vi.mock("antd", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  messages = [];
+  initialSession = "";
   mocks.createAndActivateSession.mockResolvedValue("new-session");
   mocks.sendChatMessage.mockResolvedValue(undefined);
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
@@ -187,5 +190,50 @@ describe("ChatView", () => {
       });
     });
     expect(mocks.refreshSessionTitle).toHaveBeenCalledWith("new-session");
+  });
+
+  it("reveals only the confirmation for the completed live reply, without starting a run", async () => {
+    initialSession = "existing-session";
+    messages = [{ ...liveConfirmation, id: "historical" }];
+    const { rerender } = render(<ChatView />);
+    expect(screen.queryByText("chat.summary.heading")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "send test message" }));
+    await waitFor(() => expect(mocks.onRequest).toHaveBeenCalledTimes(1));
+
+    messages = [...messages, { ...liveConfirmation, status: "updating" }];
+    rerender(<ChatView />);
+    expect(screen.queryByText("chat.summary.heading")).not.toBeInTheDocument();
+
+    messages = [liveConfirmation];
+    rerender(<ChatView />);
+    expect(screen.getByText("chat.summary.heading")).toBeVisible();
+    expect(screen.getByText("chat.summary.bilingualReview")).toBeVisible();
+    expect(screen.queryByTestId("chat-action-bubble")).not.toBeInTheDocument();
+    expect(mocks.handlePipelineConfirm).not.toHaveBeenCalled();
+  });
+
+  it("does not auto-open an action delivered by a switched session's history", async () => {
+    initialSession = "existing-session";
+    const { rerender } = render(<ChatView />);
+    fireEvent.click(screen.getByRole("button", { name: "send test message" }));
+    await waitFor(() => expect(mocks.onRequest).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "chat.expandConversations" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch session" }));
+    messages = [liveConfirmation];
+    rerender(<ChatView />);
+    expect(screen.queryByText("chat.summary.heading")).not.toBeInTheDocument();
+    expect(screen.getByTestId("chat-action-bubble")).toBeVisible();
+  });
+
+  it("leaves local confirmation as a manually opened PDF upload", async () => {
+    initialSession = "existing-session";
+    const { rerender } = render(<ChatView />);
+    fireEvent.click(screen.getByRole("button", { name: "send test message" }));
+    await waitFor(() => expect(mocks.onRequest).toHaveBeenCalledTimes(1));
+    messages = [{ ...liveConfirmation, message: { ...liveConfirmation.message, action: { intent: "confirm-pipeline", slots: { source_type: "local" } } } }];
+    rerender(<ChatView />);
+    expect(screen.queryByText("chat.upload.heading")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("chat-action-bubble"));
+    expect(screen.getByText("chat.upload.heading")).toBeVisible();
   });
 });

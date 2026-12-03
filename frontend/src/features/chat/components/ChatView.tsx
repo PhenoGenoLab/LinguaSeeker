@@ -130,6 +130,15 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
     useChatProvider(activeConversationKey);
   const onRequestRef = useRef(onRequest);
   onRequestRef.current = onRequest;
+  const activeSessionRef = useRef(activeConversationKey);
+  activeSessionRef.current = activeConversationKey;
+  const lastMessageIdRef = useRef(messages.at(-1)?.id);
+  lastMessageIdRef.current = messages.at(-1)?.id;
+  const pendingReplyRef = useRef<{ session: string; previousId: string | number | undefined } | null>(null);
+
+  useEffect(() => {
+    if (pendingReplyRef.current?.session !== activeConversationKey) pendingReplyRef.current = null;
+  }, [activeConversationKey]);
 
   // ── Per-session ephemeral UI state ──
   const {
@@ -271,8 +280,10 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
         }
 
         await sendChatMessage(sessionKey, trimmed);
+        if (activeSessionRef.current !== sessionKey) return;
         scheduleTitleRefresh(sessionKey);
-        onRequestRef.current?.({
+        pendingReplyRef.current = { session: sessionKey, previousId: lastMessageIdRef.current };
+        onRequestRef.current({
           messages: [{ role: "user" as const, content: trimmed }],
         });
       } catch (err) {
@@ -351,11 +362,23 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
   );
 
   const handleSelectConversation = useCallback((key: string) => {
+    if (key !== activeConversationKey) {
+      pendingReplyRef.current = null;
+      if (activeForm === "confirm-pipeline") {
+        setActiveForm(null);
+        setActiveFormSlots(null);
+      }
+    }
     handleActiveConversationChange(key);
     closeOverlayConversations();
-  }, [handleActiveConversationChange, closeOverlayConversations]);
+  }, [activeConversationKey, activeForm, handleActiveConversationChange, closeOverlayConversations, setActiveForm, setActiveFormSlots]);
 
   const handleNewChat = useCallback(() => {
+    pendingReplyRef.current = null;
+    if (activeForm === "confirm-pipeline") {
+      setActiveForm(null);
+      setActiveFormSlots(null);
+    }
     closeOverlayConversations();
     void (async () => {
       const sessionKey = await handleCreateSession();
@@ -363,7 +386,7 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
         clearSessionUI(sessionKey);
       }
     })();
-  }, [clearSessionUI, closeOverlayConversations, handleCreateSession]);
+  }, [activeForm, clearSessionUI, closeOverlayConversations, handleCreateSession, setActiveForm, setActiveFormSlots]);
 
   // ── Auto-dispatch read-only knowledge-graph questions ──
   //
@@ -419,29 +442,34 @@ function FullChatView({ processingRunId }: { processingRunId?: string }) {
     void runGraphQuery(key, question);
   }, [messages, runGraphQuery]);
 
+  useEffect(() => {
+    const pending = pendingReplyRef.current;
+    if (!pending || pending.session !== activeConversationKey) return;
+    const last = messages.at(-1);
+    if (!last || last.id === pending.previousId || last.message.role !== "assistant") return;
+    if (last.status === "loading" || last.status === "updating") return;
+    pendingReplyRef.current = null;
+    const action = last.message.action;
+    if (last.status === "success" && action?.intent === "confirm-pipeline" && action.slots?.source_type !== "local") {
+      handleDispatchAction(action, String(last.id));
+    }
+  }, [activeConversationKey, messages, handleDispatchAction]);
+
   // ── Pipeline actions ──
   const {
-    pollPipelineStatus,
     handlePipelineConfirm,
     handleLocalUploadSubmit,
     isPipelineSubmitting,
   } = usePipelineActions({
-    activeProvider,
-    onRequest,
+    pipelineStatus,
     setActiveForm,
     setActiveFormSlots,
     setPipelineStatus,
   });
 
-  // Resume polling for a persisted, non-terminal run after a page reload.
-  useEffect(() => {
-    if (!pipelineStatus) return;
-    if (["completed", "failed", "cancelled"].includes(pipelineStatus.status)) return;
-    pollPipelineStatus(pipelineStatus.runId);
-  }, [activeConversationKey, pipelineStatus, pollPipelineStatus]);
-
   // ── Build bubble items ──
   const { items: bubbleItems, followUp } = useBubbleItems({
+    conversationKey: activeConversationKey,
     messages,
     activeForm,
     activeFormSlots,

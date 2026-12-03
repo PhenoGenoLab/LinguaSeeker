@@ -26,6 +26,7 @@ from src.runs.contracts import (
     stage_status_field,
     InvalidStateTransitionError,
     PhaseErrorDetail,
+    PhaseError,
     PhaseStatus,
     PhaseStatusDetail,
     PermanentPhaseError,
@@ -80,7 +81,7 @@ class PipelineOrchestrator:
     async def _handle_phase_failure(
         self,
         state: PipelineGraphState,
-        error: Exception,
+        error: PhaseError,
         phase: int,
         retryable: bool,
         attempt: int,
@@ -92,6 +93,7 @@ class PipelineOrchestrator:
             retryable=retryable,
             attempt=attempt,
             max_retries=max_retries,
+            code=error.code,
         )
         phase_attr = stage_status_field(phase)
         current = getattr(state, phase_attr)

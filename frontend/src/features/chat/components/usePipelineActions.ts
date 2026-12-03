@@ -1,21 +1,15 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { App } from "antd";
-import { extractErrorMessage } from "@/lib/api/error";
+import { useI18n } from "@/lib/i18n";
 import { getPipelineStatus, startPipelineRun } from "@/features/pipeline/services/pipeline";
 import type { PipelineRunRequest } from "@/features/pipeline/types/pipeline";
-import type { createAcmgChatProvider } from "../providers/acmgChatProvider";
 import type { PipelineSummarySlots } from "./forms";
 import { readFileAsBase64 } from "./forms";
 import type { PerSessionUIState } from "./chatConfig";
 import type { ChatActionIntent } from "../types/actions";
 
 interface UsePipelineActionsParams {
-  activeProvider: ReturnType<typeof createAcmgChatProvider> | undefined;
-  onRequest:
-    | ((params: {
-        messages: { role: "user" | "assistant"; content: string }[];
-      }) => void)
-    | undefined;
+  pipelineStatus: PerSessionUIState["pipelineStatus"];
   setActiveForm: (intent: ChatActionIntent | null) => void;
   setActiveFormSlots: (slots: PerSessionUIState["activeFormSlots"]) => void;
   setPipelineStatus: (
@@ -27,116 +21,116 @@ interface UsePipelineActionsParams {
   ) => void;
 }
 
+const MAX_POLL_MS = 30 * 60 * 1000;
+
+const TERMINAL: Partial<Record<string, true>> = { completed: true, failed: true, cancelled: true };
+
+function getTarget(slots: PipelineSummarySlots): PipelineRunRequest["target"] {
+  const gene_symbol = slots.gene_symbol?.trim() || undefined;
+  const disease_name = slots.disease_name?.trim() || undefined;
+  const variant_hgvs_p = slots.variant_hgvs_p?.trim() || undefined;
+  return gene_symbol || disease_name || variant_hgvs_p
+    ? { gene_symbol, disease_name, variant_hgvs_p }
+    : undefined;
+}
+
 /**
  * Pipeline-specific actions: polling run status from the backend
  * and submitting the pipeline confirm form to start a new run.
  */
 export function usePipelineActions({
-  activeProvider,
-  onRequest,
+  pipelineStatus,
   setActiveForm,
   setActiveFormSlots,
   setPipelineStatus,
 }: UsePipelineActionsParams) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [isPipelineSubmitting, setPipelineSubmitting] = useState(false);
-  const pollingRunsRef = useRef<Set<string>>(new Set());
-  const pollPipelineStatus = useCallback(
-    async (runId: string) => {
-      if (pollingRunsRef.current.has(runId)) return;
-      pollingRunsRef.current.add(runId);
-      const stopPolling = () => pollingRunsRef.current.delete(runId);
-      const TERMINAL = new Set(["completed", "failed", "cancelled"]);
-      const MAX_POLL_MS = 30 * 60 * 1000; // 30 min safety cap
-      const startedAt = Date.now();
-      let consecutiveErrors = 0;
+  const submitting = useRef(false);
+  const runId = pipelineStatus?.runId;
+  const shouldPoll = Boolean(runId && !pipelineStatus?.trackingInterrupted && TERMINAL[pipelineStatus?.status ?? ""] !== true);
 
-      const poll = async () => {
-        try {
-          const data = await getPipelineStatus(runId);
-          consecutiveErrors = 0;
-          setPipelineStatus({
-            runId,
-            status: data.pipeline_status,
-            phases: data.phases,
-          });
-          if (
-            !TERMINAL.has(data.pipeline_status) &&
-            Date.now() - startedAt < MAX_POLL_MS
-          ) {
-            setTimeout(poll, 2000);
-          } else {
-            stopPolling();
-          }
-        } catch {
-          consecutiveErrors++;
-          if (consecutiveErrors < 10 && Date.now() - startedAt < MAX_POLL_MS) {
-            setTimeout(poll, 2000);
-          } else {
-            stopPolling();
-          }
+  useEffect(() => {
+    if (!runId || !shouldPoll) return;
+    let cancelled = false;
+    let consecutiveErrors = 0;
+    const interrupt = () => {
+      cancelled = true;
+      clearTimeout(nextPoll);
+      setPipelineStatus((prev) => prev?.runId === runId
+        ? { ...prev, trackingInterrupted: true }
+        : prev);
+    };
+    const deadline = setTimeout(interrupt, MAX_POLL_MS);
+    let nextPoll: ReturnType<typeof setTimeout>;
+
+    const poll = async () => {
+      try {
+        const data = await getPipelineStatus(runId);
+        if (cancelled) return;
+        consecutiveErrors = 0;
+        const phases = Object.fromEntries(Object.entries(data.phases).map(([id, phase]) => [id, {
+          status: phase.status,
+          duration_seconds: phase.duration_seconds,
+          ...(id === "acquisition" && phase.error?.code === "model_configuration"
+            ? { error: { code: "model_configuration" as const } }
+            : {}),
+        }]));
+        setPipelineStatus((prev) => prev?.runId === runId
+          ? { runId, status: data.pipeline_status, phases, errorPhase: data.error_phase }
+          : prev);
+        if (TERMINAL[data.pipeline_status] === true) {
+          clearTimeout(deadline);
+          return;
         }
-      };
-      setTimeout(poll, 1000);
-    },
-    [setPipelineStatus],
-  );
+      } catch {
+        if (cancelled) return;
+        if (++consecutiveErrors >= 10) {
+          clearTimeout(deadline);
+          interrupt();
+          return;
+        }
+      }
+      nextPoll = setTimeout(poll, 2000);
+    };
+    nextPoll = setTimeout(poll, 1000);
+    return () => {
+      cancelled = true;
+      clearTimeout(nextPoll);
+      clearTimeout(deadline);
+    };
+  }, [runId, shouldPoll, setPipelineStatus]);
 
   const handlePipelineConfirm = useCallback(
     async (slots: PipelineSummarySlots) => {
-      setActiveForm(null);
       if (slots.source_type === "local") {
         setActiveForm("upload-pdf");
         setActiveFormSlots(slots);
         return;
       }
 
+      if (submitting.current) return;
+      submitting.current = true;
       try {
         setPipelineSubmitting(true);
         const body: PipelineRunRequest = {
-          source_type: (slots.source_type ?? "online") as "online" | "local",
+          source_type: "online",
           mode: "full",
-          ...(slots.source_type !== "local" && slots.query ? { query: slots.query } : {}),
-          ...(slots.source_type !== "local" && slots.identifiers
-            ? { identifiers: slots.identifiers.split(/[,\s]+/).map((s) => s.trim()).filter(Boolean) }
-            : {}),
-          ...(slots.gene_symbol || slots.disease_name || slots.variant_hgvs_p
-            ? {
-                target: {
-                  gene_symbol: slots.gene_symbol || undefined,
-                  disease_name: slots.disease_name || undefined,
-                  variant_hgvs_p: slots.variant_hgvs_p || undefined,
-                },
-              }
-            : {}),
+          query: slots.query?.trim() || undefined,
+          identifiers: slots.identifiers?.match(/[^,\s]+/g) ?? undefined,
+          target: getTarget(slots),
         };
         const response = await startPipelineRun(body);
-        const runId = response.processing_run_id;
-        setPipelineStatus({ runId, status: response.status });
-        if (activeProvider) {
-          onRequest?.({
-            messages: [
-              {
-                role: "assistant" as const,
-                content: `Pipeline started. Run ID: ${runId.slice(0, 8)}...`,
-              },
-            ],
-          });
-        }
-        pollPipelineStatus(runId);
-      } catch (err: unknown) {
-        message.error(
-          `Failed to start pipeline: ${extractErrorMessage(err)}`,
-        );
+        setPipelineStatus({ runId: response.processing_run_id, status: response.status });
+        setActiveForm(null);
+        setActiveFormSlots(null);
       } finally {
+        submitting.current = false;
         setPipelineSubmitting(false);
       }
     },
     [
-      activeProvider,
-      message,
-      onRequest,
-      pollPipelineStatus,
       setActiveForm,
       setActiveFormSlots,
       setPipelineStatus,
@@ -145,6 +139,8 @@ export function usePipelineActions({
 
   const handleLocalUploadSubmit = useCallback(
     async (slots: PipelineSummarySlots, file: File) => {
+      if (submitting.current) return;
+      submitting.current = true;
       try {
         setPipelineSubmitting(true);
         const body: PipelineRunRequest = {
@@ -152,34 +148,23 @@ export function usePipelineActions({
           mode: "full",
           filename: file.name,
           content_base64: await readFileAsBase64(file),
-          ...(slots.gene_symbol || slots.disease_name || slots.variant_hgvs_p
-            ? {
-                target: {
-                  gene_symbol: slots.gene_symbol || undefined,
-                  disease_name: slots.disease_name || undefined,
-                  variant_hgvs_p: slots.variant_hgvs_p || undefined,
-                },
-              }
-            : {}),
+          target: getTarget(slots),
         };
         const response = await startPipelineRun(body);
         const runId = response.processing_run_id;
         setActiveForm(null);
         setActiveFormSlots(null);
         setPipelineStatus({ runId, status: response.status });
-        message.success(`"${file.name}" — pipeline started`);
-        pollPipelineStatus(runId);
-      } catch (err: unknown) {
-        message.error(
-          `Failed to start pipeline: ${extractErrorMessage(err)}`,
-        );
+      } catch {
+        void message.error(t("chat.summary.startError"));
       } finally {
+        submitting.current = false;
         setPipelineSubmitting(false);
       }
     },
     [
       message,
-      pollPipelineStatus,
+      t,
       setActiveForm,
       setActiveFormSlots,
       setPipelineStatus,
@@ -187,7 +172,6 @@ export function usePipelineActions({
   );
 
   return {
-    pollPipelineStatus,
     handlePipelineConfirm,
     handleLocalUploadSubmit,
     isPipelineSubmitting,

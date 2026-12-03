@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
+import openai
 import pytest
 
+from src.api.v1.pipeline import _phase_detail_to_response
+from src.pipeline.graph.phases.acquisition import AcquisitionAdapter
+from src.pipeline.skills.acquisition.service import AcquisitionSkill
+from src.runs import RetryablePhaseExecutor
 from src.runs.contracts import (
     stage_name,
     stage_status_field,
@@ -133,3 +141,59 @@ async def test_failed_phase_records_failed_node() -> None:
     assert node["node"] == "acquisition"
     assert node["status"] == "failed"
     assert node["detail"] == "PermanentPhaseError"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("statuses", [(404,), (429, 404), (503, 404)])
+async def test_acquisition_does_not_retry_model_configuration_failure(
+    monkeypatch: pytest.MonkeyPatch, statuses: tuple[int, ...],
+) -> None:
+    """Exercise the worker and public failure contract with gateway HTTP responses."""
+    requests: list[int] = []
+
+    def gateway(request: httpx.Request) -> httpx.Response:
+        assert json.loads(request.content)["model"] == "acquisition-model"
+        if len(requests) == len(statuses):
+            pytest.fail("The worker repeated a permanent model error")
+        status = statuses[len(requests)]
+        requests.append(status)
+        code = "model_not_found" if status == 404 else "gateway_unavailable"
+        return httpx.Response(
+            status,
+            headers={"x-request-id": "gateway-request-123"},
+            json={"error": {"code": code, "message": "private provider routing details"}},
+        )
+
+    client_type = openai.AsyncClient
+    async with httpx.AsyncClient(transport=httpx.MockTransport(gateway)) as http_client:
+        monkeypatch.setattr(
+            openai, "AsyncClient",
+            lambda **kwargs: client_type(http_client=http_client, max_retries=0, **kwargs),
+        )
+        cfg = SimpleNamespace(llm=SimpleNamespace(
+            model="acquisition-model", base_url="https://example.test/v1", all_api_keys=["test-key"],
+        ))
+        skill = AcquisitionSkill(cfg=cfg, service=SimpleNamespace(acquire=AsyncMock()))
+        downstream = {stage_name(n): MagicMock(run=AsyncMock()) for n in range(2, 5)}
+        orchestrator = PipelineOrchestrator(
+            {"acquisition": AcquisitionAdapter(skill), **downstream},
+            MagicMock(save=AsyncMock()),
+            RetryablePhaseExecutor(max_retries=2, backoff_base=0),
+        )
+        state = _state()
+        state.source_type = SourceType.ONLINE
+        state.query = "PMID 28499369"
+        failed = await orchestrator.run(state)
+
+    assert requests == list(statuses)
+    assert failed.pipeline_status == "failed"
+    assert failed.error_phase == 1
+    assert failed.parsing_status.status is PhaseStatus.PENDING
+    assert "private provider routing details" not in (failed.error_message or "")
+    response = _phase_detail_to_response(PhaseStatusDetail.model_validate_json(
+        failed.acquisition_status.model_dump_json(),
+    ))
+    assert response.error is not None
+    assert response.error.code == "model_configuration"
+    assert response.error.retryable is False
+    assert response.error.message == "The acquisition model is unavailable with the current settings."

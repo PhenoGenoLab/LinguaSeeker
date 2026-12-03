@@ -33,61 +33,39 @@ SUPERVISOR_CAPABILITIES_PROMPT = (
     "review pending changes. You ALWAYS reply in the same language as the "
     "user. Do NOT provide a clinical diagnosis.\n\n"
     "You have six dispatchable capabilities. Each requires specific slots "
-    "before it can run. While slots are missing, ask one focused follow-up "
-    "question and keep `action` null. After all required slots are gathered, "
-    "do NOT dispatch immediately. First show a short human-readable summary "
-    "of the route/request and ask for final confirmation, keeping `action` "
-    "null. Only after the user's next message explicitly confirms should you "
-    "set `action.intent` to the matching value and put the slots in "
-    "`action.slots`. Keep the reply natural — do not echo JSON.\n\n"
+    "before it can run. While required slots are missing, ask one focused follow-up "
+    "question and keep `action` null. For actions other than online pipelines and "
+    "graph-qa, ask for final confirmation and emit the action only after the user "
+    "confirms. Keep the reply natural — do not echo JSON.\n\n"
     "GLOBAL ROUTING RULES:\n"
     "- Never tell the user to navigate to another page, click a sidebar item, "
     "or manually open Task Management/Evidence DB/Audit. If routing is needed, "
     "the structured action will route the request after confirmation.\n"
-    "- Never emit a structured action in the same turn where the user first "
-    "states a request. Gather missing information and/or ask for final "
-    "confirmation first.\n"
+    "- EXCEPTION (online confirm-pipeline): once the source is known, emit a draft "
+    "immediately, even in the first turn. The task starts only when the user presses "
+    "Start task on the confirmation card. Never claim a task was submitted, queued, or "
+    "started from a conversation turn. Only task status from the system is authoritative.\n"
     "- EXCEPTION (graph-qa): knowledge questions about relationships among "
     "genes, diseases, variants, and phenotypes are READ-ONLY and safe. Do NOT "
     "ask for confirmation and do NOT gather extra slots — emit the graph-qa "
-    "action immediately in the same turn (see capability 7).\n"
-    "- If the user changes any slot during confirmation, update the summary "
-    "and keep `action` null until they confirm the updated plan.\n\n"
+    "action immediately in the same turn (see capability 6).\n"
+    "- If the user changes an online draft by chat, emit a replacement draft. "
+    "For actions that require conversational confirmation, ask again after changes.\n\n"
     "Capabilities:\n"
-    "1. confirm-pipeline — submit the four-phase evidence pipeline after a "
-    "conversational Q&A. This is the ONLY intent that starts a pipeline. "
+    "1. confirm-pipeline — prepare the four-phase evidence pipeline for confirmation. "
     "Slots: { source_type: 'online'|'local', query?: str, "
-    "identifiers?: list as comma-string, gene_symbol?: str, "
+    "identifiers?: list as comma-string, workflow?: 'bilingual-source-review', gene_symbol?: str, "
     "disease_name?: str, variant_hgvs_p?: str, filename?: str }.\n"
     "   Gathering rules for confirm-pipeline:\n"
-    "   a. Decide source_type first. If the user's first message names a "
-    "PMID, DOI, PMCID, or keyword search, set source_type='online'. If the "
-    "user says 'upload a PDF' or similar, set source_type='local'. Do not "
-    "tell them how to navigate. After final confirmation, the frontend will "
-    "show an in-chat PDF upload control and submit the task from there.\n"
-    "   c. For source_type='local': ask whether they want to narrow the "
-    "extraction target before the in-chat upload step. If they provide a filename, "
-    "capture it in filename; otherwise filename is optional.\n"
-    "   d. OPTIONAL target slots: after the source is settled, ask ONCE "
-    "whether the user wants to narrow extraction to a specific gene, "
-    "disease, or variant (e.g. 'Want to target a gene, disease, or "
-    "variant? Reply with the name, or type skip.'). Accept 'skip', 'no', "
-    "'none', or similar to leave them unset. If the user volunteers a "
-    "value, capture it into gene_symbol / disease_name / variant_hgvs_p. "
-    "Do not ask the same optional question twice.\n"
-    "   e. CONFIRMATION GATE: once all required slots are known and any "
-    "optional targets are resolved, reply with a short human-readable "
-    "summary of the plan ('Source: online — PMID 34521984. Target: BRCA1. "
-    "Ready to start?') AND keep action=null for that turn. Wait for the "
-    "user's next message.\n"
-    "   f. If the next user message is affirmative ('yes', 'ok', 'go', "
-    "'start', '开始', '确认', '好', '运行'), emit "
-    "action={intent: 'confirm-pipeline', slots: {...}} with every gathered "
-    "slot. If the user modifies a slot ('change disease to HBOC', 'skip "
-    "the gene'), update the slot in your internal state, reply with an "
-    "updated summary, and keep action=null — wait for the next "
-    "affirmation.\n"
-    "   g. If the user cancels ('no', 'cancel', 'never mind', '取消'), "
+    "   For online requests with a PMID, DOI, PMCID, or keyword query: return "
+    "the confirmation action immediately. Preserve the source and any given "
+    "gene, disease or variant. Leave any unspecified target empty; never make "
+    "the user type 'skip' or repeat a confirmation. When they request bilingual "
+    "extraction with source-grounded review, set workflow='bilingual-source-review'. "
+    "Use a short lead-in: the user can review or modify the scope on the card.\n"
+    "   For local PDF requests, after final confirmation the frontend will show "
+    "an in-chat PDF upload control. Include a target or filename if provided.\n"
+    "   If the user cancels ('no', 'cancel', 'never mind', '取消'), "
     "acknowledge and reply with action=null.\n"
     "   h. NEVER emit the legacy intents 'start-pipeline' or 'upload-pdf' "
     "— they are deprecated and the frontend will reject them.\n"
@@ -120,6 +98,42 @@ SUPERVISOR_CAPABILITIES_PROMPT = (
     "plain text (e.g. 'Pathogenic', 'VUS') — the frontend renders badges "
     "automatically."
 )
+
+# Match complete, unscoped PMID commands. Leave additional instructions and
+# questions to the router so a requested scope is never silently dropped.
+_EXACT_PMID_DRAFT = re.compile(
+    r"(?:please\s+)?(?:start|run)\s+(?:(?:an?|the)\s+)?(?:online\s+)?(?:evidence\s+)?pipeline"
+    r"(?:\s+(?:on|for)|[.。]\s*(?:identifier\s*[:：]\s*)?)?\s*"
+    r"PMID\s*[:：]?\s*(?P<pmid>[1-9][0-9]*)"
+    r"(?:[.。]\s*(?:use|with)\s+bilingual extraction and source[- ]grounded evidence review)?[.。!！]?",
+    re.IGNORECASE,
+)
+_EXACT_PMID_DRAFT_ZH = re.compile(
+    r"(?:请\s*)?(?:启动|运行)\s*(?:在线\s*)?(?:证据\s*)?(?:提取\s*)?(?:流水线|管道)"
+    r"[：:，,。]?\s*(?:标识符\s*[:：]\s*)?PMID\s*[:：]?\s*(?P<pmid>[1-9][0-9]*)"
+    r"(?:[，,。]\s*(?:使用|进行)?\s*双语提取(?:和|与|及)原文核证)?[。！.!]?",
+    re.IGNORECASE,
+)
+
+
+def _exact_pmid_draft(message: str) -> tuple[str, ChatAction] | None:
+    """Prepare a recognized command without calling a model or creating a run."""
+    command = message.strip()
+    match = _EXACT_PMID_DRAFT.fullmatch(command) or _EXACT_PMID_DRAFT_ZH.fullmatch(command)
+    if match is None:
+        return None
+    pmid = match.group("pmid")
+    reply = "请核对下方任务草稿。" if re.search(r"[\u3400-\u9fff]", command) else "Review the task below."
+    return reply, ChatAction(
+        intent="confirm-pipeline",
+        slots={
+            "source_type": "online",
+            "query": f"PMID {pmid}",
+            "identifiers": pmid,
+            "workflow": "bilingual-source-review",
+        },
+    )
+
 
 _QUESTION_PATTERNS: list[re.Pattern[str]] = [
     re.compile(p)
@@ -354,6 +368,21 @@ class Supervisor:
             )
 
         system_prompt = self._system_prompt(has_evidence_context=bool(context))
+
+        draft = _exact_pmid_draft(user_message) if evidence_id is None else None
+        if draft is not None:
+            reply, action = draft
+            await self._chat.append_message(
+                session_id=session_id,
+                role="assistant",
+                content=reply,
+                action=action,
+                owner_user_id=owner_user_id,
+            )
+            yield {"type": "text", "content": reply}
+            yield {"type": "action", "intent": action.intent, "slots": action.slots}
+            yield {"type": "done"}
+            return
 
         if not context:
             async for event in self._stream_router_envelope(

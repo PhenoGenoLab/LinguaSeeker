@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from unittest.mock import AsyncMock, MagicMock
 
@@ -17,6 +18,7 @@ from src.core.tools.review.contracts import ChatAction
 from src.dao.postgresql.review.chat_store import SessionChatStore
 from src.dao.postgresql.review.feedback_store import FeedbackService
 from src.pipeline.skills.review.providers import (
+    ChatLLMProvider,
     _parse_delimited,
     _try_parse_action,
 )
@@ -87,11 +89,6 @@ class TestTryParseAction:
 class TestChatAgentPrompt:
     def test_prompt_names_supervisor(self) -> None:
         assert "You are Supervisor" in SUPERVISOR_CAPABILITIES_PROMPT
-
-    def test_prompt_routes_after_slot_gathering_and_final_confirmation(self) -> None:
-        assert "ask for final confirmation" in SUPERVISOR_CAPABILITIES_PROMPT
-        assert "Only after the user's next message explicitly confirms" in SUPERVISOR_CAPABILITIES_PROMPT
-        assert "Never emit a structured action in the same turn" in SUPERVISOR_CAPABILITIES_PROMPT
 
     def test_prompt_does_not_instruct_manual_navigation_for_pdf_upload(self) -> None:
         assert "Task Management page" not in SUPERVISOR_CAPABILITIES_PROMPT
@@ -241,7 +238,7 @@ class TestChatRouterEnvelope:
     async def test_emits_action_event_after_final_confirmation(self, db_session: AsyncSession) -> None:
         async def mock_stream(*args, **kwargs):
             yield (
-                "Starting the pipeline now.",
+                "Review the task below.",
                 ChatAction(
                     intent="confirm-pipeline",
                     slots={"source_type": "online", "query": "PMID:34521984"},
@@ -256,7 +253,7 @@ class TestChatRouterEnvelope:
         events = []
         async for event in service.stream_reply(
             session_id=session.chat_session_id,
-            user_message="Run pipeline on PMID:34521984",
+            user_message="Yes",
             evidence_id=None,
         ):
             events.append(event)
@@ -267,6 +264,65 @@ class TestChatRouterEnvelope:
         action_event = events[1]
         assert action_event["intent"] == "confirm-pipeline"
         assert action_event["slots"]["query"] == "PMID:34521984"
+
+    @pytest.mark.parametrize(
+        "command, expected_reply",
+        [
+            (
+                "Start an online evidence pipeline. Identifier: PMID 28499369. "
+                "Use bilingual extraction and source-grounded evidence review.",
+                "Review the task below.",
+            ),
+            ("请启动在线证据流水线：PMID 28499369，双语提取与原文核证。", "请核对下方任务草稿。"),
+        ],
+    )
+    async def test_complete_pmid_request_persists_one_confirmation_without_model(
+        self, db_session: AsyncSession, command: str, expected_reply: str,
+    ) -> None:
+        provider = MagicMock()
+        provider.route_intent_stream.side_effect = AssertionError("A complete PMID command must not require a model")
+        service = _make_supervisor(db_session, provider)
+        session = await service.create_session(processing_run_id=None)
+
+        events = [event async for event in service.stream_reply(
+            session_id=session.chat_session_id, user_message=command,
+        )]
+
+        assert events == [
+            {"type": "text", "content": expected_reply},
+            {
+                "type": "action",
+                "intent": "confirm-pipeline",
+                "slots": {
+                    "source_type": "online",
+                    "query": "PMID 28499369",
+                    "identifiers": "28499369",
+                    "workflow": "bilingual-source-review",
+                },
+            },
+            {"type": "done"},
+        ]
+        [message] = await service.list_messages(session_id=session.chat_session_id)
+        assert message.action == ChatAction(intent="confirm-pipeline", slots=events[1]["slots"])
+
+    async def test_scoped_pmid_request_reaches_router_without_dropping_scope(self, db_session: AsyncSession) -> None:
+        command = "Run evidence pipeline on PMID 28499369 for BRCA1 only."
+        action = ChatAction(intent="confirm-pipeline", slots={
+            "source_type": "online", "identifiers": "28499369", "gene_symbol": "BRCA1",
+        })
+
+        async def route(*, user_message, **_):
+            assert user_message == command
+            yield ("Review the task below.", action)
+
+        service = _make_supervisor(db_session, MagicMock(route_intent_stream=route))
+        session = await service.create_session(processing_run_id=None)
+
+        events = [event async for event in service.stream_reply(
+            session_id=session.chat_session_id, user_message=command,
+        )]
+
+        assert events[1] == {"type": "action", "intent": "confirm-pipeline", "slots": action.slots}
 
     async def test_persists_action_alongside_message(self, db_session: AsyncSession) -> None:
         async def mock_stream(*args, **kwargs):
@@ -403,19 +459,28 @@ class TestChatRouterEnvelope:
         ]
 
 
+@pytest.mark.parametrize(
+    "payload_text, expected_tail",
+    [
+        ("abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"),
+        (
+            'Review the draft.<<<ACTION>>>\n{{"intent": "confirm-pipeline", "slots": {{"source_type": "online"}}}}',
+            "Review the draft.\n\nThe action could not be prepared. No task was submitted. Please retry this request.",
+        ),
+    ],
+)
 @pytest.mark.asyncio
-async def test_route_intent_stream_does_not_repeat_streamed_text() -> None:
-    """The final stream yield must contain only the unstreamed tail."""
-    from src.pipeline.skills.review.providers import ChatLLMProvider
-
-    payload_text = "abcdefghijklmnopqrstuvwxyz"
+async def test_route_intent_stream_reports_invalid_action_without_repeating_text(
+    payload_text: str, expected_tail: str,
+) -> None:
+    """An invalid action does not leave a silent or repeated streamed reply."""
 
     class FakeResponse:
         def raise_for_status(self) -> None:
             return None
 
         async def aiter_lines(self):
-            yield f'data: {{"choices": [{{"delta": {{"content": "{payload_text}"}}}}]}}'
+            yield "data: " + json.dumps({"choices": [{"delta": {"content": payload_text}}]})
 
     class FakeContext:
         async def __aenter__(self):
@@ -438,5 +503,6 @@ async def test_route_intent_stream_does_not_repeat_streamed_text() -> None:
             parts.append(item)
         elif isinstance(item, tuple):
             parts.append(item[0])
+            assert item[1] is None
 
-    assert "".join(parts) == payload_text
+    assert "".join(parts) == expected_tail

@@ -18,6 +18,8 @@ export function readPersistedPipelineStatuses(): Record<string, ChatPipelineStat
         runId: candidate.runId,
         status: candidate.status,
         phases: candidate.phases,
+        ...(typeof candidate.errorPhase === "number" ? { errorPhase: candidate.errorPhase } : {}),
+        ...(candidate.trackingInterrupted === true ? { trackingInterrupted: true } : {}),
       };
     }
     return result;

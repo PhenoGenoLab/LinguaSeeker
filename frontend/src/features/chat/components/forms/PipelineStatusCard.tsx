@@ -1,6 +1,7 @@
-import { STATUS_VARIANT } from "@/lib/constants/statusVariant";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CSSProperties } from "react";
+import { Link } from "react-router-dom";
+import type { ChatPipelineStatus } from "../chatConfig";
 import { Badge } from "@/components/ui/Badge";
 import { LivePulse } from "@/components/ui/LivePulse";
 import { useI18n } from "@/lib/i18n";
@@ -8,26 +9,16 @@ import {
   Check,
   Circle,
   CircleX,
-  Clock,
   SkipForward,
 } from "lucide-react";
 
-interface PipelineStatusCardProps {
-  runId: string;
-  status: string;
-  phases?: Record<string, { status: string; duration_seconds?: number | null }>;
-}
-
-
-function getStatusLabel(t: (key: string) => string): Record<string, string> {
-  return {
-    pending: t("chat.status.queued"),
-    running: t("chat.status.running"),
-    completed: t("chat.status.completed"),
-    failed: t("chat.status.failed"),
-    cancelled: t("chat.status.cancelled"),
-  };
-}
+const STATUS_KEYS: Record<string, string> = {
+  queued: "chat.status.queued",
+  running: "chat.status.running",
+  completed: "chat.status.completed",
+  failed: "chat.status.failed",
+  cancelled: "chat.status.cancelled",
+};
 
 interface PhaseMeta {
   id: string;
@@ -40,7 +31,6 @@ const PHASES: PhaseMeta[] = [
   { id: "parsing", labelKey: "chat.phase.parsing", descKey: "chat.phase.parsingDesc" },
   { id: "fact_chain", labelKey: "chat.phase.extraction", descKey: "chat.phase.extractionDesc" },
   { id: "standardization", labelKey: "chat.phase.standardization", descKey: "chat.phase.standardizationDesc" },
-  { id: "review", labelKey: "chat.phase.review", descKey: "chat.phase.reviewDesc" },
 ];
 
 const PHASE_STATUS_STYLES: Record<string, CSSProperties> = {
@@ -48,7 +38,7 @@ const PHASE_STATUS_STYLES: Record<string, CSSProperties> = {
   running: { backgroundColor: "var(--color-running-bg)", color: "var(--color-running-text)", borderColor: "var(--color-running-border)" },
   completed: { backgroundColor: "var(--color-highlight-green)", color: "var(--color-success-text)", borderColor: "var(--color-success-200)" },
   failed: { backgroundColor: "var(--color-error-bg)", color: "var(--color-error-text)", borderColor: "var(--color-error-border)" },
-  skipped: { backgroundColor: "var(--color-bg)", color: "var(--color-text-muted)", borderColor: "var(--color-border)" },
+  not_run: { backgroundColor: "var(--color-bg)", color: "var(--color-text-muted)", borderColor: "var(--color-border)" },
 };
 
 function PhaseIcon({ status }: { status: string }) {
@@ -60,87 +50,72 @@ function PhaseIcon({ status }: { status: string }) {
       return <LivePulse tone="primary" label={t("chat.status.phaseRunning")} />;
     case "failed":
       return <CircleX style={{ width: 14, height: 14 }} />;
-    case "skipped":
+    case "not_run":
       return <SkipForward style={{ width: 14, height: 14 }} />;
     default:
       return <Circle style={{ width: 14, height: 14 }} />;
   }
 }
 
-function formatElapsed(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return s > 0 ? `${m}m ${s}s` : `${m}m`;
-}
-
-/**
- * Pipeline progress card rendered inside a chat bubble.
- *
- * Shows:
- * - Run ID + status badge (with live pulse while running)
- * - Per-phase progress pills with icon, label, and duration
- * - Elapsed wall-clock time that ticks every second while running
- * - A subtle hint line that rotates based on the current phase
- */
+/** Shows the last reported run status and phase outcomes. */
 export function PipelineStatusCard({
   runId,
-  status,
+  status: reportedStatus,
   phases,
-}: PipelineStatusCardProps) {
+  errorPhase,
+  trackingInterrupted,
+}: ChatPipelineStatus) {
   const { t } = useI18n();
-  const isRunning = status === "running" || status === "pending";
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const status = reportedStatus === "accepted" || reportedStatus === "pending" ? "queued" : reportedStatus;
+  const isRunning = status === "running" && !trackingInterrupted;
+  const badgeVariant = trackingInterrupted ? "default"
+    : status === "failed" ? "error"
+    : status === "completed" ? "success"
+    : isRunning ? "info" : "default";
+  const failedIndex = PHASES.findIndex((p) => phases?.[p.id]?.status === "failed");
+  // The API uses one-based execution stage numbers; 0 is unknown.
+  const ordinal = (errorPhase ?? 0) - 1;
+  const fallbackIndex = PHASES[ordinal] ? ordinal : -1;
+  const failureIndex = status === "failed" ? (failedIndex >= 0 ? failedIndex : fallbackIndex) : -1;
+  const failedPhase = PHASES[failureIndex];
+  const modelConfigurationFailure = failedPhase?.id === "acquisition" && phases?.acquisition?.error?.code === "model_configuration";
 
-  // Seed offset: total duration of completed phases reported by the backend.
-  // Captured on mount so we don't double-count as `phases` updates stream in.
-  const [seededOffset] = useState(() => {
-    if (!phases) return 0;
-    return Object.values(phases).reduce((acc, p) => {
-      return typeof p.duration_seconds === "number"
-        ? acc + Math.max(0, Math.floor(p.duration_seconds))
-        : acc;
-    }, 0);
-  });
-
-  // Ticks only while running; when the pipeline is already finished the
-  // rendered elapsed equals the captured offset.
-  const [extraSeconds, setExtraSeconds] = useState(0);
-  useEffect(() => {
-    if (!isRunning) return;
-    const id = window.setInterval(() => {
-      setExtraSeconds((s) => s + 1);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isRunning]);
-
-  const elapsed = seededOffset + extraSeconds;
+  const copyRunId = async () => {
+    try {
+      await navigator.clipboard.writeText(runId);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
+  };
 
   const runningPhase = PHASES.find((p) => phases?.[p.id]?.status === "running");
-  const hint =
-    status === "completed"
-      ? t("chat.status.allFinished")
-      : status === "failed"
-        ? t("chat.status.phaseFailedHint")
-        : runningPhase
-          ? t("chat.status.nowPhase", { desc: t(runningPhase.descKey) })
-          : t("chat.status.preparing");
+  const hint = trackingInterrupted
+    ? t("chat.status.trackingInterrupted")
+    : status === "failed"
+      ? t(modelConfigurationFailure ? "chat.status.modelConfiguration" : "chat.status.runFailed")
+      : status === "completed"
+        ? t("chat.status.allFinished")
+        : status === "cancelled"
+          ? t("chat.status.runCancelled")
+          : status === "queued"
+            ? t("chat.status.waitingToStart")
+            : isRunning && runningPhase
+              ? t("chat.status.nowPhase", { desc: t(runningPhase.descKey) })
+              : undefined;
 
   const completedCount = PHASES.filter(
     (p) => phases?.[p.id]?.status === "completed",
   ).length;
-  const progressPct = Math.min(
-    100,
-    Math.round((completedCount / PHASES.length) * 100),
-  );
+  const progressPct = status === "completed" ? 100 : Math.round((completedCount / PHASES.length) * 100);
 
   const barColor =
     status === "failed"
       ? "var(--color-error-text)"
       : status === "completed"
         ? "var(--color-success-500)"
-        : undefined; // use gradient for running/pending
-
-  const statusLabel = getStatusLabel(t);
+        : undefined;
 
   return (
     <div style={{
@@ -168,18 +143,14 @@ export function PipelineStatusCard({
             fontFamily: "var(--font-mono)",
             fontSize: 12,
             color: "var(--color-text-muted)",
-          }}>
-            {runId.slice(0, 8)}…
+          }} title={runId}>
+            {runId}
           </span>
           {isRunning && <LivePulse tone="primary" />}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--color-text-secondary)" }}>
-            <Clock style={{ width: 12, height: 12 }} aria-hidden="true" />
-            {formatElapsed(elapsed)}
-          </span>
-          <Badge variant={STATUS_VARIANT[status as keyof typeof STATUS_VARIANT] ?? "default"}>
-            {statusLabel[status] ?? status}
+          <Badge variant={badgeVariant}>
+            {t(trackingInterrupted ? "chat.status.trackingPaused" : (STATUS_KEYS[status] ?? "chat.status.unknown"))}
           </Badge>
         </div>
       </div>
@@ -189,7 +160,10 @@ export function PipelineStatusCard({
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
           {PHASES.map((phase, i) => {
             const phaseData = phases?.[phase.id];
-            const phaseStatus = phaseData?.status ?? "pending";
+            const reportedPhase = phaseData?.status ?? "pending";
+            const phaseStatus = i === failureIndex ? "failed"
+              : reportedPhase === "skipped" || (failureIndex >= 0 && i > failureIndex && reportedPhase === "pending") ? "not_run"
+              : reportedPhase;
             const duration = phaseData?.duration_seconds;
 
             return (
@@ -209,8 +183,10 @@ export function PipelineStatusCard({
                   }}
                   title={t(phase.descKey)}
                 >
-                  <PhaseIcon status={phaseStatus} />
+                  <PhaseIcon status={phaseStatus === "running" && !isRunning ? "pending" : phaseStatus} />
                   <span>{t(phase.labelKey)}</span>
+                  {phaseStatus === "failed" && <span>· {t("chat.status.failed")}</span>}
+                  {phaseStatus === "not_run" && <span>· {t("chat.status.notRun")}</span>}
                   {typeof duration === "number" && (
                     <span style={{ opacity: 0.6 }}>
                       {duration.toFixed(0)}s
@@ -241,12 +217,12 @@ export function PipelineStatusCard({
           aria-valuemax={100}
         >
           <div
-            className={barColor ? undefined : "progress-stripe"}
+            className={isRunning ? "progress-stripe" : undefined}
             style={{
               height: "100%",
               borderRadius: 9999,
               transition: "width 500ms ease-out, background-color 150ms ease-out",
-              width: `${status === "completed" ? 100 : progressPct}%`,
+              width: `${progressPct}%`,
               ...(barColor
                 ? { backgroundColor: barColor }
                 : {
@@ -256,16 +232,16 @@ export function PipelineStatusCard({
           />
         </div>
 
-        {/* Hint line */}
-        <p style={{
-          marginTop: 8,
-          paddingBottom: 12,
-          fontSize: 12,
-          lineHeight: 1.625,
-          color: "var(--color-text-secondary)",
-        }}>
+        {hint && <p role="status" style={{ margin: "8px 0", fontSize: 12, color: "var(--color-text-secondary)" }}>
+          {failedPhase && <><strong>{t("chat.status.failedPhase", { phase: t(failedPhase.labelKey) })}</strong>{" "}</>}
           {hint}
-        </p>
+        </p>}
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", padding: "8px 0 12px", fontSize: 12 }}>
+          <Link to={`/pipeline/${encodeURIComponent(runId)}`}>{t("chat.status.viewRun")}</Link>
+          <button type="button" onClick={copyRunId}>{t("chat.status.copyRunId")}</button>
+          {copyState === "copied" && <span role="status">{t("chat.status.copied")}</span>}
+          {copyState === "error" && <span role="status" style={{ overflowWrap: "anywhere" }}>{t("chat.status.copyFailed", { runId })}</span>}
+        </div>
       </div>
     </div>
   );

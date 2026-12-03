@@ -1,12 +1,11 @@
-import { useCallback, useState } from "react";
-import { Button } from "antd";
+import { useRef, useState } from "react";
+import { Button, Input } from "antd";
 import { Badge } from "@/components/ui/Badge";
 import { useI18n } from "@/lib/i18n";
 import {
   CheckCircle2,
   FileText,
   Globe,
-  MessageSquare,
   Search,
   Tag,
   Upload,
@@ -23,11 +22,12 @@ export interface PipelineSummarySlots {
   disease_name?: string;
   variant_hgvs_p?: string;
   filename?: string;
+  workflow?: string;
 }
 
 interface PipelineSummaryCardProps {
   slots: PipelineSummarySlots;
-  onConfirm: (slots: PipelineSummarySlots) => void;
+  onConfirm: (slots: PipelineSummarySlots) => Promise<void>;
   onModify?: () => void;
   isSubmitting?: boolean;
 }
@@ -78,14 +78,13 @@ function FieldRow({ icon, label, value, mono }: FieldRowProps) {
   );
 }
 
-/**
- * Renders the final "Ready to start?" summary produced by the chat agent's
- * conversational slot-gathering. The user either confirms (submitting the
- * pipeline) or modifies a slot by continuing the conversation.
- *
- * Replaces the deprecated PipelineConfirmCard that paired with the
- * now-removed inline form flow.
- */
+const targetFields = [
+  ["gene_symbol", "chat.upload.gene"],
+  ["disease_name", "chat.upload.disease"],
+  ["variant_hgvs_p", "chat.upload.variant"],
+] as const;
+
+/** Reviews the source and optional extraction scope before starting a task. */
 export function PipelineSummaryCard({
   slots,
   onConfirm,
@@ -93,12 +92,24 @@ export function PipelineSummaryCard({
   isSubmitting,
 }: PipelineSummaryCardProps) {
   const { t } = useI18n();
-  const [submitted, setSubmitted] = useState(false);
+  const [draft, setDraft] = useState(slots);
+  const [submitState, setSubmitState] = useState<"idle" | "submitting" | "error" | "submitted">("idle");
+  const submitting = useRef(false);
+  const busy = isSubmitting || submitState === "submitting";
+  const locked = busy || submitState === "submitted";
 
-  const handleConfirm = useCallback(() => {
-    setSubmitted(true);
-    onConfirm(slots);
-  }, [onConfirm, slots]);
+  const handleConfirm = async () => {
+    if (submitting.current || locked || !hasData) return;
+    submitting.current = true;
+    setSubmitState("submitting");
+    try {
+      await onConfirm(draft);
+      setSubmitState("submitted");
+    } catch {
+      submitting.current = false;
+      setSubmitState("error");
+    }
+  };
 
   const isOnline = slots.source_type !== "local";
   const sourceLabel = isOnline ? t("chat.summary.onlineSearch") : t("chat.summary.pdfUpload");
@@ -108,12 +119,9 @@ export function PipelineSummaryCard({
     <Upload style={{ width: 14, height: 14 }} />
   );
 
-  const hasTarget =
-    slots.gene_symbol || slots.disease_name || slots.variant_hgvs_p;
-
   const hasData = isOnline
-    ? Boolean(slots.query || slots.identifiers)
-    : true; // local upload flow: submission is valid once the user confirms
+    ? Boolean(slots.query?.trim() || slots.identifiers?.split(/[,\s]+/).some(Boolean))
+    : true;
 
   return (
     <div style={{
@@ -183,59 +191,31 @@ export function PipelineSummaryCard({
             />
           </div>
         )}
-        {hasTarget && (
-          <div style={{ padding: "6px 0" }}>
-            <span style={{
-              display: "block",
-              marginBottom: 4,
-              fontSize: 12,
-              fontWeight: 500,
-              color: "var(--color-text-muted)",
-            }}>
-              {t("chat.summary.extractionTarget")}
-            </span>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {slots.gene_symbol && (
-                <span style={{
-                  borderRadius: 9999,
-                  backgroundColor: "var(--color-highlight)",
-                  padding: "2px 8px",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: "var(--color-primary-700)",
-                }}>
-                  {t("chat.summary.gene")}: {slots.gene_symbol}
-                </span>
-              )}
-              {slots.disease_name && (
-                <span style={{
-                  borderRadius: 9999,
-                  backgroundColor: "var(--color-highlight-green)",
-                  padding: "2px 8px",
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: "var(--color-success-text)",
-                }}>
-                  {t("chat.summary.disease")}: {slots.disease_name}
-                </span>
-              )}
-              {slots.variant_hgvs_p && (
-                <span style={{
-                  borderRadius: 9999,
-                  backgroundColor: "var(--color-highlight-purple)",
-                  padding: "2px 8px",
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 12,
-                  fontWeight: 500,
-                  color: "var(--color-purple-700)",
-                }}>
-                  {slots.variant_hgvs_p}
-                </span>
-              )}
-            </div>
-          </div>
+        {slots.workflow === "bilingual-source-review" && (
+          <FieldRow
+            icon={<FileText style={{ width: 14, height: 14 }} />}
+            label={t("chat.summary.workflow")}
+            value={t("chat.summary.bilingualReview")}
+          />
         )}
+        <fieldset disabled={locked} style={{ border: 0, margin: "8px 0", padding: 0, minWidth: 0 }}>
+          <legend style={{ fontSize: 12, color: "var(--color-text-muted)" }}>
+            {t("chat.upload.targetHeading")}
+          </legend>
+          <div style={{ display: "grid", gap: 6 }}>
+            {targetFields.map(([field, label]) => (
+              <label key={field} style={{ fontSize: 12 }}>
+                {t(label)}
+                <Input
+                  size="small"
+                  value={draft[field] ?? ""}
+                  onChange={(event) => setDraft((prev) => ({ ...prev, [field]: event.target.value }))}
+                />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {submitState === "error" && <p role="alert" style={{ color: "var(--color-error-text)" }}>{t("chat.summary.startError")}</p>}
       </div>
 
       <div style={{
@@ -248,44 +228,17 @@ export function PipelineSummaryCard({
         <Button
           size="small"
           onClick={handleConfirm}
-          disabled={!hasData || submitted}
-          loading={isSubmitting || submitted}
+          disabled={!hasData || locked}
+          loading={busy}
           style={{ flex: 1 }}
         >
           <CheckCircle2 style={{ width: 14, height: 14, marginRight: 6 }} />
           {t("chat.summary.confirm")}
         </Button>
         {onModify && (
-          <button
-            type="button"
-            onClick={onModify}
-            disabled={isSubmitting || submitted}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 4,
-              borderRadius: 6,
-              padding: "6px 10px",
-              fontSize: 12,
-              color: "var(--color-text-secondary)",
-              border: "none",
-              background: "none",
-              cursor: isSubmitting || submitted ? "not-allowed" : "pointer",
-              opacity: isSubmitting || submitted ? 0.5 : 1,
-              transition: "background-color 150ms, color 150ms",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = "var(--color-bg)";
-              e.currentTarget.style.color = "var(--color-text-strong)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = "transparent";
-              e.currentTarget.style.color = "var(--color-text-secondary)";
-            }}
-          >
-            <MessageSquare style={{ width: 12, height: 12 }} />
+          <Button size="small" type="text" onClick={onModify} disabled={locked}>
             {t("chat.summary.modify")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

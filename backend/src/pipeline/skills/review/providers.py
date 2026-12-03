@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import AsyncIterator
 
@@ -23,10 +24,9 @@ _ACTION_DELIMITER = "<<<ACTION>>>"
 _ENVELOPE_INSTRUCTION = (
     "FORMAT YOUR RESPONSE EXACTLY AS FOLLOWS:\n"
     "1. First, write your natural-language reply in plain text/Markdown.\n"
-    "2. If you have enough information to dispatch an action AND the user "
-    "has confirmed, append the action on a new line:\n"
+    "2. If the routing rules say to show an action or a confirmation draft, append it on a new line:\n"
     f"{_ACTION_DELIMITER}\n"
-    '{{"intent": "...", "slots": {{...}}}}\n'
+    '{"intent": "...", "slots": {"slot_name": "slot_value"}}\n'
     "3. If no action is needed, do NOT include the delimiter.\n\n"
     "NEVER include the delimiter inside your reply text. "
     "NEVER wrap the delimiter or action in code fences."
@@ -290,7 +290,15 @@ class ChatLLMProvider(_BaseLLMProvider):
         if delimiter_found:
             action_str = all_text.split(_ACTION_DELIMITER, 1)[1].strip()
             action = _try_parse_action(action_str)
-            yield ("", action)
+            if action is None:
+                notice = (
+                    "\n\n操作未准备成功，未提交任务。请重试此请求。"
+                    if re.search(r"[\u3400-\u9fff]", user_message)
+                    else "\n\nThe action could not be prepared. No task was submitted. Please retry this request."
+                )
+                yield (notice, None)
+            else:
+                yield ("", action)
         else:
             yield (all_text[yielded:], None)
 
@@ -339,7 +347,7 @@ def _try_parse_action(raw: str) -> ChatAction | None:
     try:
         payload, _ = json.JSONDecoder().raw_decode(raw)
     except json.JSONDecodeError:
-        logger.warning("Chat action JSON parse failed: {}", raw[:200])
+        logger.warning("Chat action JSON parse failed")
         return None
     if not isinstance(payload, dict):
         return None

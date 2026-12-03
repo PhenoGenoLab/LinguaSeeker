@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import aiofiles
+import openai
 from loguru import logger
 
 from src.runs.contracts import (
@@ -28,7 +29,7 @@ from src.pipeline.graph.phases.lifecycle import begin_phase, complete_phase, ski
 if TYPE_CHECKING:
     from src.pipeline.skills.acquisition.service import AcquisitionSkill
 
-_RETRYABLE_ERRORS = build_retryable_errors()
+_RETRYABLE_ERRORS = (*build_retryable_errors(), openai.APIConnectionError, openai.InternalServerError)
 
 
 class AcquisitionAdapter:
@@ -144,4 +145,17 @@ class AcquisitionAdapter:
             return state
 
         except Exception as e:
+            if isinstance(e, openai.NotFoundError) and e.code == "model_not_found":
+                logger.error(
+                    "Acquisition model unavailable: run={}, provider_status={}, provider_code={}, request_id={}",
+                    state.processing_run_id,
+                    e.status_code,
+                    e.code,
+                    e.request_id,
+                )
+                raise PermanentPhaseError(
+                    "The acquisition model is unavailable with the current settings.",
+                    phase=1,
+                    code="model_configuration",
+                ) from e
             classify_phase_error(1, e, _RETRYABLE_ERRORS)

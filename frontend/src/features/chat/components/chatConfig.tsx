@@ -50,8 +50,10 @@ export interface ChatPipelineStatus {
   status: string;
   phases?: Record<
     string,
-    { status: string; duration_seconds?: number | null }
+    { status: string; duration_seconds?: number | null; error?: { code: "model_configuration" } }
   >;
+  errorPhase?: number | null;
+  trackingInterrupted?: boolean;
 }
 
 export interface PerSessionUIState {

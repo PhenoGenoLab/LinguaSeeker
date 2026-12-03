@@ -800,11 +800,11 @@ const en = {
   "chat.summary.document": "Document",
   "chat.summary.uploadHint":
     "The PDF upload card opens in chat after confirmation",
-  "chat.summary.extractionTarget": "Extraction Target",
-  "chat.summary.gene": "Gene:",
-  "chat.summary.disease": "Disease:",
   "chat.summary.confirm": "Confirm & Start",
   "chat.summary.modify": "Modify via chat",
+  "chat.summary.workflow": "Workflow",
+  "chat.summary.bilingualReview": "Bilingual source review",
+  "chat.summary.startError": "Could not confirm that the task started. Check the task list before trying again. Your changes are still here.",
 
   // ── Chat — UploadTaskCard ──
   "chat.upload.open": "Upload PDF",
@@ -835,13 +835,21 @@ const en = {
   "chat.phase.extractionDesc": "Extracting evidence fields",
   "chat.phase.standardization": "Standardisation",
   "chat.phase.standardizationDesc": "Normalizing entities",
-  "chat.phase.review": "Review",
-  "chat.phase.reviewDesc": "Expert review and feedback",
-  "chat.status.allFinished": "All phases finished successfully.",
-  "chat.status.phaseFailedHint":
-    "A phase failed — check the error details below.",
+  "chat.status.allFinished": "The pipeline finished.",
+  "chat.status.failedPhase": "Failed phase: {phase}.",
+  "chat.status.modelConfiguration": "Source acquisition needs a model configuration change. Ask an administrator to check the model settings before retrying.",
+  "chat.status.runFailed": "The task could not finish. Open the run details to see its progress.",
+  "chat.status.runCancelled": "This task was cancelled.",
+  "chat.status.waitingToStart": "Waiting for the task to start.",
+  "chat.status.notRun": "Not run",
+  "chat.status.trackingPaused": "Tracking interrupted",
+  "chat.status.trackingInterrupted": "Chat stopped receiving updates. The task may still be running. Open the run details to check its current status.",
+  "chat.status.unknown": "Status unavailable",
+  "chat.status.viewRun": "View run details",
+  "chat.status.copyRunId": "Copy run ID",
+  "chat.status.copied": "Run ID copied",
+  "chat.status.copyFailed": "Could not copy. Run ID: {runId}",
   "chat.status.nowPhase": "Now: {desc}",
-  "chat.status.preparing": "Preparing the pipeline…",
   "chat.status.phaseRunning": "Phase running",
 
   // ── User Guide ──

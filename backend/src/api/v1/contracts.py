@@ -80,6 +80,7 @@ class PhaseErrorResponse(BaseModel):
     retryable: bool
     attempt: int
     max_retries: int
+    code: str | None = None
 
 
 class PhaseSummaryResponse(BaseModel):

@@ -78,7 +78,9 @@ class AcquisitionSkill:
             name=self.name,
             system_prompt=self.system_prompt,
             model=build_chat_model(self._cfg, tier="fast"),
-            model_config=ModelConfig(max_retries=3),
+            # The SDK and phase executor already retry transient errors. AgentScope's
+            # catch-all here also repeats permanent failures such as model_not_found.
+            model_config=ModelConfig(max_retries=0),
             toolkit=Toolkit(
                 tools=[
                     FunctionTool(

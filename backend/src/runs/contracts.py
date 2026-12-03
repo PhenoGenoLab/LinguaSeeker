@@ -66,9 +66,10 @@ class SkipStandardizationReason(str, Enum):
 class PhaseError(Exception):
     """Base exception for phase execution errors."""
 
-    def __init__(self, message: str, phase: int):
+    def __init__(self, message: str, phase: int, *, code: str | None = None):
         super().__init__(message)
         self.phase = phase
+        self.code = code
 
 
 class RetryablePhaseError(PhaseError):
@@ -397,6 +398,7 @@ class PhaseErrorDetail(BaseModel):
     retryable: bool
     attempt: int
     max_retries: int
+    code: str | None = None
 
 
 class PhaseStatusDetail(BaseModel):

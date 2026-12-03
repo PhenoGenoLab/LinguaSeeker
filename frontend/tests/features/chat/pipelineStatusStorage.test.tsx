@@ -51,4 +51,11 @@ describe("pipeline status persistence", () => {
       status: "completed",
     });
   });
+
+  it("retains the interruption marker rather than presenting an interrupted run as live after reload", () => {
+    const status = { runId: "run-1", status: "running", trackingInterrupted: true };
+    writePersistedPipelineStatuses({ session1: status });
+    const { result } = renderHook(() => useSessionUIState("session1"));
+    expect(result.current.pipelineStatus).toEqual(status);
+  });
 });

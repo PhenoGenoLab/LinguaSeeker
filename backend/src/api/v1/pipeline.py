@@ -160,6 +160,7 @@ def _phase_detail_to_response(detail: PhaseStatusDetail) -> PhaseStatusResponse:
             retryable=detail.error.retryable,
             attempt=detail.error.attempt,
             max_retries=detail.error.max_retries,
+            code=detail.error.code,
         )
 
     return PhaseStatusResponse(
