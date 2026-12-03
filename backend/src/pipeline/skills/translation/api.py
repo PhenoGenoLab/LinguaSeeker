@@ -1,11 +1,10 @@
-"""Pure orchestrator — graph wiring + public service API. Zero business logic."""
+"""Phase-local formatting and translation using AgentScope model providers."""
 
 from __future__ import annotations
 
 import asyncio
 from typing import Any, Dict, List
 
-from langgraph.graph import END, StateGraph
 from loguru import logger
 
 from src.pipeline.skills.translation.config_context import TranslationConfigContext
@@ -15,7 +14,7 @@ from src.pipeline.skills.translation.format.formatter import MarkdownFormatter
 from src.core.tools.translation.translate.language_detector import detect_language
 from src.utils.observability import traced_node
 from src.pipeline.skills.translation.router import LanguageRouter
-from src.pipeline.skills.translation.translate.translator import MultiStageTranslator, TranslationError
+from src.pipeline.skills.translation.translate.translator import MultiStageTranslator
 
 
 class TranslationService:
@@ -48,7 +47,6 @@ class TranslationService:
         self._translator = MultiStageTranslator(ctx=self._ctx)
         self._router = LanguageRouter()
         self._persistence = DocumentPersistenceService()
-        self._graph = self._build_graph()
 
     # ── Pipeline nodes (thin delegates) ─────────────────────────────────
 
@@ -72,11 +70,7 @@ class TranslationService:
 
     @traced_node("translate")
     async def _node_translate(self, state: PipelineState) -> PipelineState:
-        try:
-            result = await self._translator.translate_to_result(state.formatted)
-        except TranslationError:
-            raise  # Let critical failures propagate — do not persist garbage
-        state.translation_result = result
+        state.translation_result = await self._translator.translate_to_result(state.formatted)
         return state
 
     @traced_node("skip_translate")
@@ -97,28 +91,6 @@ class TranslationService:
         )
         return state
 
-    # ── Build graph ──────────────────────────────────────────────────────
-
-    def _build_graph(self) -> Any:
-        graph = StateGraph(PipelineState)
-
-        graph.add_node("format", self._node_format)
-        graph.add_node("detect_language", self._node_detect_language)
-        graph.add_node("translate", self._node_translate)
-        graph.add_node("skip_translate", self._node_skip_translate)
-
-        graph.set_entry_point("format")
-        graph.add_edge("format", "detect_language")
-        graph.add_conditional_edges(
-            "detect_language",
-            lambda s: "translate" if s.needs_translation else "skip_translate",
-            {"translate": "translate", "skip_translate": "skip_translate"},
-        )
-        graph.add_edge("translate", END)
-        graph.add_edge("skip_translate", END)
-
-        return graph.compile()
-
     # ── Public API ───────────────────────────────────────────────────────
 
     async def run(
@@ -128,15 +100,15 @@ class TranslationService:
     ) -> TranslationResult:
         logger.info("Starting translation pipeline for {} pages", len(pages))
 
-        initial_state = PipelineState(pages=pages, content_blocks=content_blocks or [])
-        graph = self._graph
+        state = PipelineState(pages=pages, content_blocks=content_blocks or [])
+        state = await asyncio.to_thread(self._node_format, state)
+        state = await asyncio.to_thread(self._node_detect_language, state)
+        if state.needs_translation:
+            state = await self._node_translate(state)
+        else:
+            state = self._node_skip_translate(state)
 
-        final_state = await graph.ainvoke(initial_state)
-
-        if isinstance(final_state, dict):
-            final_state = PipelineState(**final_state)
-
-        result = final_state.translation_result
+        result = state.translation_result
         if result is None:
             raise RuntimeError("Pipeline produced no translation result")
 

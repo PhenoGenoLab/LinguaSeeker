@@ -4,10 +4,8 @@
 #
 # Subcommands:
 #   config            upload compose + production YAML (never .env/vault by default)
-#   image             build delta image from BASE_IMAGE, save, upload, load, retag latest
-#   hotfix <paths...> upload changed files, docker cp + commit into server image, restart
-#   up                compose up and wait for /health
-#   graph             rebuild graph data (terminology seed + literature backfill)
+#   image [paths...]  build, save and upload an offline image (no remote Docker)
+#   hotfix <paths...> upload changed files to the server staging directory
 #   verify            health + graph endpoint smoke check
 #
 # Environment:
@@ -59,16 +57,6 @@ remote_script() {
     else printf '%s\n' "$1" | ssh "$SSH_HOST" bash -s; fi
 }
 
-# Run a script with sudo. The script travels base64-encoded so the TTY stays
-# free for sudo's password prompt (ssh -t allocates it; stdin is not the script).
-remote_root_script() {
-    if [[ "$DRY_RUN" == "1" ]]; then printf '[dry-run] sudo bash -s on %s <<\n%s\n' "$SSH_HOST" "$1"
-    else
-        local encoded
-        encoded="$(printf '%s\n' "$1" | base64 | tr -d '\n')"
-        ssh -t "$SSH_HOST" "echo $encoded | base64 -d | sudo bash -s"
-    fi
-}
 
 require_file() {
     [[ -f "$REPO_ROOT/$1" ]] || { echo "ERROR: missing $1" >&2; exit 1; }
@@ -96,9 +84,23 @@ cmd_config() {
 # ── image (full offline delta build) ──────────────────────────────────────
 cmd_image() {
     require_file backend/Dockerfile
+    local f
+    for f in "$@"; do
+        if [[ ! "$f" =~ ^backend/src/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+$ || "$f" == */.* ]]; then
+            echo "ERROR: scoped image paths must be source files under backend/src/: $f" >&2
+            return 2
+        fi
+        require_file "$f"
+    done
     local dockerfile; dockerfile="$(mktemp)"
-    cat > "$dockerfile" <<EOF
-FROM $BASE_IMAGE
+    {
+        printf 'FROM %s\n' "$BASE_IMAGE"
+        if [[ $# -gt 0 ]]; then
+            for f in "$@"; do
+                printf 'COPY --chown=deploy:deploy ["%s", "/app/%s"]\n' "$f" "$f"
+            done
+        else
+            cat <<EOF
 COPY --chown=deploy:deploy backend/ /app/backend/
 COPY --chown=deploy:deploy database/ /app/database/
 COPY --chown=deploy:deploy deploy/backend/config /app/deploy/backend/config
@@ -107,8 +109,10 @@ RUN rm -rf /app/backend/src/dao/neo4j /app/backend/tests/dao/neo4j \\
  && chmod +x /app/backend/docker-entrypoint.sh
 WORKDIR /app/backend
 EOF
+        fi
+    } > "$dockerfile"
     say "building $IMAGE:$TAG from $BASE_IMAGE"
-    run env DOCKER_BUILDKIT=1 docker build -f "$dockerfile" -t "$IMAGE:$TAG" -t "$IMAGE:latest" "$REPO_ROOT"
+    run env DOCKER_BUILDKIT=1 docker build -f "$dockerfile" -t "$IMAGE:$TAG" "$REPO_ROOT"
     rm -f "$dockerfile"
     say "smoke-testing image"
     run docker run --rm \
@@ -117,17 +121,10 @@ EOF
         'test -x /app/backend/docker-entrypoint.sh && cd /app/database && /opt/venv/bin/alembic -c alembic.ini heads | grep -q head && echo IMAGE_OK'
     local archive="/tmp/lingua-backend-$TAG.tar.gz"
     say "saving image to $archive"
-    run bash -c "docker save '$IMAGE:$TAG' '$IMAGE:latest' | gzip -1 > '$archive'"
+    run bash -o pipefail -c 'docker save "$1" | gzip -1 > "$2"' _ "$IMAGE:$TAG" "$archive"
     say "uploading archive (resumable)"
     run rsync -a --partial --inplace "$archive" "$SSH_HOST:$REMOTE_ARCHIVE"
-    say "loading on server"
-    remote_root_script "
-set -euo pipefail
-gunzip -c '$REMOTE_ARCHIVE' | docker load
-docker tag '$IMAGE:$TAG' '$IMAGE:latest'
-docker image inspect '$IMAGE:latest' --format 'loaded {{.Id}}'
-"
-    say "image deployed; run 'make deploy-restart' to restart the backend"
+    say "image uploaded: $REMOTE_ARCHIVE ($IMAGE:$TAG); not activated"
 }
 
 # ── hotfix (single-file incremental) ──────────────────────────────────────
@@ -144,61 +141,9 @@ cmd_hotfix() {
     done
     say "staging ${#paths[@]} file(s) on server"
     run rsync -az --relative "${paths[@]}" "$SSH_HOST:$STAGE_DIR/"
-
-    local copies=""
-    for f in "${paths[@]}"; do
-        copies+="docker cp '$STAGE_DIR/$f' 'ls-inc:/app/$f' >/dev/null"$'\n'
-    done
-
-    remote_root_script "
-set -euo pipefail
-docker rm -f ls-inc >/dev/null 2>&1 || true
-docker create --name ls-inc '$IMAGE:latest' >/dev/null
-$copies
-docker commit ls-inc '$IMAGE:$TAG' >/dev/null
-docker rm ls-inc >/dev/null
-docker tag '$IMAGE:$TAG' '$IMAGE:latest'
-docker run --rm --entrypoint /bin/sh '$IMAGE:latest' -c 'test -x /app/backend/docker-entrypoint.sh'
-echo hotfix-committed:$TAG
-"
-    say "restarting backend"
-    cmd_up
+    say "files uploaded: $STAGE_DIR; not activated"
 }
 
-# ── up ────────────────────────────────────────────────────────────────────
-cmd_up() {
-    remote_root_script "
-set -euo pipefail
-DC='docker compose'
-docker compose version >/dev/null 2>&1 || DC='docker-compose'
-cd '$PROD_DIR'
-\$DC up -d --remove-orphans
-sleep 8
-\$DC ps
-curl -fsS http://127.0.0.1:56978/health
-echo
-"
-}
-
-# ── graph ─────────────────────────────────────────────────────────────────
-cmd_graph() {
-    say "seeding terminology graph (foreground)"
-    remote_root_script "
-set -euo pipefail
-DC='docker compose'
-docker compose version >/dev/null 2>&1 || DC='docker-compose'
-cd '$PROD_DIR'
-\$DC exec -T backend /opt/venv/bin/python ../database/migration/seed_graph_terminology.py
-"
-    say "backfilling literature graph (background, log: deploy/backend/production/logs/graph_backfill.log)"
-    remote_root_script "
-set -euo pipefail
-DC='docker compose'
-docker compose version >/dev/null 2>&1 || DC='docker-compose'
-cd '$PROD_DIR'
-\$DC exec -T backend sh -c 'nohup /opt/venv/bin/python ../database/migration/backfill_graph_literature.py > /app/logs/graph_backfill.log 2>&1 &'
-"
-}
 
 # ── verify ────────────────────────────────────────────────────────────────
 cmd_verify() {
@@ -223,8 +168,6 @@ case "${1:-}" in
     config) shift; cmd_config "$@" ;;
     image)  shift; cmd_image "$@" ;;
     hotfix) shift; cmd_hotfix "$@" ;;
-    up)     shift; cmd_up "$@" ;;
-    graph)  shift; cmd_graph "$@" ;;
     verify) shift; cmd_verify "$@" ;;
     -h|--help|"") usage ;;
     *) echo "ERROR: unknown subcommand: $1" >&2; usage; exit 2 ;;

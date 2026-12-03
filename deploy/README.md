@@ -49,28 +49,23 @@ docker compose -f deploy/backend/production/docker-compose.yml up -d
 
 ## 离线部署（推荐，不走 Docker Hub）
 
-本地与云端都优先 `docker compose`（v2）；云端无 v2 插件时脚本自动回退 `docker-compose`（v1）。
-所有目标从本地仓库执行，经 SSH 到 `SSH_HOST`（默认 `npd`），远程步骤会 `sudo` 提示密码。
+上传目标从本地仓库执行，经普通 SSH 到 `SSH_HOST`（默认 `npd`），不调用远端 Docker 或 `sudo`。镜像加载、容器重建由有 Docker 权限的生产操作者另行执行。
 
 ```bash
 # 1) 同步 compose / 生产 YAML（默认不覆盖 .env 与 vault，密钥以服务器为准）
 make deploy-config
 
-# 2) 全量离线镜像：本地 delta 构建 → gzip → rsync → docker load → tag latest
+# 2) 本地构建并上传离线镜像（可用 FILES 仅覆盖指定 backend/src/ 源文件）
 make deploy-image TAG=20261202
 
-# 3) 或增量热修：只传变更文件并 commit 进镜像，秒级完成
+# 3) 或仅上传变更文件，不修改镜像或运行中的容器
 make deploy-hotfix FILES="backend/src/dao/postgresql/graph_repository.py"
 
-# 4) 启动 / 重启并等待 /health
-make deploy-restart
-
-# 5) 重建图数据（术语 seed 前台 + 文献 backfill 后台）
-make deploy-graph
-
-# 6) 验收（本地 health、公网 health、MECP2 图接口）
+# 4) 由生产操作者载入并启用镜像后，验收现网
 make deploy-verify
 ```
+
+镜像归档位于远端 `images/lingua-backend-<TAG>.tar.gz`，包含指定 `TAG`，不移动 `latest`；散文件位于 `images/hotfix/`。上传完成不代表已上线。
 
 可选环境变量：`SSH_HOST`、`DEPLOY_ROOT`、`IMAGE`、`TAG`、`BASE_IMAGE`、`FORCE_ENV=1`（强制上传 `.env`，会覆盖服务器凭据）、`DRY_RUN=1`（只打印命令）。
 

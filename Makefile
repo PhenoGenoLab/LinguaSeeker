@@ -20,7 +20,7 @@ PROD_COMPOSE    := deploy/backend/production/docker-compose.yml
 .PHONY: help dev-up dev-down dev-logs dev-status dev-backend \
         staging-up staging-down staging-logs staging-status staging-pull \
         prod-up prod-down prod-logs prod-status prod-pull \
-        deploy-config deploy-image deploy-hotfix deploy-restart deploy-graph deploy-verify \
+        deploy-config deploy-image deploy-hotfix deploy-verify \
         frontend-build frontend-deploy
 
 help: ## List targets
@@ -77,24 +77,17 @@ prod-pull: ## Pull the production backend image
 	$(COMPOSE) -f $(PROD_COMPOSE) pull
 
 # ── Offline deploy from the local machine (no Docker Hub) ─────────────────
-# These targets run on your workstation and reach the server over SSH
-# (SSH_HOST, default `npd`). Image build/transfer is offline; remote steps
-# use sudo and will prompt for the server password.
+# Uploads use unprivileged SSH (SSH_HOST, default `npd`).
+# Production activation is a separate operator action.
 
 deploy-config: ## Upload production compose/config (never .env or vault)
 	./deploy/scripts/offline_deploy.sh config
 
-deploy-image: ## Build + upload + load a full offline image (TAG=..., BASE_IMAGE=...)
-	./deploy/scripts/offline_deploy.sh image
+deploy-image: ## Build and upload an offline image (TAG=..., BASE_IMAGE=..., optional FILES=...)
+	./deploy/scripts/offline_deploy.sh image $(FILES)
 
-deploy-hotfix: ## Incremental image update: make deploy-hotfix FILES="backend/src/x.py ..."
+deploy-hotfix: ## Upload changed files only: make deploy-hotfix FILES="backend/src/x.py ..."
 	./deploy/scripts/offline_deploy.sh hotfix $(FILES)
-
-deploy-restart: ## Recreate the backend container and wait for /health
-	./deploy/scripts/offline_deploy.sh up
-
-deploy-graph: ## Rebuild graph data (terminology seed + literature backfill)
-	./deploy/scripts/offline_deploy.sh graph
 
 deploy-verify: ## Check local/public health and the MECP2 graph endpoint
 	./deploy/scripts/offline_deploy.sh verify
