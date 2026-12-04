@@ -3,7 +3,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import List, Optional
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel, Field
 
 from lit_acquisition import OnlineAcquisitionItem, OnlineAcquisitionRouteInfo
 
@@ -61,6 +63,43 @@ class DocumentAcquisitionRequest:
     literature_types: Optional[List[str]] = None
 
 
+IdentifierKind = Literal["pmid", "pmcid", "doi"]
+
+
+class LiteratureIdentifier(BaseModel, frozen=True):
+    kind: IdentifierKind
+    value: str
+
+
+class AcquisitionCandidate(BaseModel):
+    provider: str
+    requested: LiteratureIdentifier | None = None
+    title: str | None = None
+    doi: str | None = None
+    pmid: str | None = None
+    pmcid: str | None = None
+    identity_match: bool | None = None
+
+
+class AcquisitionAttempt(BaseModel):
+    provider: str
+    stage: Literal["lookup", "download", "relevance"]
+    outcome: str
+    requested: LiteratureIdentifier | None = None
+    source_url: str | None = None
+    resolved_url: str | None = None
+    detail: str | None = None
+
+
+class AcquisitionAudit(BaseModel):
+    """Candidate and attempt lineage scoped to one pipeline run."""
+
+    route: Literal["identifier", "multilingual", "search", "mcp"]
+    identifiers: list[LiteratureIdentifier] = Field(default_factory=list)
+    candidates: list[AcquisitionCandidate] = Field(default_factory=list)
+    attempts: list[AcquisitionAttempt] = Field(default_factory=list)
+
+
 @dataclass
 class DocumentAcquisitionResult:
     """Unified result for document acquisition."""
@@ -77,6 +116,8 @@ class DocumentAcquisitionResult:
     downloads: List[DocumentDownloadEntry] = field(default_factory=list)
     route: Optional[OnlineAcquisitionRouteInfo] = None
     cached: bool = False
+    audit: AcquisitionAudit | None = None
+    error_code: str | None = None
     # common fields
     elapsed_time: float = 0.0
     retries: int = 0

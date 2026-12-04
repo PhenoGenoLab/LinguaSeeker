@@ -95,11 +95,13 @@ class AcquisitionAdapter:
 
             # Acquire document
             acquisition_result = await self._acquisition.acquire(request)
+            state.acquisition_audit = acquisition_result.audit
 
             if not acquisition_result.success:
                 raise PermanentPhaseError(
                     f"Acquisition failed: {acquisition_result.error}",
                     phase=1,
+                    code=acquisition_result.error_code,
                 )
 
             # Extract file path

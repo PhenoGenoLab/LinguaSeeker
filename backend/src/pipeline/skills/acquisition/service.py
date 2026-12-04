@@ -14,6 +14,9 @@ from typing import Any
 
 from loguru import logger
 
+from src.core.tools.acquisition.contracts import AcquisitionSource, DocumentAcquisitionRequest
+from src.core.tools.acquisition.core import parse_identifier
+
 
 
 class AcquisitionSkill:
@@ -41,6 +44,12 @@ class AcquisitionSkill:
 
     async def acquire(self, request: Any) -> Any:
         """Acquire one document through the agent's single tool."""
+        if (
+            isinstance(request, DocumentAcquisitionRequest)
+            and request.source == AcquisitionSource.ONLINE
+            and (request.identifiers or parse_identifier(request.query or ""))
+        ):
+            return await self.service.acquire(request)
         holder: dict[str, Any] = {}
 
         async def acquire_document(payload: str) -> str:

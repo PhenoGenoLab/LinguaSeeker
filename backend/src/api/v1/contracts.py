@@ -7,6 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from src.core.tools.acquisition.contracts import AcquisitionAudit
 from src.core.tools.extraction.contracts import (
     ExtractionTarget,
 )
@@ -209,6 +210,7 @@ class AcquireResponse(BaseModel):
     downloads: list[AcquireDownloadEntryResponse] = Field(default_factory=list)
     items_count: int = 0  # Number of search-result items returned by providers
     elapsed_seconds: float | None = None
+    audit: AcquisitionAudit | None = None
 
 
 class PipelineStatusResponse(BaseModel):
@@ -264,6 +266,7 @@ class RunObservabilityResponse(BaseModel):
     models: list[RunModelUsageResponse] = Field(default_factory=list)
     artifacts: list[RunArtifactResponse] = Field(default_factory=list)
     prompt_versions: dict[str, str] = Field(default_factory=dict)
+    acquisition_audit: AcquisitionAudit | None = None
 
 
 class PipelineRunSummaryResponse(BaseModel):

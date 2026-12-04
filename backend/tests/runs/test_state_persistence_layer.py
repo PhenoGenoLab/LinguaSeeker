@@ -7,6 +7,11 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
+from src.core.tools.acquisition.contracts import AcquisitionAudit, AcquisitionAttempt, DocumentAcquisitionResult
+from src.core.tools.acquisition import AcquisitionSource
+from src.pipeline.graph.phases.acquisition import AcquisitionAdapter
+from src.pipeline.graph.topology import PipelineOrchestrator
+from src.runs import RetryablePhaseExecutor
 from src.runs.contracts import (
     ParseOutput,
     TranslationExtractionOutput,
@@ -107,6 +112,35 @@ async def test_save_preserves_structured_errors(db_session: AsyncSession, sample
     assert loaded.acquisition_status.error is not None
     assert loaded.acquisition_status.error.retryable is True
     assert loaded.acquisition_status.error.attempt == 2
+
+
+@pytest.mark.asyncio
+async def test_failed_acquisition_audit_survives_graph_and_store(db_session: AsyncSession):
+    state = PipelineGraphState(
+        processing_run_id=str(uuid.uuid4()), source_document_id=str(uuid.uuid4()),
+        mode=PipelineMode.PHASE, target_phase=1, source_type=SourceType.ONLINE, identifiers=["28499369"],
+        action="download",
+    )
+    audit = AcquisitionAudit(route="identifier", attempts=[
+        AcquisitionAttempt(provider="pmc", stage="download", outcome="identity_unverified"),
+    ])
+    acquisition = AsyncMock(return_value=DocumentAcquisitionResult(
+        success=False, source=AcquisitionSource.ONLINE, audit=audit,
+        error="No verified full text", error_code="fulltext_unavailable",
+    ))
+    store = SessionRunStateStore(db_session)
+    graph = PipelineOrchestrator({"acquisition": AcquisitionAdapter(MagicMock(acquire=acquisition))},
+                                 store, RetryablePhaseExecutor())
+    await graph.run(state)
+
+    loaded = await store.load(state.processing_run_id)
+    assert loaded is not None
+    assert loaded.pipeline_status is PipelineStatus.FAILED
+    assert loaded.acquisition_output is None
+    assert loaded.acquisition_audit == audit
+    assert loaded.acquisition_status.error is not None
+    assert loaded.acquisition_status.error.code == "fulltext_unavailable"
+    acquisition.assert_awaited_once()
 
 
 @pytest.mark.asyncio

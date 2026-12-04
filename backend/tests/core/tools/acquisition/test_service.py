@@ -196,38 +196,6 @@ class TestDocumentAcquisitionService:
             mock_ml.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_acquire_online_identifier_only_uses_single(self):
-        """Identifier-only download (no query) stays on the single-language workflow."""
-        service = DocumentAcquisitionService()
-        request = DocumentAcquisitionRequest(
-            source=AcquisitionSource.ONLINE,
-            action="download",
-            identifiers=["10.1234/abcd"],
-        )
-        mock_result = {
-            "success": True,
-            "items": [],
-            "downloads": [],
-            "warnings": [],
-            "route": None,
-        }
-        with (
-            patch(
-                "lit_acquisition.multilingual_acquisition_workflow",
-                new_callable=AsyncMock,
-                return_value=mock_result,
-            ) as mock_ml,
-            patch(
-                "lit_acquisition.online_acquisition_workflow",
-                new_callable=AsyncMock,
-                return_value=mock_result,
-            ) as mock_single,
-        ):
-            await service.acquire(request)
-            mock_single.assert_awaited_once()
-            mock_ml.assert_not_awaited()
-
-    @pytest.mark.asyncio
     async def test_acquire_online_missing_action(self):
         """Test online acquisition missing action."""
         service = DocumentAcquisitionService()

@@ -9,11 +9,13 @@ import time
 from loguru import logger
 
 from .contracts import (
+    AcquisitionAudit,
     AcquisitionSource,
     DocumentAcquisitionRequest,
     DocumentAcquisitionResult,
     DocumentDownloadEntry,
 )
+from .core import candidate_from_row, parse_identifier
 from .local_upload.contracts import LocalStoredFile
 
 
@@ -117,15 +119,25 @@ class DocumentAcquisitionService:
         )
 
     async def _handle_literature(self, request: DocumentAcquisitionRequest) -> DocumentAcquisitionResult:
-        """Handle online literature acquisition.
-
-        Routes to ``multilingual_acquisition_workflow`` when the request
-        has a free-text query and no specific language hint (``auto``);
-        single-language and identifier-driven requests stay on
-        ``online_acquisition_workflow``.
-        """
+        """Resolve exact references before considering topic-search routing."""
         if not request.action:
             raise ValueError("action is required for online acquisition")
+        if request.identifiers:
+            parsed = [parse_identifier(value) for value in request.identifiers]
+            if any(identifier is None for identifier in parsed):
+                return DocumentAcquisitionResult(
+                    success=False, source=AcquisitionSource.ONLINE,
+                    error="Expected a valid PMID, PMCID or DOI.", error_code="invalid_identifier",
+                    audit=AcquisitionAudit(route="identifier"),
+                )
+            identifiers = list(dict.fromkeys(identifier for identifier in parsed if identifier is not None))
+        else:
+            identifier = parse_identifier(request.query or "")
+            identifiers = [identifier] if identifier else []
+        if identifiers:
+            from .identifier import acquire_identifiers
+
+            return await acquire_identifiers(request, identifiers)
         if request.action == "search" and not request.query:
             raise ValueError("query is required for search action")
 
@@ -178,14 +190,7 @@ class DocumentAcquisitionService:
         if request.literature_types:
             payload["literature_types"] = list(request.literature_types)
 
-        # Multilingual fanout requires a free-text query and "auto" routing.
-        # An explicit language or an identifier-only request stays on the
-        # single-language path so we don't translate identifiers like DOIs.
-        use_multilingual = bool(
-            request.query
-            and (request.language in (None, "", "auto"))
-            and not (request.identifiers and not request.query)
-        )
+        use_multilingual = bool(request.query and request.language in (None, "", "auto"))
 
         if use_multilingual:
             self.logger.debug(f"Searching literature (multilingual): {request.query}")
@@ -205,6 +210,13 @@ class DocumentAcquisitionService:
             for d in result.get("downloads", [])
         ]
 
+        audit = AcquisitionAudit(
+            route="multilingual" if use_multilingual else "search",
+            candidates=[
+                candidate_from_row(row.get("provider") or row.get("source") or "unknown", row)
+                for row in result.get("candidate_links", [])
+            ],
+        )
         warnings_list = result.get("warnings", [])
         success = result.get("success", False)
         # OnlineAcquisitionResponse carries failure reasons in ``warnings``
@@ -222,5 +234,6 @@ class DocumentAcquisitionService:
             error=error,
             items=result.get("items", []),
             downloads=downloads,
+            audit=audit,
             route=result.get("route"),
         )

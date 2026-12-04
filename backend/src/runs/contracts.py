@@ -12,6 +12,7 @@ from typing import Any, NoReturn
 
 from pydantic import BaseModel, Field, model_validator
 
+from src.core.tools.acquisition.contracts import AcquisitionAudit
 from src.core.tools.extraction.contracts import (
     ExtractionTarget,
 )
@@ -502,6 +503,7 @@ class PipelineGraphState(BaseModel):
 
     # Phase outputs (typed models, not bare dicts)
     acquisition_output: AcquisitionOutput | None = None
+    acquisition_audit: AcquisitionAudit | None = None
     parsing_output: ParseOutput | None = None
     fact_chain_output: TranslationExtractionOutput | None = None
     standardization_output: StandardizationOutput | None = None

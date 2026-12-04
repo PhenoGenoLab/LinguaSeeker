@@ -182,7 +182,7 @@ async def test_acquisition_does_not_retry_model_configuration_failure(
         )
         state = _state()
         state.source_type = SourceType.ONLINE
-        state.query = "PMID 28499369"
+        state.query = "FLCN renal cancer literature"
         failed = await orchestrator.run(state)
 
     assert requests == list(statuses)

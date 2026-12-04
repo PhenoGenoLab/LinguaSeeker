@@ -476,6 +476,8 @@ def _prepare_phase_rerun_state(
     for phase_num in range(target_phase, 5):
         updates[stage_status_field(phase_num)] = PhaseStatusDetail()
         updates[stage_output_field(phase_num)] = None
+    if target_phase == 1:
+        updates["acquisition_audit"] = None
     if target_phase <= 3:
         updates["skip_standardization_reason"] = None
     return existing_state.model_copy(deep=True, update=updates)
@@ -568,6 +570,7 @@ async def acquire_literature(
         downloads=downloads,
         items_count=len(result.items),
         elapsed_seconds=result.elapsed_time,
+        audit=result.audit,
     )
 
 
@@ -1177,6 +1180,7 @@ async def get_pipeline_observability(
         models=models,
         artifacts=artifacts,
         prompt_versions=prompt_versions,
+        acquisition_audit=state.acquisition_audit,
     )
 
 
