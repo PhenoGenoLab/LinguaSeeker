@@ -58,6 +58,7 @@ docs/
 
 | 日期 | 标题 | 状态 |
 |------|------|------|
+| 2026-12-03 | [统一专家金标准与多语种证据验证 R1](active/2026-12-03-unified-expert-gold-standard-r1.md) | in-progress |
 | 2026-07-04 | [Pipeline Path Exploration](active/2026-07-04-pipeline-path-exploration.md) | in-progress |
 | 2026-11-17 | [Pipeline 阶段 0–1 迁移实施记录](active/2026-11-17-pipeline-stage-0-1-migration.md) | in-progress |
 | 2026-11-18 | [Pipeline 阶段 2 迁移实施记录：AgentScope 运行时](active/2026-11-18-pipeline-stage-2-agentscope-runtime.md) | in-progress |
