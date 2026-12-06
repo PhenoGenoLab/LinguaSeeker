@@ -1,11 +1,20 @@
-import { useState, useMemo } from "react";
+import { lazy, Suspense, useState, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { VariantIndexView, VariantDetailView, BilingualEvidenceView } from "@/features/evidence-db";
+import { VariantIndexView } from "@/features/evidence-db/components/VariantIndexView";
+import { VariantDetailSkeleton } from "@/features/evidence-db/components/VariantDetailSkeleton";
+import { BilingualEvidenceSkeleton } from "@/features/evidence-db/components/BilingualEvidenceSkeleton";
 import { useI18n } from "@/lib/i18n";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { GuideButton } from "@/components/ui/GuideButton";
 import { PageGuide, type GuideSection } from "@/components/ui/PageGuide";
 import "@/features/evidence-db/evidence-db.css";
+
+const VariantDetailView = lazy(() =>
+  import("@/features/evidence-db/components/VariantDetailView").then((m) => ({ default: m.VariantDetailView })),
+);
+const BilingualEvidenceView = lazy(() =>
+  import("@/features/evidence-db/components/BilingualEvidenceView").then((m) => ({ default: m.BilingualEvidenceView })),
+);
 
 /**
  * Evidence Database page — routes between three levels via URL params:
@@ -36,12 +45,20 @@ export function EvidenceDbPage() {
 
   // L3: bilingual evidence comparison
   if (variantSlug && sourceDocumentId) {
-    return <BilingualEvidenceView variantSlug={variantSlug} sourceDocumentId={sourceDocumentId} />;
+    return (
+      <Suspense fallback={<BilingualEvidenceSkeleton />}>
+        <BilingualEvidenceView variantSlug={variantSlug} sourceDocumentId={sourceDocumentId} />
+      </Suspense>
+    );
   }
 
   // L2: variant detail
   if (variantSlug) {
-    return <VariantDetailView variantSlug={variantSlug} />;
+    return (
+      <Suspense fallback={<VariantDetailSkeleton />}>
+        <VariantDetailView variantSlug={variantSlug} />
+      </Suspense>
+    );
   }
 
   // L1: variant index — the default landing

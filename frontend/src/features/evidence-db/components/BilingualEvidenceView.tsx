@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { lazy, Suspense, useState, useMemo, useRef, useCallback, useEffect } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -34,7 +34,6 @@ import { TranslationQualityPanel } from "./TranslationQualityPanel";
 import { BilingualSidebar } from "./BilingualSidebar";
 import { bevEmbeddedCSS } from "./bevStyles";
 import { PageGuide, type GuideSection } from "@/components/ui/PageGuide";
-import { ExportReportDrawer } from "@/features/evidence-search/components/ExportReportDrawer";
 import { aggregateEvidenceFields } from "../utils/fieldAggregation";
 import { computeLiteratureQuality } from "../utils/fieldModel";
 import {
@@ -125,6 +124,10 @@ function traceHasSourceSpan(trace?: EvidenceTrackTrace): boolean {
 
 /* ── Main View ──────────────────────────────────────────── */
 
+const ExportReportDrawer = lazy(() =>
+  import("@/features/evidence-search/components/ExportReportDrawer").then((m) => ({ default: m.ExportReportDrawer })),
+);
+
 export function BilingualEvidenceView({
   variantSlug,
   sourceDocumentId,
@@ -146,7 +149,7 @@ export function BilingualEvidenceView({
     useState<ReviewStatusValue | null>(null);
   const [bulkReviewSubmittingStatus, setBulkReviewSubmittingStatus] =
     useState<ReviewStatusValue | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState<boolean | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [hoveredAlignmentPairId, setHoveredAlignmentPairId] = useState<string | null>(null);
   const [pinnedAlignmentPairId, setPinnedAlignmentPairId] = useState<string | null>(null);
@@ -929,11 +932,15 @@ export function BilingualEvidenceView({
         </div>
       </div>
 
-      <ExportReportDrawer
-        detail={groupDetail}
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-      />
+      {exportOpen !== null && (
+        <Suspense fallback={null}>
+          <ExportReportDrawer
+            detail={groupDetail}
+            open={exportOpen}
+            onClose={() => setExportOpen(false)}
+          />
+        </Suspense>
+      )}
 
       <PageGuide
         open={guideOpen}
