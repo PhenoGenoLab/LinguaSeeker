@@ -454,7 +454,6 @@ class TestMinerURemoteParser:
             seed=None,
             extra_formats=None,
             timeout_ms=None,
-            proxy=None,
         )
 
     @pytest.mark.asyncio
@@ -491,7 +490,7 @@ class TestMinerURemoteParser:
         assert result.batch_id == "batch-1"
         assert result.is_terminal is True
         assert result.extract_result[0].full_zip_url == "https://example.com/result.zip"
-        poll.assert_awaited_once_with(batch_id="batch-1", token="test-token", timeout_ms=None, proxy=None)
+        poll.assert_awaited_once_with(batch_id="batch-1", token="test-token", timeout_ms=None)
 
     @pytest.mark.asyncio
     async def test_poll_batch_until_terminal_times_out(self, parser):

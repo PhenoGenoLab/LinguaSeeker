@@ -158,7 +158,6 @@ class MinerULocalBatchOptions(BaseModel):
     seed: str | None = None
     extra_formats: list[MinerUExtraFormat] | None = None
     timeout_ms: int | None = None
-    proxy: str | None = None
 
     @model_validator(mode="after")
     def _validate_callback_seed(self) -> MinerULocalBatchOptions:

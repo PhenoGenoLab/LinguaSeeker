@@ -12,6 +12,7 @@
 remote/
 ├── __init__.py    # 导出 MinerURemoteParser
 ├── parser.py      # MinerURemoteParser 实现（云 API + 批量上传）
+├── direct.py      # MinerU 调用期间的直连保护（清除进程代理变量）
 └── README.md
 ```
 
@@ -35,6 +36,12 @@ remote/
     2. 提交批量解析任务
     3. 轮询批量状态直到所有文件完成
     4. 返回每个文件的解析结果
+
+### direct.py — 直连保护
+
+- **`mineru_direct()`**：异步上下文管理器。MinerU 是境内服务（`mineru.net`、`mineru.oss-cn-shanghai.aliyuncs.com`），而 `rust_io.net` 的 MinerU 绑定每次调用都会读取进程级 `ALL_PROXY`/`HTTPS_PROXY`/`HTTP_PROXY` 且不识别 `NO_PROXY`。因此在**单次请求**期间移除这些变量并设置 `NO_PROXY=*`，结束后原样恢复。
+- 作用域为一个 HTTP 往返，按事件循环串行；其他出站客户端（LLM、文献检索）不受影响，继续按 `NetworkConfig` 路由。
+- 结果 zip 下载使用 `httpx.AsyncClient(trust_env=False)`，同样不读环境代理。
 
 ### 内部类型
 

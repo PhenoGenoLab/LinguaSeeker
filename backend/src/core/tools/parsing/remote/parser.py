@@ -29,6 +29,7 @@ from ..contracts import (
     pages_from_raw,
 )
 from ..exceptions import MinerUAPIError, MinerUTimeoutError
+from .direct import mineru_direct
 
 
 class _MinerUPageData(TypedDict):
@@ -139,22 +140,22 @@ class MinerURemoteParser(ParserStrategy):
             raise RuntimeError("net_io extension is required for MinerU batch parsing but is not installed")
 
         try:
-            response = await net_io.mineru_upload_local_files(
-                file_paths=file_paths,
-                token=self._api_token,
-                model_version=options.model_version,
-                enable_formula=options.enable_formula,
-                enable_table=options.enable_table,
-                language=options.language,
-                data_ids=options.data_ids,
-                is_ocr=options.is_ocr,
-                page_ranges=options.page_ranges,
-                callback=options.callback,
-                seed=options.seed,
-                extra_formats=options.extra_formats,
-                timeout_ms=options.timeout_ms,
-                proxy=options.proxy,
-            )
+            async with mineru_direct():
+                response = await net_io.mineru_upload_local_files(
+                    file_paths=file_paths,
+                    token=self._api_token,
+                    model_version=options.model_version,
+                    enable_formula=options.enable_formula,
+                    enable_table=options.enable_table,
+                    language=options.language,
+                    data_ids=options.data_ids,
+                    is_ocr=options.is_ocr,
+                    page_ranges=options.page_ranges,
+                    callback=options.callback,
+                    seed=options.seed,
+                    extra_formats=options.extra_formats,
+                    timeout_ms=options.timeout_ms,
+                )
         except Exception as e:
             raise MinerUAPIError(f"Failed to upload local files: {e}") from e
 
@@ -177,19 +178,18 @@ class MinerURemoteParser(ParserStrategy):
         batch_id: str,
         *,
         timeout_ms: int | None = None,
-        proxy: str | None = None,
     ) -> MinerUBatchStatus:
         """Fetch the current MinerU batch status once."""
         if net_io is None:
             raise RuntimeError("net_io extension is required but is not installed")
 
         try:
-            response = await net_io.mineru_batch_result(
-                batch_id=batch_id,
-                token=self._api_token,
-                timeout_ms=timeout_ms,
-                proxy=proxy,
-            )
+            async with mineru_direct():
+                response = await net_io.mineru_batch_result(
+                    batch_id=batch_id,
+                    token=self._api_token,
+                    timeout_ms=timeout_ms,
+                )
         except Exception as e:
             raise MinerUAPIError(f"Failed to get batch result: {e}") from e
 
@@ -201,11 +201,10 @@ class MinerURemoteParser(ParserStrategy):
         batch_id: str,
         *,
         timeout_ms: int | None = None,
-        proxy: str | None = None,
     ) -> MinerUBatchStatus:
         """Poll MinerU batch status until every file is done or failed."""
         for _attempt in range(self._max_poll_attempts):
-            status = await self.poll_batch_result(batch_id, timeout_ms=timeout_ms, proxy=proxy)
+            status = await self.poll_batch_result(batch_id, timeout_ms=timeout_ms)
             if status.is_terminal:
                 return status
             await asyncio.sleep(self._poll_interval)
@@ -223,7 +222,6 @@ class MinerURemoteParser(ParserStrategy):
         status = await self.poll_batch_until_terminal(
             upload.batch_id,
             timeout_ms=options.timeout_ms,
-            proxy=options.proxy,
         )
 
         parsed: dict[str, ParseResult] = {}
@@ -252,12 +250,13 @@ class MinerURemoteParser(ParserStrategy):
             raise RuntimeError("net_io extension is required but is not installed")
 
         try:
-            response = await net_io.mineru_create_task(
-                url=pdf_path,
-                token=self._api_token,
-                enable_formula=True,
-                enable_table=True,
-            )
+            async with mineru_direct():
+                response = await net_io.mineru_create_task(
+                    url=pdf_path,
+                    token=self._api_token,
+                    enable_formula=True,
+                    enable_table=True,
+                )
         except Exception as e:
             raise MinerUAPIError(f"Failed to create task: {e}") from e
 
@@ -279,10 +278,11 @@ class MinerURemoteParser(ParserStrategy):
 
         for _attempt in range(self._max_poll_attempts):
             try:
-                response = await net_io.mineru_get_result(
-                    task_id=task_id,
-                    token=self._api_token,
-                )
+                async with mineru_direct():
+                    response = await net_io.mineru_get_result(
+                        task_id=task_id,
+                        token=self._api_token,
+                    )
             except Exception as e:
                 raise MinerUAPIError(f"Failed to get result: {e}") from e
 
@@ -307,7 +307,9 @@ class MinerURemoteParser(ParserStrategy):
 
     async def _download_and_parse_zip(self, zip_url: str) -> _MinerURawResult:
         """Download zip file and extract parsed content."""
-        async with httpx.AsyncClient() as client:
+        # MinerU result archives live on Aliyun OSS (mainland China); never
+        # route them through an environment proxy.
+        async with httpx.AsyncClient(trust_env=False) as client:
             response = await client.get(zip_url, timeout=120.0)
             response.raise_for_status()
 
