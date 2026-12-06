@@ -58,7 +58,15 @@ docs/
 
 | 日期 | 标题 | 状态 |
 |------|------|------|
+| 2026-12-06 | [414 独立确认簇抽样框协议 R1](active/2026-12-06-confirmatory-frame-414-r1.md) | in-progress |
 | 2026-12-03 | [统一专家金标准与多语种证据验证 R1](active/2026-12-03-unified-expert-gold-standard-r1.md) | in-progress |
+| 2026-12-03 | [多语种双语可见性统计报告 R2](active/2026-12-03-paired-visibility-100-article-statistical-report-r2.md) | in-progress |
+| 2026-12-03 | [Paired-visibility local source ledger](active/2026-12-03-paired-visibility-local-source-ledger-module-guide-r1.md) | in-progress |
+| 2026-12-03 | [Paired-visibility source integrity and replacement queues](active/2026-12-03-paired-visibility-source-integrity-module-guide-r1.md) | in-progress |
+| 2026-12-02 | [ACMG 多语种研究方向调整 R2](active/2026-12-02-acmg-multilingual-research-direction-r2.md) | in-progress |
+| 2026-12-02 | [多语种双语证据可见性 100 篇审计 R1](active/2026-12-02-paired-visibility-100-article-audit-r1.md) | in-progress |
+| 2026-12-02 | [Paired Visibility Pre-screen Scripts](active/2026-12-02-paired-visibility-pre-screen-module-guide-r1.md) | in-progress |
+| 2026-11-30 | [Scope Review Credit-Recovery Manifest](active/2026-11-30-scope-credit-recovery/README.md) | in-progress |
 | 2026-07-04 | [Pipeline Path Exploration](active/2026-07-04-pipeline-path-exploration.md) | in-progress |
 | 2026-11-17 | [Pipeline 阶段 0–1 迁移实施记录](active/2026-11-17-pipeline-stage-0-1-migration.md) | in-progress |
 | 2026-11-18 | [Pipeline 阶段 2 迁移实施记录：AgentScope 运行时](active/2026-11-18-pipeline-stage-2-agentscope-runtime.md) | in-progress |
