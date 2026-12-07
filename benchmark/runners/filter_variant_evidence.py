@@ -368,6 +368,117 @@ def infer_title_from_filename(filename: str) -> str:
 # ═══════════════════════════════════════════════════════════════════
 
 
+def _run_tier2_variant_case(
+    tier2_candidates: List[Tuple[FilterResult, str, Path]],
+    report: FilterReport,
+    *,
+    concurrency: int = 5,
+) -> None:
+    """Classify borderline PDFs through the variant-case DORA MCP service."""
+    sys.path.insert(0, str(BACKEND_DIR))
+    from src.core.adapters.mcp.server import McpToolError
+    from src.core.adapters.mcp.variant_case import (
+        McpVariantCaseClient,
+        ScreeningRequest,
+    )
+    from src.core.config import get_config
+    from src.core.tools.acquisition.screening import detect_language, extract_text
+
+    cfg = get_config()
+    if not cfg.mcp.variant_case.enabled:
+        logger.warning("variant-case MCP is not enabled — treating borderline as keep")
+        for result, lang, _ in tier2_candidates:
+            result.action = "keep"
+            result.reason = "variant_case_unavailable_kept_by_default"
+            report.by_lang[lang]["kept"] = report.by_lang[lang].get("kept", 0) + 1
+            report.tier2_kept += 1
+            report.total_kept += 1
+            report.results.append(result)
+        return
+
+    rows = []
+    for index, (result, lang, pdf_path) in enumerate(tier2_candidates):
+        text = extract_text(
+            pdf_path,
+            max_pages=cfg.screening.max_pages,
+            max_chars=cfg.screening.max_chars,
+        )
+        rows.append(
+            (
+                index,
+                result,
+                lang,
+                ScreeningRequest(
+                    doc_id=str(index),
+                    title=infer_title_from_filename(pdf_path.name),
+                    text=text,
+                    language=detect_language(text, lang),
+                ),
+            )
+        )
+
+    logger.info(f"Tier 2: classifying {len(rows)} borderline papers via variant-case DORA")
+    client = McpVariantCaseClient(cfg)
+    batch_size = max(1, min(16, concurrency * 2))
+    decisions = {}
+    handled: set[int] = set()
+    for start in range(0, len(rows), batch_size):
+        chunk = rows[start : start + batch_size]
+        try:
+            batch = asyncio.run(client.classify([row[3] for row in chunk]))
+        except (McpToolError, OSError, ValueError) as exc:
+            logger.warning(f"  variant-case batch failed: {exc}")
+            for index, result, lang, _ in chunk:
+                handled.add(index)
+                result.action = "keep"
+                result.reason = f"variant_case_error_kept: {str(exc)[:80]}"
+                report.tier2_errors += 1
+                report.by_lang[lang]["errors"] = report.by_lang[lang].get("errors", 0) + 1
+                report.tier2_kept += 1
+                report.total_kept += 1
+                report.results.append(result)
+            continue
+        decisions.update({decision.doc_id: decision for decision in batch})
+        logger.info(f"  Tier 2 progress: {min(start + batch_size, len(rows))}/{len(rows)}")
+
+    for index, result, lang, _ in rows:
+        if index in handled:
+            continue
+        decision = decisions.get(str(index))
+        if decision is None:
+            result.action = "keep"
+            result.reason = "variant_case_missing_kept"
+            report.tier2_errors += 1
+            report.by_lang[lang]["errors"] = report.by_lang[lang].get("errors", 0) + 1
+            report.tier2_kept += 1
+            report.total_kept += 1
+        else:
+            result.llm_result = {
+                "case": decision.case.__dict__,
+                "variant": decision.variant.__dict__,
+                "final": decision.final,
+            }
+            if decision.case.decision == "case" and decision.variant.decision == "variant":
+                result.action = "keep"
+                result.reason = (
+                    f"variant_case_confirmed: case={decision.case.score:.3f} "
+                    f"variant={decision.variant.score:.3f}"
+                )
+                report.tier2_kept += 1
+                report.total_kept += 1
+                report.by_lang[lang]["kept"] = report.by_lang[lang].get("kept", 0) + 1
+            else:
+                result.action = "reject"
+                result.reason = (
+                    f"variant_case_rejected: case={decision.case.decision} "
+                    f"variant={decision.variant.decision}"
+                )
+                report.tier2_rejected += 1
+                report.total_rejected += 1
+                report.by_lang[lang]["rejected"] = report.by_lang[lang].get("rejected", 0) + 1
+        report.results.append(result)
+
+
 def process_all(
     input_pairs: List[Tuple[Path, str]],
     output_dir: Path,
@@ -377,6 +488,7 @@ def process_all(
     dry_run: bool = False,
     max_pages: int = 5,
     max_chars: int = 8000,
+    classifier: str = "variant_case",
 ) -> FilterReport:
     report = FilterReport(timestamp=datetime.now(timezone.utc).isoformat())
 
@@ -458,7 +570,9 @@ def process_all(
         f"borderline={len(tier2_candidates)}"
     )
 
-    if tier2_candidates and not keyword_only:
+    if tier2_candidates and not keyword_only and classifier == "variant_case":
+        _run_tier2_variant_case(tier2_candidates, report, concurrency=concurrency)
+    elif tier2_candidates and not keyword_only:
         model, base_url, api_key = _load_llm_config()
         if not model or not base_url:
             logger.warning("LLM config missing — treating borderline as keep")
@@ -627,9 +741,11 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR,
                         help="Output base dir for filtered/ and rejected/")
     parser.add_argument("--keyword-only", action="store_true",
-                        help="Skip LLM tier; keep borderline papers")
+                        help="Skip Tier 2; keep borderline papers")
+    parser.add_argument("--classifier", choices=("variant_case", "llm"), default="variant_case",
+                        help="Tier 2 classifier (default: variant_case MCP service)")
     parser.add_argument("--concurrency", type=int, default=5,
-                        help="LLM concurrency (default 5)")
+                        help="Classifier concurrency (default 5)")
     parser.add_argument("--dry-run", action="store_true",
                         help="Report only, don't move files")
     parser.add_argument("--lang", type=str, default=None,
@@ -668,6 +784,7 @@ def main() -> None:
         dry_run=args.dry_run,
         max_pages=args.max_pages,
         max_chars=args.max_chars,
+        classifier=args.classifier,
     )
     elapsed = time.time() - t0
 

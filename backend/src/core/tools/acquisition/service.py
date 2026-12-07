@@ -9,6 +9,7 @@ import time
 from loguru import logger
 
 from .contracts import (
+    AcquisitionAttempt,
     AcquisitionAudit,
     AcquisitionSource,
     DocumentAcquisitionRequest,
@@ -142,8 +143,14 @@ class DocumentAcquisitionService:
             raise ValueError("query is required for search action")
 
         from src.core.config import get_config
+        from src.core.tools.acquisition.screening import screening_enabled
 
         cfg = get_config()
+        screen = screening_enabled(cfg) and request.relevance_gate
+        # Keep the SDK type gate only when the caller constrained document types;
+        # the variant-case classifier replaces the topic-relevance gate.
+        sdk_gate = request.relevance_gate and (not screen or bool(request.literature_types))
+
         if cfg.mcp.literature.enabled is True:
             from src.core.adapters.mcp.literature import McpLiteratureClient
 
@@ -154,15 +161,29 @@ class DocumentAcquisitionService:
                 identifiers=request.identifiers,
                 limit=request.limit,
                 language=request.language,
-                relevance_gate=request.relevance_gate,
+                relevance_gate=sdk_gate,
                 literature_types=request.literature_types,
                 download_dir=request.download_path,
             )
+            downloads = [DocumentDownloadEntry(file_path=document.path) for document in mcp_result.documents]
+            warnings = list(mcp_result.warnings)
+            audit = AcquisitionAudit(route="mcp")
+            error_code = None
+            error = None
+            success = True
+            if screen and downloads:
+                downloads, warnings, audit, error_code, error = await self._screen_downloads(
+                    cfg, downloads, request.language, warnings, audit,
+                )
+                success = bool(downloads)
             return DocumentAcquisitionResult(
-                success=True,
+                success=success,
                 source=AcquisitionSource.ONLINE,
-                warnings=list(mcp_result.warnings),
-                downloads=[DocumentDownloadEntry(file_path=document.path) for document in mcp_result.documents],
+                warnings=warnings,
+                error=error,
+                error_code=error_code,
+                downloads=downloads,
+                audit=audit,
             )
 
         from lit_acquisition import (
@@ -184,7 +205,7 @@ class DocumentAcquisitionService:
             "language": request.language,
             "prefer": request.prefer,
             "api_provider": request.api_provider,
-            "relevance_gate": request.relevance_gate,
+            "relevance_gate": sdk_gate,
             "timeout": phase_timeout,
         }
         if request.literature_types:
@@ -219,11 +240,19 @@ class DocumentAcquisitionService:
         )
         warnings_list = result.get("warnings", [])
         success = result.get("success", False)
+        error_code = None
         # OnlineAcquisitionResponse carries failure reasons in ``warnings``
         # and has no ``error`` field, so ``result.get("error")`` is always
         # None. Surface the warnings as a concrete error so upstream layers
         # (Phase 1 adapter) don't report "Acquisition failed: None".
         error = result.get("error")
+
+        if screen and downloads:
+            downloads, warnings_list, audit, error_code, error = await self._screen_downloads(
+                cfg, downloads, request.language, warnings_list, audit,
+            )
+            success = bool(downloads)
+
         if not success and not error:
             error = "; ".join(warnings_list) if warnings_list else "No candidates or downloads returned by any provider"
 
@@ -232,8 +261,70 @@ class DocumentAcquisitionService:
             source=AcquisitionSource.ONLINE,
             warnings=warnings_list,
             error=error,
+            error_code=error_code,
             items=result.get("items", []),
             downloads=downloads,
             audit=audit,
             route=result.get("route"),
         )
+
+    async def _screen_downloads(
+        self,
+        cfg,
+        downloads: list[DocumentDownloadEntry],
+        language: str | None,
+        warnings: list[str],
+        audit: AcquisitionAudit,
+    ) -> tuple[list[DocumentDownloadEntry], list[str], AcquisitionAudit, str | None, str | None]:
+        """Keep only downloads accepted by every configured classifier head."""
+        from pathlib import Path
+
+        from src.core.tools.acquisition.screening import (
+            ScreeningInput,
+            screen_documents,
+            screening_detail,
+        )
+
+        if not downloads:
+            return downloads, warnings, audit, None, None
+
+        indexed: list[tuple[str, DocumentDownloadEntry]] = []
+        inputs: list[ScreeningInput] = []
+        for index, entry in enumerate(downloads):
+            if not entry.file_path:
+                continue
+            doc_id = str(index)
+            indexed.append((doc_id, entry))
+            inputs.append(
+                ScreeningInput(
+                    doc_id=doc_id,
+                    path=entry.file_path,
+                    title=Path(entry.file_path).stem,
+                    language=language or "",
+                )
+            )
+
+        batch = await screen_documents(cfg, inputs)
+        warnings.extend(batch.warnings)
+        if batch.error:
+            warnings.append(f"screening_unavailable: {batch.error}")
+            return downloads, warnings, audit, None, None
+
+        kept: list[DocumentDownloadEntry] = []
+        decisions = batch.decisions
+        for doc_id, entry in indexed:
+            decision = decisions.get(doc_id)
+            accepted = doc_id in batch.accepted
+            audit.attempts.append(
+                AcquisitionAttempt(
+                    provider="variant_case",
+                    stage="relevance",
+                    outcome="accepted" if accepted else "rejected",
+                    detail=screening_detail(decision) if decision else None,
+                )
+            )
+            if accepted:
+                kept.append(entry)
+        if not kept:
+            return kept, warnings, audit, "screening_rejected", "No document passed variant-case screening."
+        return kept, warnings, audit, None, None

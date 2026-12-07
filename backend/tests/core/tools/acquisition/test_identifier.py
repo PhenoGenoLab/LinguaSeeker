@@ -22,6 +22,12 @@ def _response(*items, success=True):
 
 
 @pytest.fixture(autouse=True)
+def no_variant_case_screening(monkeypatch):
+    """Keep identifier identity/fallback tests independent of the dev config."""
+    monkeypatch.setattr("src.core.tools.acquisition.screening.screening_enabled", lambda cfg: False)
+
+
+@pytest.fixture(autouse=True)
 def no_unpaywall(monkeypatch):
     monkeypatch.setattr(module, "get_config", lambda: SimpleNamespace(unpaywall=SimpleNamespace(email="")))
     monkeypatch.setattr(module, "pmc_archive_pdf", AsyncMock(return_value=None))

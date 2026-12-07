@@ -80,4 +80,18 @@ mcp_hpocr:
   tool: "annotate"
   timeout: 60.0
 
+# ── Variant-case DORA screening (Development) ────────────────────────────
+# Start deploy/variant-case-mcp first, then set both flags to true.
+mcp_variant_case:
+  enabled: true
+  transport: "streamable_http"
+  url: "http://127.0.0.1:8010/mcp"
+  tool: "classify_documents"
+  timeout: 120.0
+
+screening:
+  enabled: true
+  require_case: true
+  require_variant: true
+
 # ── Inference Service Settings ────────────────────────────────────────────

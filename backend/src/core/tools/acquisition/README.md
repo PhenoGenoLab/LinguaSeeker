@@ -4,7 +4,7 @@
 
 ## 概述
 
-`DocumentAcquisitionService.acquire(request)` 统一处理本地上传、标识符获取和主题检索。本地文件继续验证、哈希和存储；主题检索沿用 `lit-acquisition` 的查询、下载与相关性判断。明确 PMID、PMCID 或 DOI 时，不把编号送给搜索词翻译模型。
+`DocumentAcquisitionService.acquire(request)` 统一处理本地上传、标识符获取和主题检索。本地文件继续验证、哈希和存储；主题检索沿用 `lit-acquisition` 的查询与下载。启用 variant-case 筛选后，下载的 PDF 由 `lanshi/variant-case-dora` MCP 分类器判定，替代 SDK 的 LLM 相关性门。明确 PMID、PMCID 或 DOI 时，不把编号送给搜索词翻译模型。
 
 ## 结构
 
@@ -15,6 +15,7 @@ document_acquisition/
 ├── service.py           # DocumentAcquisitionService 门面
 ├── core.py              # 标识符归一化、候选投影与 PDF 身份校验
 ├── identifier.py        # 精确查询、全文来源回退和审计记录
+├── screening.py         # variant-case MCP 分类器筛选与失败保留策略
 ├── README.md
 └── local_upload/        # 本地文件上传子模块
     ├── contracts.py     # LocalUploadedFile、LocalStoredFile、LocalUploadResult
@@ -40,7 +41,9 @@ document_acquisition/
   - 本地上传：委托 `local_upload` 模块，支持去重（SHA-256）
   - 明确标识符：Europe PMC 先查，按标识符类型备选 PubMed、PMC 或 Crossref。仅采信回传相同标识符的元数据；PDF 需通过首页或标题元数据的题名校验。
   - 同一文献依次尝试 PMC 开放归档、开放获取链接、PMC 网页镜像和出版方；在任务时限内回退，暂时性下载故障最多额外重试一次。扫描版等无法确认身份的 PDF 不进入证据提取。显式文献类型限制仍独立执行。
-  - 主题检索：自由文本且语言为 `auto` 时仍走 SDK 多语种检索。逐份相关性理由由 SDK 控制，当前主题审计仅保留 SDK 返回的候选清单。
+  - 主题检索：自由文本且语言为 `auto` 时仍走 SDK 多语种检索。启用 `screening.enabled` 与 `mcp.variant_case.enabled` 后，下载结果交给 variant-case MCP 分类器，按 `case` / `variant` 两个头共同判定；未通过的文件不进入结果，审计记录 `provider="variant_case"`、`stage="relevance"` 和校准分数。
+  - 分类器不可用时保留文档并附 `screening_unavailable` 警告；文本层为空的扫描件也保留并附 `screening_text_unavailable`，避免服务故障静默缩小证据集。
+  - 显式 `literature_types` 仍走 SDK 类型门，因为 variant-case 只回答病例报告与具体变异两个问题。
   - 运行级审计在成功和失败时均写入 `pipeline_run_states.state_json.acquisition_audit`；用户可在该运行的 `/api/v1/pipeline/runs/{id}/observability` 查看候选、取得全文的尝试与拒绝原因。独立 `/api/v1/pipeline/acquire` 返回审计，但不创建运行或持久化状态。
 
 ## 数据流
@@ -53,7 +56,9 @@ DocumentAcquisitionService.acquire()
         │           → validate → SHA-256 → store → LocalStoredFile
         │
         └── ONLINE ┬─ 明确标识符 → 精确解析 → 下载并校验 PDF 身份
-                   └─ 主题 → lit-acquisition 检索与过滤
+                   └─ 主题 → lit-acquisition 检索与下载
+                              ↓
+                   screening.py → variant-case MCP (case ∧ variant)
         ↓
 DocumentAcquisitionResult
 ```

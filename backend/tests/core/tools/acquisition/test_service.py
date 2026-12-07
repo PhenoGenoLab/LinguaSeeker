@@ -361,3 +361,103 @@ class TestDocumentAcquisitionService:
         assert result.success is False
         assert result.error is not None
         assert result.error  # non-empty string
+
+
+class TestLiteratureScreening:
+    """Variant-case screening replaces the SDK relevance gate."""
+
+    @pytest.mark.asyncio
+    async def test_screening_filters_downloads_and_disables_sdk_gate(self, tmp_path, monkeypatch):
+        import pymupdf
+
+        from src.core.adapters.mcp.variant_case import DocumentScreening, HeadVerdict
+        from src.core.config import Settings
+        from src.core.tools.acquisition.screening import McpVariantCaseClient
+
+        settings = Settings(mcp_variant_case_enabled=True, screening_enabled=True)
+        monkeypatch.setattr("src.core.config.get_config", lambda: settings)
+
+        paths = []
+        for name in ("keep", "drop"):
+            path = tmp_path / f"{name}.pdf"
+            with pymupdf.open() as doc:
+                doc.new_page().insert_text((40, 60), f"{name} MECP2 c.502C>T", fontsize=9)
+                doc.save(path)
+            paths.append(str(path))
+
+        workflow = AsyncMock(return_value={
+            "success": True,
+            "items": [],
+            "downloads": [{"file_path": path} for path in paths],
+            "warnings": [],
+            "route": None,
+        })
+        monkeypatch.setattr("lit_acquisition.online_acquisition_workflow", workflow)
+        monkeypatch.setattr(
+            McpVariantCaseClient,
+            "classify",
+            AsyncMock(return_value=(
+                DocumentScreening(
+                    doc_id="0",
+                    case=HeadVerdict(0.95, "case", 0.877),
+                    variant=HeadVerdict(0.90, "variant", 0.687),
+                ),
+                DocumentScreening(
+                    doc_id="1",
+                    case=HeadVerdict(0.95, "case", 0.877),
+                    variant=HeadVerdict(0.10, "no_variant", 0.687),
+                ),
+            )),
+        )
+
+        result = await DocumentAcquisitionService().acquire(DocumentAcquisitionRequest(
+            source=AcquisitionSource.ONLINE,
+            action="download",
+            query="MECP2 Rett syndrome",
+            language="en",
+        ))
+
+        assert [entry.file_path for entry in result.downloads] == [paths[0]]
+        assert result.success is True
+        assert result.audit is not None
+        assert [attempt.outcome for attempt in result.audit.attempts if attempt.provider == "variant_case"] == [
+            "accepted", "rejected",
+        ]
+        payload = workflow.await_args.args[0]
+        assert payload["relevance_gate"] is False
+
+    @pytest.mark.asyncio
+    async def test_all_rejected_returns_screening_error(self, tmp_path, monkeypatch):
+        import pymupdf
+
+        from src.core.adapters.mcp.variant_case import DocumentScreening, HeadVerdict
+        from src.core.config import Settings
+        from src.core.tools.acquisition.screening import McpVariantCaseClient
+
+        settings = Settings(mcp_variant_case_enabled=True, screening_enabled=True)
+        monkeypatch.setattr("src.core.config.get_config", lambda: settings)
+        path = tmp_path / "only.pdf"
+        with pymupdf.open() as doc:
+            doc.new_page().insert_text((40, 60), "MECP2 review article", fontsize=9)
+            doc.save(path)
+
+        monkeypatch.setattr("lit_acquisition.online_acquisition_workflow", AsyncMock(return_value={
+            "success": True, "items": [], "downloads": [{"file_path": str(path)}], "warnings": [],
+        }))
+        monkeypatch.setattr(
+            McpVariantCaseClient,
+            "classify",
+            AsyncMock(return_value=(DocumentScreening(
+                doc_id="0",
+                case=HeadVerdict(0.10, "non-case", 0.877),
+                variant=HeadVerdict(0.10, "no_variant", 0.687),
+            ),)),
+        )
+
+        result = await DocumentAcquisitionService().acquire(DocumentAcquisitionRequest(
+            source=AcquisitionSource.ONLINE, action="download", query="MECP2", language="en",
+        ))
+
+        assert result.downloads == []
+        assert result.success is False
+        assert result.error_code == "screening_rejected"

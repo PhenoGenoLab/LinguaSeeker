@@ -335,11 +335,27 @@ class McpServerConfig(BaseModel):
 
 
 class McpConfig(BaseModel):
-    """External MCP servers (literature acquisition, MinerU parsing, HPO)."""
+    """External MCP servers (literature acquisition, MinerU parsing, HPO, screening)."""
 
     literature: McpServerConfig = Field(default_factory=McpServerConfig)
     mineru: McpServerConfig = Field(default_factory=McpServerConfig)
     hpocr: McpServerConfig = Field(default_factory=McpServerConfig)
+    variant_case: McpServerConfig = Field(default_factory=McpServerConfig)
+
+
+class ScreeningConfig(BaseModel):
+    """Literature screening through the variant-case DORA classifier.
+
+    A document is accepted only when every required head is positive: the
+    ``case`` head (case report / case series) and the ``variant`` head
+    (reports a concrete genetic variant).
+    """
+
+    enabled: bool = False
+    require_case: bool = True
+    require_variant: bool = True
+    max_pages: int = 8
+    max_chars: int = 12000
 
 
 # ── Root settings ────────────────────────────────────────────────────────
@@ -578,6 +594,19 @@ class Settings(BaseSettings):
     mcp_hpocr_tool: str = "annotate"
     mcp_hpocr_timeout: float = 60.0
 
+    mcp_variant_case_enabled: bool = False
+    mcp_variant_case_transport: str = "streamable_http"
+    mcp_variant_case_url: str = ""
+    mcp_variant_case_command: str = ""
+    mcp_variant_case_tool: str = "classify_documents"
+    mcp_variant_case_timeout: float = 120.0
+
+    screening_enabled: bool = False
+    screening_require_case: bool = True
+    screening_require_variant: bool = True
+    screening_max_pages: int = 8
+    screening_max_chars: int = 12000
+
     # ── Nested domain models (populated by validator) ────────────────────
 
     llm: LLMConfig = Field(default_factory=LLMConfig, exclude=True)
@@ -595,6 +624,7 @@ class Settings(BaseSettings):
     web_search: WebSearchConfig = Field(default_factory=WebSearchConfig, exclude=True)
     network: NetworkConfig = Field(default_factory=NetworkConfig, exclude=True)
     mcp: McpConfig = Field(default_factory=McpConfig, exclude=True)
+    screening: ScreeningConfig = Field(default_factory=ScreeningConfig, exclude=True)
     logging: LoggingConfig = Field(default_factory=LoggingConfig, exclude=True)
 
     # ── Build nested models from flat fields ─────────────────────────────
@@ -771,6 +801,21 @@ class Settings(BaseSettings):
                 tool=self.mcp_hpocr_tool,
                 timeout=self.mcp_hpocr_timeout,
             ),
+            variant_case=McpServerConfig(
+                enabled=self.mcp_variant_case_enabled,
+                transport=self.mcp_variant_case_transport,
+                url=self.mcp_variant_case_url,
+                command=self.mcp_variant_case_command,
+                tool=self.mcp_variant_case_tool,
+                timeout=self.mcp_variant_case_timeout,
+            ),
+        )
+        self.screening = ScreeningConfig(
+            enabled=self.screening_enabled,
+            require_case=self.screening_require_case,
+            require_variant=self.screening_require_variant,
+            max_pages=self.screening_max_pages,
+            max_chars=self.screening_max_chars,
         )
 
         _validate_llm_budget(

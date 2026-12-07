@@ -182,6 +182,45 @@ async def _download(
             attempt.outcome = "identity_unverified"
             return None
         attempt.outcome = "identity_verified"
+
+        from src.core.config import get_config as get_backend_config
+        from src.core.tools.acquisition.screening import (
+            ScreeningInput,
+            screen_documents,
+            screening_detail,
+            screening_enabled,
+        )
+
+        cfg = get_backend_config()
+        if request.relevance_gate and screening_enabled(cfg):
+            screening_attempt = AcquisitionAttempt(
+                provider="variant_case", stage="relevance", requested=candidate.requested, outcome="timeout",
+                source_url=attempt.source_url,
+            )
+            audit.attempts.append(screening_attempt)
+            batch = await screen_documents(
+                cfg,
+                [
+                    ScreeningInput(
+                        doc_id="0",
+                        path=path,
+                        title=candidate.title or "",
+                        language=request.language or "",
+                    )
+                ],
+            )
+            decision = batch.decisions.get("0")
+            if batch.error:
+                screening_attempt.outcome = "screening_unavailable"
+                screening_attempt.detail = batch.error[:200]
+            elif "0" not in batch.accepted:
+                screening_attempt.outcome = "rejected"
+                screening_attempt.detail = screening_detail(decision) if decision else None
+                return None
+            else:
+                screening_attempt.outcome = "accepted"
+                screening_attempt.detail = screening_detail(decision) if decision else None
+
         if request.literature_types:
             # A user's explicit document-type constraint is separate from paper identity.
             gate = AcquisitionAttempt(
@@ -262,7 +301,10 @@ async def acquire_identifiers(
         result.warnings.append("The identifier acquisition time budget was exhausted.")
     result.success = bool(result.items if request.action == "search" else result.downloads)
     if not result.success:
-        if any(attempt.stage == "relevance" for attempt in audit.attempts):
+        if any(attempt.provider == "variant_case" and attempt.outcome == "rejected" for attempt in audit.attempts):
+            result.error_code = "screening_rejected"
+            result.error = "The article did not pass variant-case screening."
+        elif any(attempt.stage == "relevance" for attempt in audit.attempts):
             result.error_code = "literature_type_unverified"
             result.error = "The requested literature type could not be confirmed."
         elif result.items and any(

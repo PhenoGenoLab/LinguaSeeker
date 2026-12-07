@@ -1,0 +1,24 @@
+services:
+  variant-case-mcp:
+    build:
+      context: .
+      args:
+        # CPU by default; use https://download.pytorch.org/whl/cu124 for CUDA.
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cpu}
+    image: ${VARIANT_CASE_IMAGE:-lingua-seeker/variant-case-mcp:1.0.0}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8010:8010"
+    environment:
+      MCP_HOST: "0.0.0.0"
+      MCP_PORT: "8010"
+      VARIANT_CASE_DEVICE: ${VARIANT_CASE_DEVICE:-auto}
+      VARIANT_CASE_MODEL_ID: ${VARIANT_CASE_MODEL_ID:-lanshi/variant-case-dora}
+      VARIANT_CASE_MODEL_REVISION: ${VARIANT_CASE_MODEL_REVISION:-main}
+      VARIANT_CASE_MODEL_DIR: ${VARIANT_CASE_MODEL_DIR:-}
+      HF_HOME: /models/hf
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - ${HF_CACHE:-./hf-cache}:/models/hf
+    shm_size: "2gb"

@@ -180,6 +180,26 @@ mcp_hpocr:
   tool: "annotate"
   timeout: 60.0
 
+# Literature screening through lanshi/variant-case-dora (PubMedBERT + DoRA).
+# The model runs as a separate container exposing an MCP tool that classifies
+# documents on two heads: case (case report/series) and variant (concrete
+# genetic variant). A document is kept only when every required head is
+# positive.
+mcp_variant_case:
+  enabled: false
+  transport: "streamable_http"
+  url: ""
+  command: ""
+  tool: "classify_documents"
+  timeout: 120.0
+
+screening:
+  enabled: false
+  require_case: true
+  require_variant: true
+  max_pages: 8
+  max_chars: 12000
+
 # ── Inference Service Auth ─────────────────────────────────────────────
 # inference_api_key: shared secret for authenticating with embedding/rerank containers.
 # Empty = no auth (services accept all requests).
