@@ -124,26 +124,31 @@ async def test_workflow_run_async_default_uses_primary_broad_extraction() -> Non
 
 
 @pytest.mark.asyncio
-async def test_workflow_run_async_is_faster_than_sequential() -> None:
-    """run_async with multi-chunk should be faster than sequential run."""
-    import time
+async def test_workflow_run_async_overlaps_chunk_calls() -> None:
+    """run_async fans chunks out concurrently instead of awaiting them one by one."""
     import asyncio
 
     mock_provider = MagicMock()
+    in_flight = 0
+    peak = 0
 
     async def _slow(**kwargs):  # noqa: ANN003
-        await asyncio.sleep(0.05)
-        response = _legacy_stage_response(kwargs["stage"])
-        if isinstance(response, DocumentEvidenceMap):
-            return DocumentEvidenceMap(relevant=True, disease_terms=["d"])
-        return response
+        nonlocal in_flight, peak
+        in_flight += 1
+        peak = max(peak, in_flight)
+        try:
+            await asyncio.sleep(0.05)
+            response = _legacy_stage_response(kwargs["stage"])
+            if isinstance(response, DocumentEvidenceMap):
+                return DocumentEvidenceMap(relevant=True, disease_terms=["d"])
+            return response
+        finally:
+            in_flight -= 1
 
     mock_provider.ainvoke_structured = AsyncMock(side_effect=_slow)
 
     workflow = EvidenceExtractionWorkflow(provider=mock_provider, extraction_mode="catalog")
-    doc = _make_document()
 
-    # Patch build_text_prompt_chunks to return 3 chunks
     from unittest.mock import patch
 
     chunks = [
@@ -156,12 +161,9 @@ async def test_workflow_run_async_is_faster_than_sequential() -> None:
         "src.pipeline.skills.extraction.stages.evidence_map.build_text_prompt_chunks",
         return_value=chunks,
     ):
-        start = time.monotonic()
-        state = await workflow.run_async(doc)
-        elapsed = time.monotonic() - start
+        state = await workflow.run_async(_make_document())
 
-    # 3 chunks × 50ms concurrent ≈ 50-80ms for relevance_scan alone.
-    # Full pipeline adds catalog_extraction + special_evidence (1 call each) ≈ +100ms.
-    # Sequential would be ~350ms+; concurrent should be under 250ms.
-    assert elapsed < 0.25
+    # Overlap, not wall-clock: a busy machine slows both paths equally, but only
+    # the concurrent one can have more than one call in flight.
+    assert peak > 1
     assert state.status == EvidenceExtractionStatus.NOT_RELEVANT or state.evidence_map is not None

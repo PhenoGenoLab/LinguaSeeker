@@ -38,7 +38,7 @@ from src.core.tools.translation.translate.language_detector import detect_langua
 from src.pipeline.skills.extraction.service import SourceFactChainService
 from src.core.shared.tools.fact_chain.contracts import ChainRun, sha256_text
 from src.core.tools.extraction.projection import project_dual_result
-from src.pipeline.skills.runtime.llm import ProviderError
+from src.pipeline.runtime.llm import ProviderError
 
 _RETRYABLE_ERRORS = build_retryable_errors() + (ProviderError,)
 

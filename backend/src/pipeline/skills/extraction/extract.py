@@ -1,8 +1,7 @@
 """Phase 3 extract skill: bounded AgentScope agent behind the provider protocol.
 
-The runner still owns retries, budget accounting and stage events.  This module
-only turns one extract call into a structured AgentScope reply and, in shadow
-mode, compares it with the legacy provider without changing the output.
+The fact-chain SOP owns stage order, retries, budget and events. This module
+turns one extract call into a structured AgentScope reply.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.core.shared.contracts.skill_io import SkillError, SkillFailureKind, SkillRequest, SkillResult
 from src.pipeline.skills.extraction.prompts import EXTRACT_PROMPT, EXTRACT_PROMPT_VERSION
-from src.pipeline.skills.runtime.llm import Provider
+from src.pipeline.runtime.llm import ProviderError
 from src.core.shared.tools.fact_chain.contracts import ChainContractError, canonical_json
 from src.core.shared.tools.fact_chain.core import is_atomic, locate_quote, validate_reply_schema
 
@@ -102,18 +101,29 @@ class ExtractSkill:
         if self._agent_factory is not None:
             return self._agent_factory(window_text)
         from agentscope.agent import Agent
-        from agentscope.tool import FunctionTool, Toolkit
+        from agentscope.tool import Toolkit
 
         if self._model is None:
-            from src.pipeline.skills.runtime.agentscope_llm import build_chat_model
+            from src.pipeline.runtime.agentscope_llm import build_chat_model
 
             self._model = build_chat_model(self._cfg, tier=self._tier)
-        tools = [FunctionTool(fn) for fn in window_tools(window_text)]
+        from src.pipeline.runtime.skill_card import skill_dir
+        from src.pipeline.runtime.stage_agent import allowed_tool, bounded_react_config, unattended_state
+
+        tools = [
+            allowed_tool(fn, "read-only window helper; always allowed in this pipeline")
+            for fn in window_tools(window_text)
+        ]
         return Agent(
             name=self.name,
             system_prompt=self._system_prompt({"window_text": window_text}),
             model=self._model,
-            toolkit=Toolkit(tools=tools),
+            react_config=bounded_react_config(),
+            state=unattended_state(),
+            toolkit=Toolkit(
+                tools=tools,
+                skills_or_loaders=[str(skill_dir(__file__, "extract_skill"))],
+            ),
         )
 
     def call(self, request: SkillRequest) -> SkillResult:
@@ -130,22 +140,11 @@ class ExtractSkill:
 
         started = time.perf_counter()
         try:
-            from src.pipeline.skills.runtime.agent import run_reply_sync
+            from src.pipeline.runtime.agent import load_structured, run_reply_sync
 
             agent = self._build_agent(window_text)
             message = run_reply_sync(agent, request.payload, ExtractReply)
-            structured = getattr(message, "structured_output", None)
-            if not isinstance(structured, dict):
-                text = message.get_text_content() if hasattr(message, "get_text_content") else str(message.content)
-                start = text.find("{")
-                if start < 0:
-                    raise SkillError("extract: agent returned no structured output")
-                try:
-                    structured, _ = json.JSONDecoder().raw_decode(text[start:])
-                except json.JSONDecodeError as exc:
-                    raise SkillError(f"extract: structured output is not JSON: {exc}") from exc
-            reply = ExtractReply.model_validate(structured)
-            data = reply.model_dump()
+            data = load_structured(message, ExtractReply)
             validate_reply_schema(data, "extract")
         except SkillError:
             raise
@@ -160,7 +159,7 @@ class ExtractSkill:
         )
 
     def invoke(self, *, stage: str, model_id: str, prompt: str, payload: str) -> str:
-        """Provider-protocol adapter so the runner needs no agent-specific code."""
+        """Provider-protocol adapter. Skill failures are provider failures the runner retries."""
         request = SkillRequest(
             stage=stage,
             model_id=model_id,
@@ -168,7 +167,10 @@ class ExtractSkill:
             prompt=prompt,
             payload=payload,
         )
-        result = self.call(request)
+        try:
+            result = self.call(request)
+        except SkillError as exc:
+            raise ProviderError(str(exc)) from exc
         logger.debug(
             "fact chain extract agent ok: model={}, prompt_version={}, latency_ms={}",
             model_id,
@@ -185,39 +187,31 @@ def _payload_window(payload: str) -> str:
         return ""
 
 
-
-
-
-
-
-
 class ExtractInvoker(Protocol):
     """The one method the router needs from an extract skill."""
 
     def invoke(self, *, stage: str, model_id: str, prompt: str, payload: str) -> str: ...
 
 
+class StageAgentProvider:
+    """Route extract, verify and translate to their AgentScope skills."""
 
-
-
-class ExtractAgentProvider:
-    """Route the extract stage to the AgentScope skill; other stages use chat models."""
-
-    def __init__(self, *, chat: Provider, extract: ExtractInvoker) -> None:
-        self._chat = chat
-        self._extract = extract
+    def __init__(self, skills: dict[str, ExtractInvoker]) -> None:
+        self._skills = skills
 
     def invoke(self, *, stage: str, model_id: str, prompt: str, payload: str) -> str:
-        if stage == "extract":
-            return self._extract.invoke(stage=stage, model_id=model_id, prompt=prompt, payload=payload)
-        return self._chat.invoke(stage=stage, model_id=model_id, prompt=prompt, payload=payload)
+        try:
+            skill = self._skills[stage]
+        except KeyError as exc:
+            raise ProviderError(f"no AgentScope skill for stage {stage}") from exc
+        return skill.invoke(stage=stage, model_id=model_id, prompt=prompt, payload=payload)
 
 
 __all__ = [
-    "ExtractAgentProvider",
     "ExtractInvoker",
     "ExtractReply",
     "ExtractSkill",
     "ExtractedFact",
+    "StageAgentProvider",
     "window_tools",
 ]

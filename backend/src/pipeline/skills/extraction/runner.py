@@ -2,9 +2,9 @@
 
 Stages, in order and over the full document: extract (per source window) ->
 verify (per window, against the same window) -> translate (presentation fields
-only; English-source documents take the passthrough path). The runner only
-connects stages and passes typed state; business rules live in ``core`` and
-model access goes through the ``Provider`` protocol.
+only; English-source documents take the passthrough path). Stage order is an
+AgentScope SOP. The runner passes typed state; business rules live in ``core``
+and model access goes through the ``Provider`` protocol.
 """
 
 from __future__ import annotations
@@ -46,11 +46,12 @@ from src.pipeline.skills.extraction.prompts import (
     VERIFY_PROMPT_VERSION,
     current_prompt_versions,
 )
-from src.pipeline.skills.runtime.llm import Provider, ProviderError
+from src.pipeline.runtime.llm import Provider, ProviderError
+from src.pipeline.runtime.stage_sop import StageAbort
 from src.pipeline.skills.translation.stage import TranslationStage
 
 
-class BudgetExhausted(Exception):
+class BudgetExhausted(StageAbort):
     """``max_provider_calls`` reached; the run stops with an explicit event."""
 
     def __init__(self, message: str, run: ChainRun) -> None:
@@ -88,22 +89,49 @@ class ChainRunner(TranslationStage):
 
         windows = list(chunk_document(document.text, self.config.window_chars, self.config.window_overlap))
         self._plan_windows(run, windows)
-        for stage, action in (
-            (StageName.EXTRACT, self._extract),
-            (StageName.VERIFY, self._verify),
-            (StageName.TRANSLATE, self._translate),
-        ):
-            for window in windows:
-                record = self._stage_record(run, window, stage)
-                try:
-                    outcome, detail = action(document, window, run)
-                except BudgetExhausted:
-                    record.outcome = StageOutcome.FAILURE
-                    record.detail = f"budget exhausted during {stage.value}"
-                    raise
-                record.outcome = outcome
-                record.detail = detail
+        from src.pipeline.runtime.agent import run_coroutine_sync
+        from src.pipeline.runtime.stage_sop import CallStep, run_sop
+
+        steps = [
+            CallStep(
+                stage.value,
+                f"Run {stage.value} on every source window.",
+                lambda stage=stage, action=action: self._run_stage(document, windows, run, stage, action),
+            )
+            for stage, action in (
+                (StageName.EXTRACT, self._extract),
+                (StageName.VERIFY, self._verify),
+                (StageName.TRANSLATE, self._translate),
+            )
+        ]
+        run_coroutine_sync(
+            lambda: run_sop(
+                steps,
+                name="source_fact_chain",
+                description="Extract, verify, then translate presentation fields.",
+                content=document.document_id,
+            )
+        )
         return run
+
+    def _run_stage(
+        self,
+        document: SourceDocument,
+        windows: list[DocumentWindow],
+        run: ChainRun,
+        stage: StageName,
+        action: Any,
+    ) -> None:
+        for window in windows:
+            record = self._stage_record(run, window, stage)
+            try:
+                outcome, detail = action(document, window, run)
+            except BudgetExhausted as exc:
+                record.outcome = StageOutcome.FAILURE
+                record.detail = f"budget exhausted during {stage.value}"
+                raise exc
+            record.outcome = outcome
+            record.detail = detail
 
     # -- planning -----------------------------------------------------------
 
@@ -251,12 +279,6 @@ class ChainRunner(TranslationStage):
                 prompt_version=VERIFY_PROMPT_VERSION,
             )
         )
-
-    
-
-    
-
-    
 
     # -- provider boundary --------------------------------------------------
 

@@ -9,8 +9,8 @@ from src.core.tools.translation.contracts import TranslationResult
 from src.pipeline.skills.translation.api import TranslationService
 
 _ASYNC_HELPER = "src.pipeline.skills.translation.translate.providers.ainvoke_model_text"
-_SYNC_HELPER = "src.pipeline.skills.runtime.llm.invoke_model_text"
-_MODEL_FACTORY = "src.pipeline.skills.runtime.agentscope_llm.create_chat_model"
+_SYNC_HELPER = "src.pipeline.runtime.llm.invoke_model_text"
+_MODEL_FACTORY = "src.pipeline.runtime.agentscope_llm.create_chat_model"
 
 
 @pytest.fixture

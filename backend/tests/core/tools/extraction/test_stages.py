@@ -61,7 +61,6 @@ def test_evidence_map_stage_calls_fast_tier():
     provider.invoke_structured.assert_called_once()
     call_kwargs = provider.invoke_structured.call_args
     assert call_kwargs.kwargs["tier"] == EvidenceModelTier.FAST
-    assert call_kwargs.kwargs["response_method"] == "json_mode"
 
 
 def test_catalog_extraction_stage_calls_strong_tier():
@@ -173,7 +172,6 @@ def test_special_evidence_stage_calls_strong_tier():
     assert result == []
     call_kwargs = provider.invoke_structured.call_args
     assert call_kwargs.kwargs["tier"] == EvidenceModelTier.STRONG
-    assert call_kwargs.kwargs["response_method"] == "json_mode"
     assert "[Block 0 | table | page 1 | caption: Table 1. Variants]" in call_kwargs.kwargs["prompt"]
 
 

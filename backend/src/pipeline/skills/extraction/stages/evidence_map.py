@@ -6,7 +6,12 @@ import asyncio
 
 from loguru import logger
 
-from src.core.tools.extraction.domain.channel_contracts import DocumentChannelClassification, RelevanceScanResult, merge_channel_classifications, parse_channel_classification
+from src.core.tools.extraction.domain.channel_contracts import (
+    DocumentChannelClassification,
+    RelevanceScanResult,
+    merge_channel_classifications,
+    parse_channel_classification,
+)
 from src.pipeline.skills.extraction.infrastructure.chunking import (
     DEFAULT_INPUT_BUDGET_TOKENS,
     build_text_prompt_chunks,
@@ -72,7 +77,6 @@ class RelevanceScanStage:
                     output_schema=RelevanceScanOutput,
                     tier=EvidenceModelTier.FAST,
                     stage="relevance_scan" if chunk.total == 1 else f"relevance_scan/{chunk.index}",
-                    response_method="json_mode",
                 )
             )
         merged_map = merge_evidence_maps(outputs)
@@ -119,7 +123,6 @@ class RelevanceScanStage:
                     output_schema=RelevanceScanOutput,
                     tier=EvidenceModelTier.FAST,
                     stage="relevance_scan" if chunk.total == 1 else f"relevance_scan/{chunk.index}",
-                    response_method="json_mode",
                 )
 
         results = await asyncio.gather(

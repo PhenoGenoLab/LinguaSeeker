@@ -1,10 +1,10 @@
 # Stages 证据提取流水线阶段
 
-> LangGraph 工作流的各运行时阶段组件
+> AgentScope SOP 的各运行时阶段组件
 
 ## 概述
 
-`stages` 模块包含证据提取 LangGraph 工作流的所有运行时阶段。每个阶段是一个独立的类，封装特定的提取/验证逻辑，由 `EvidenceExtractionWorkflow` 编排执行。
+`stages` 模块包含证据提取 AgentScope SOP 的所有运行时阶段。每个阶段是一个独立的类，封装特定的提取/验证逻辑，由 `EvidenceExtractionWorkflow` 编排执行。
 
 ## 结构
 

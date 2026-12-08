@@ -13,7 +13,7 @@ core/tools         具体工具 ← 本目录
 单向依赖：上层可 import 下层；本目录**不得 import `agentscope`**，也不得 import `src.pipeline`。
 
 AgentScope 的框架约束由 skills 侧承担：agent 构造、`Toolkit`/`FunctionTool` 注册、工具实例化
-都在 `src/pipeline/skills/runtime/` 与各 skill 内完成，本目录只提供被调用的纯逻辑与契约。
+都在 `src/pipeline/runtime/` 与各 skill 内完成，本目录只提供被调用的纯逻辑与契约。
 
 ## 目录
 

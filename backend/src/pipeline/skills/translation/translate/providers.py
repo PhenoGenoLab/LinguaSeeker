@@ -14,8 +14,8 @@ from loguru import logger
 
 from agentscope.model import ChatModelBase
 
-from src.pipeline.skills.runtime.agentscope_llm import create_chat_model
-from src.pipeline.skills.runtime.llm import ainvoke_model_text
+from src.pipeline.runtime.agentscope_llm import create_chat_model
+from src.pipeline.runtime.llm import ainvoke_model_text
 
 _MAX_RETRIES: int = 3
 _BACKOFF_BASE: float = 30.0  # seconds

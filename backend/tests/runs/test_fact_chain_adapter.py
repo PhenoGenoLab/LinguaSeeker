@@ -23,7 +23,7 @@ from src.core.tools.extraction.contracts import (
     ExtractionTarget,
 )
 from src.pipeline.skills.extraction.service import SourceFactChainService
-from src.pipeline.skills.runtime.llm import ProviderError
+from src.pipeline.runtime.llm import ProviderError
 
 GENE_QUOTE = "先证者携带BRCA1变异。"
 PHENOTYPE_QUOTE = "患者表现为严重肌张力低下。"

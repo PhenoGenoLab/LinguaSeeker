@@ -33,7 +33,7 @@ class TranslationService:
     def __init__(self, cfg: Any):
         self._ctx = TranslationConfigContext.from_config(cfg)
         # Create LLM for formatter (redaction detection + OCR repair)
-        from src.pipeline.skills.runtime.agentscope_llm import create_chat_model
+        from src.pipeline.runtime.agentscope_llm import create_chat_model
 
         formatter_llm = create_chat_model(
             model=self._ctx.model,

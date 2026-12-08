@@ -13,7 +13,12 @@ from src.pipeline.skills.extraction.infrastructure.chunking import (
     merge_special_evidence_records,
     split_chunk_results,
 )
-from src.core.tools.extraction.contracts import EvidenceItem, SpecialEvidenceRecord, SpecialEvidenceResponse, TrackDocument
+from src.core.tools.extraction.contracts import (
+    EvidenceItem,
+    SpecialEvidenceRecord,
+    SpecialEvidenceResponse,
+    TrackDocument,
+)
 from src.core.tools.extraction.core.normalization import RawSourceNormalizer
 from src.core.tools.extraction.core.special_evidence import SpecialEvidenceValidator
 from src.pipeline.skills.extraction.prompts import get_special_evidence_prompt
@@ -69,7 +74,6 @@ class SpecialEvidenceStage:
                 output_schema=SpecialEvidenceResponse,
                 tier=EvidenceModelTier.STRONG,
                 stage="special_evidence" if chunk.total == 1 else f"special_evidence/{chunk.index}",
-                response_method="json_mode",
             )
             parsed = self._parse_records(records)
             parsed = self._raw_source_normalizer.normalize_special_records(parsed)
@@ -135,7 +139,6 @@ class SpecialEvidenceStage:
                     output_schema=SpecialEvidenceResponse,
                     tier=EvidenceModelTier.STRONG,
                     stage="special_evidence" if chunk.total == 1 else f"special_evidence/{chunk.index}",
-                    response_method="json_mode",
                 )
 
         results = await asyncio.gather(
@@ -145,8 +148,7 @@ class SpecialEvidenceStage:
         outputs, failures = split_chunk_results(results, "special_evidence")
         if failures:
             logger.error(
-                "special_evidence: {}/{} chunks failed for document {}; "
-                "special records from those chunks are missing",
+                "special_evidence: {}/{} chunks failed for document {}; special records from those chunks are missing",
                 len(failures),
                 len(chunks),
                 document.document_id,

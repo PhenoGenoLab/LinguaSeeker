@@ -2,26 +2,22 @@
 
 Same contract as acquisition/parsing: the agent must call the
 `standardize_entities` tool, whose real ``StandardizationResult`` is returned
-unchanged. Persistence and transaction scope belong to the injected runner.
+unchanged. A skipped tool fails the stage. Persistence and transaction scope
+belong to the injected runner. The instruction text lives in this directory's
+``SKILL.md``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
-
-from loguru import logger
 
 
 class StandardizationSkill:
     """Bounded agent for Phase 4: one tool that standardizes a dual result."""
 
     name = "standardization"
-    system_prompt = (
-        "You standardize extracted clinical entities against terminology databases.\n"
-        "The extraction result is already bound to the `standardize_entities` tool. "
-        "Call `standardize_entities` exactly once with payload='standardize', then reply with a one-line summary."
-    )
 
     def __init__(self, cfg: Any = None, runner: Any = None, agent: Any = None) -> None:
         self._cfg = cfg
@@ -53,53 +49,23 @@ class StandardizationSkill:
             return "standardized"
 
         self._tool = standardize_entities
-        agent = self._build_agent(standardize_entities)
-        from agentscope.message import UserMsg
+        from src.pipeline.runtime.skill_card import instruction
+        from src.pipeline.runtime.stage_sop import run_bound_tool
 
-        for _ in range(2):
-            await agent.reply(
-                UserMsg(
-                    name="user",
-                    content="Call standardize_entities(payload='standardize') now; the result is already bound.",
-                )
-            )
-            if "result" in holder:
-                return holder["result"]
-            await agent.reply(
-                UserMsg(
-                    name="user",
-                    content="You must call the `standardize_entities` tool now; do not answer in text.",
-                )
-            )
-        logger.warning("standardization: agent did not call standardize_entities; invoking bound tool directly")
-        await standardize_entities("standardize")
-        return holder["result"]
-
-    def _build_agent(self, tool: Callable[[str], Awaitable[str]]) -> Any:
-        if self._agent is not None:
-            return self._agent
-        from agentscope.agent import Agent, ModelConfig
-        from agentscope.permission import PermissionBehavior, PermissionDecision
-        from agentscope.tool import FunctionTool, Toolkit
-        from src.pipeline.skills.runtime.agentscope_llm import build_chat_model
-
-        return Agent(
+        await run_bound_tool(
             name=self.name,
-            system_prompt=self.system_prompt,
-            model=build_chat_model(self._cfg, tier="fast"),
-            model_config=ModelConfig(max_retries=3),
-            toolkit=Toolkit(
-                tools=[
-                    FunctionTool(
-                        tool,
-                        permission=PermissionDecision(
-                            behavior=PermissionBehavior.ALLOW,
-                            message="standardization tool is always allowed in this pipeline",
-                        ),
-                    )
-                ]
-            ),
+            system_prompt=instruction(Path(__file__).resolve().parent),
+            instruction="Call standardize_entities(payload='standardize') now; the result is already bound.",
+            refusal="You must call the `standardize_entities` tool now; do not answer in text.",
+            tool=standardize_entities,
+            skill_dir=Path(__file__).resolve().parent,
+            cfg=self._cfg,
+            agent=self._agent,
+            holder=holder,
+            allow_message="standardization tool is always allowed in this pipeline",
+            max_retries=3,
         )
+        return holder["result"]
 
 
 __all__ = ["StandardizationSkill"]

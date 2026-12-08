@@ -13,7 +13,7 @@ from agentscope.message import UserMsg
 from loguru import logger
 
 from src.core.config import get_config
-from src.pipeline.skills.runtime.agentscope_llm import build_chat_model
+from src.pipeline.runtime.agentscope_llm import build_chat_model
 
 
 async def main() -> int:

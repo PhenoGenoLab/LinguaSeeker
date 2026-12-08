@@ -90,7 +90,7 @@ from src.utils.exceptions import NotFoundException, ValidationException
 ### 创建 LLM 客户端
 
 ```python
-from src.pipeline.skills.runtime.agentscope_llm import build_chat_model
+from src.pipeline.runtime.agentscope_llm import build_chat_model
 from src.core.config import get_config
 
 model = build_chat_model(get_config(), tier="fast")   # AgentScope chat model

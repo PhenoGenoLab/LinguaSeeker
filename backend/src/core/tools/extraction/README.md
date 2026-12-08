@@ -64,7 +64,7 @@ extract_evidence/
 
 ### 工作流 (`workflow.py`)
 
-`EvidenceExtractionWorkflow` — LangGraph 状态图编排，两种模式共用大部分阶段：
+`EvidenceExtractionWorkflow` — AgentScope SOP 编排，两种模式共用大部分阶段：
 
 **Broad 模式（默认）**：
 ```

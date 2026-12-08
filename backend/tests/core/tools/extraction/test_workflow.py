@@ -335,8 +335,9 @@ def test_service_source_grounding_override_uses_fresh_workflow(mock_config):
     assert service._workflow_for(None, enable_source_grounding=None)._enable_source_grounding is True
 
 
-def test_workflow_disable_source_grounding_skips_graph_node(mock_config):
-    """enable_source_grounding=False routes target_span_recovery directly to chain_assembly."""
+@pytest.mark.asyncio
+async def test_workflow_disable_source_grounding_skips_graph_node(mock_config):
+    """enable_source_grounding=False removes source_grounding from the SOP."""
     from src.core.tools.extraction.contracts import (
         EvidenceExtractionState,
         Track,
@@ -353,23 +354,23 @@ def test_workflow_disable_source_grounding_skips_graph_node(mock_config):
         enable_source_grounding=False,
     )
     visited: list[str] = []
+    nodes = workflow._node_functions(async_mode=False)
 
     def record(name: str):
+
         def node(state: EvidenceExtractionState) -> EvidenceExtractionState:
             visited.append(name)
             return state
 
         return node
 
-    graph = workflow._build_graph_with({name: record(name) for name in workflow._node_functions(async_mode=False)})
-    graph.invoke(
-        EvidenceExtractionState(
-            document=TrackDocument(
-                document_id="doc-1",
-                track=Track.ORIGINAL,
-                formatted_text="source text",
-                page_spans=[],
-            )
+    workflow._node_functions = lambda *, async_mode: {name: record(name) for name in nodes}  # type: ignore[method-assign]
+    await workflow.run(
+        TrackDocument(
+            document_id="doc-1",
+            track=Track.ORIGINAL,
+            formatted_text="source text",
+            page_spans=[],
         )
     )
 

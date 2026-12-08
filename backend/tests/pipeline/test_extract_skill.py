@@ -16,8 +16,8 @@ from agentscope.model import ChatModelBase, ChatResponse
 
 from src.core.shared.contracts.skill_io import SkillError, SkillRequest
 from src.pipeline.skills.extraction.extract import (
-    ExtractAgentProvider,
     ExtractSkill,
+    StageAgentProvider,
     window_tools,
 )
 from src.pipeline.skills.extraction.prompts import EXTRACT_PROMPT
@@ -135,24 +135,33 @@ def test_extract_skill_rejects_non_json_payload() -> None:
         skill.call(_request(payload="not-json"))
 
 
-def test_extract_agent_provider_routes_only_extract_to_the_skill() -> None:
-    chat = StubSkill("chat-reply")
-    skill = StubSkill(canonical_json({"facts": [FACT]}))
-    provider = ExtractAgentProvider(chat=chat, extract=skill)
+def test_stage_agent_provider_routes_every_fact_chain_stage() -> None:
+    extract = StubSkill(canonical_json({"facts": [FACT]}))
+    verify = StubSkill('{"verdicts": []}')
+    translate = StubSkill('{"translations": []}')
+    provider = StageAgentProvider({"extract": extract, "verify": verify, "translate": translate})
 
-    extract = provider.invoke(stage="extract", model_id="fast-model", prompt=EXTRACT_PROMPT, payload=PAYLOAD)
-    verify = provider.invoke(stage="verify", model_id="reasoning-model", prompt="p", payload="{}")
-    translate = provider.invoke(stage="translate", model_id="fast-model", prompt="p", payload="{}")
+    assert provider.invoke(
+        stage="extract", model_id="fast-model", prompt=EXTRACT_PROMPT, payload=PAYLOAD
+    ) == canonical_json({"facts": [FACT]})
+    assert provider.invoke(stage="verify", model_id="reasoning-model", prompt="p", payload="{}") == '{"verdicts": []}'
+    assert provider.invoke(stage="translate", model_id="fast-model", prompt="p", payload="{}") == '{"translations": []}'
+    assert [call["stage"] for call in extract.calls] == ["extract"]
+    assert [call["stage"] for call in verify.calls] == ["verify"]
+    assert [call["stage"] for call in translate.calls] == ["translate"]
 
-    assert extract == canonical_json({"facts": [FACT]})
-    assert verify == "chat-reply"
-    assert translate == "chat-reply"
-    assert [call["stage"] for call in chat.calls] == ["verify", "translate"]
-    assert [call["stage"] for call in skill.calls] == ["extract"]
+
+def test_stage_agent_provider_rejects_an_unowned_stage() -> None:
+    from src.pipeline.runtime.llm import ProviderError
+
+    provider = StageAgentProvider({})
+
+    with pytest.raises(ProviderError, match="no AgentScope skill"):
+        provider.invoke(stage="plan", model_id="fast-model", prompt="p", payload="{}")
 
 
 def test_rotating_model_prefers_the_next_credential() -> None:
-    from src.pipeline.skills.runtime.agentscope_llm import RotatingOpenAIChatModel
+    from src.pipeline.runtime.agentscope_llm import RotatingOpenAIChatModel
 
     model = RotatingOpenAIChatModel(
         credentials=[
@@ -176,7 +185,7 @@ def test_rotating_model_retries_with_next_key_after_auth_failure(monkeypatch) ->
     import openai
     from agentscope.model import ChatResponse
 
-    from src.pipeline.skills.runtime.agentscope_llm import RotatingOpenAIChatModel
+    from src.pipeline.runtime.agentscope_llm import RotatingOpenAIChatModel
 
     model = RotatingOpenAIChatModel(
         credentials=[
@@ -207,7 +216,7 @@ def test_rotating_model_retries_with_next_key_after_auth_failure(monkeypatch) ->
 
 
 def test_build_chat_model_reads_every_configured_key() -> None:
-    from src.pipeline.skills.runtime.agentscope_llm import build_chat_model
+    from src.pipeline.runtime.agentscope_llm import build_chat_model
 
     cfg = SimpleNamespace(
         llm=SimpleNamespace(

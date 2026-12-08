@@ -247,7 +247,7 @@ class MarkdownFormatter(BaseFormatter):
         logger.info("LLM formatting: {} chars", len(doc.formatted_markdown))
 
         try:
-            from src.pipeline.skills.runtime.llm import invoke_model_text
+            from src.pipeline.runtime.llm import invoke_model_text
 
             formatted = invoke_model_text(self._llm, prompt)
 

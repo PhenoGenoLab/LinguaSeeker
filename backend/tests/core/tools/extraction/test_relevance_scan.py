@@ -227,7 +227,6 @@ def test_stage_uses_relevance_scan_output_schema():
     call_kwargs = provider.invoke_structured.call_args
     assert call_kwargs.kwargs["output_schema"] is RelevanceScanOutput
     assert call_kwargs.kwargs["tier"] == EvidenceModelTier.FAST
-    assert call_kwargs.kwargs["response_method"] == "json_mode"
 
 
 def test_stage_relevant_false_still_returns_result_with_map():

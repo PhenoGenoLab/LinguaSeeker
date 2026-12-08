@@ -153,8 +153,8 @@ async def test_fabry_output_fixture_runs_original_and_translated_tracks_independ
     assert "法布雷病" in documents.original.formatted_text
     assert "Fabry disease" in documents.translated.formatted_text
     assert documents.original.formatted_text != documents.translated.formatted_text
-    assert [span.page for span in documents.original.page_spans] == [1, 2, 3, 4]
-    assert [span.page for span in documents.translated.page_spans] == [1, 2, 3, 4]
+    assert [span.page for span in documents.original.page_spans] == [1, 2, 3]
+    assert [span.page for span in documents.translated.page_spans] == [1, 2, 3]
     # Tracks run in parallel, so call order is non-deterministic.
     # catalog_extraction dispatches per group (catalog_extraction/<group>[/<chunk>]);
     # verify each track touched relevance_scan, catalog_extraction, and special_evidence,

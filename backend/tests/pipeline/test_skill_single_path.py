@@ -1,8 +1,7 @@
 """Single-path skills: the agent is preferred, with deterministic fallback.
 
-The agent should call the skill's tool; when it does not, the skill invokes the
-already-bound tool directly so the phase can still complete. A tool that raises
-still propagates the error.
+The agent must call the skill's tool. When it does not, the stage fails instead
+of running the tool itself. A tool that raises still propagates the error.
 """
 
 from __future__ import annotations
@@ -17,7 +16,9 @@ from src.pipeline.skills.acquisition.service import AcquisitionSkill
 class _Agent:
     """Test double: optionally invokes the skill's tool, like the real agent would."""
 
-    def __init__(self, *, skill: AcquisitionSkill | None = None, call_tool: bool = True, error: Exception | None = None):
+    def __init__(
+        self, *, skill: AcquisitionSkill | None = None, call_tool: bool = True, error: Exception | None = None
+    ):
         self._skill = skill
         self._call_tool = call_tool
         self._error = error
@@ -62,13 +63,13 @@ def test_agent_failure_propagates() -> None:
         asyncio.run(skill.acquire(object()))
 
 
-def test_agent_that_never_calls_the_tool_uses_deterministic_fallback() -> None:
+def test_agent_that_never_calls_the_tool_fails_the_stage() -> None:
     skill = AcquisitionSkill(cfg=None, service=_Service())
     agent = _Agent(skill=skill, call_tool=False)
     skill._agent = agent
 
-    result = asyncio.run(skill.acquire(object()))
+    with pytest.raises(RuntimeError, match="did not call its tool"):
+        asyncio.run(skill.acquire(object()))
 
-    assert result == {"acquired": True}
-    assert agent.calls >= 2
-    assert len(skill.service.requests) == 1
+    assert agent.calls == 2
+    assert skill.service.requests == []

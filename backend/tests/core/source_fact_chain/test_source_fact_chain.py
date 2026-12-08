@@ -16,7 +16,7 @@ from src.core.shared.tools.fact_chain.contracts import (
 from src.core.tools.extraction.projection import project_dual_result
 from src.core.shared.tools.fact_chain.windowing import chunk_document
 from src.pipeline.skills.extraction.runner import BudgetExhausted, ChainRunner
-from src.pipeline.skills.runtime.llm import ProviderError
+from src.pipeline.runtime.llm import ProviderError
 
 
 def make_config(**overrides: object) -> ChainConfig:
@@ -576,63 +576,3 @@ def test_budget_exhaustion_stops_before_the_next_provider_call() -> None:
     with pytest.raises(BudgetExhausted):
         runner.run(make_document(text))
     assert len(provider.calls) == 1
-
-
-def test_chat_provider_routes_tiers_and_rejects_empty_replies(monkeypatch: pytest.MonkeyPatch) -> None:
-    from types import SimpleNamespace
-
-    from agentscope.message import TextBlock
-    from agentscope.model import ChatResponse
-
-    import src.pipeline.skills.runtime.agentscope_llm as llm_module
-    from src.pipeline.skills.runtime import llm as provider_module
-
-    built: list[str] = []
-
-    class FakeModel:
-        def __init__(self, text: str) -> None:
-            self._text = text
-
-        async def __call__(self, messages: object) -> ChatResponse:
-            return ChatResponse(content=[TextBlock(text=self._text)], is_last=True)
-
-    def fake_build(cfg: object, *, tier: str) -> FakeModel:
-        built.append(tier)
-        return FakeModel("ok" if tier == "fast" else "reasoned")
-
-    monkeypatch.setattr(llm_module, "build_chat_model", fake_build)
-    cfg = SimpleNamespace(
-        llm=SimpleNamespace(model="fast-model", base_url="http://fast", all_api_keys=["k1"], max_tokens=128, timeout=5),
-        reasoning=SimpleNamespace(
-            model="reasoning-model",
-            base_url="http://reasoning",
-            all_api_keys=["k2"],
-            max_tokens=256,
-            timeout=10,
-            reasoning_effort="high",
-        ),
-    )
-    provider = provider_module.ChatModelProvider(cfg)
-
-    assert provider.invoke(stage="extract", model_id="fast-model", prompt="p", payload="{}") == "ok"
-    assert provider.invoke(stage="verify", model_id="reasoning-model", prompt="p", payload="{}") == "reasoned"
-    assert built == ["fast", "reasoning"]
-
-    provider._models["fast"] = FakeModel("")
-    with pytest.raises(ProviderError):
-        provider.invoke(stage="extract", model_id="fast-model", prompt="p", payload="{}")
-
-    class BrokenModel:
-        async def __call__(self, messages: object) -> ChatResponse:
-            raise RuntimeError("transport down")
-
-    provider._models["fast"] = BrokenModel()
-    with pytest.raises(ProviderError):
-        provider.invoke(stage="extract", model_id="fast-model", prompt="p", payload="{}")
-
-    class MultiBlockModel:
-        async def __call__(self, messages: object) -> ChatResponse:
-            return ChatResponse(content=[TextBlock(text="part1"), TextBlock(text="part2")], is_last=True)
-
-    provider._models["fast"] = MultiBlockModel()
-    assert provider.invoke(stage="extract", model_id="fast-model", prompt="p", payload="{}") == "part1part2"

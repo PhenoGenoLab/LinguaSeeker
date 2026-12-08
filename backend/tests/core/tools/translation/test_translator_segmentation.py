@@ -3,6 +3,7 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from src.pipeline.skills.translation.config_context import TranslationConfigContext
 from src.pipeline.skills.translation.translate.translator import MultiStageTranslator
 from src.core.tools.translation.contracts import FormattedDocument
 
@@ -20,11 +21,12 @@ def large_document():
 @pytest.fixture
 def mock_translator():
     """Create a translator with mocked LLM."""
-    ctx = MagicMock()
-    ctx.model = "test-model"
-    ctx.api_key = "test-key"
-    ctx.base_url = "http://test"
-    ctx.temperature = 0.0
+    ctx = TranslationConfigContext(
+        model="test-model",
+        api_key="test-key",
+        base_url="http://test",
+        temperature=0.0,
+    )
 
     with (
         patch(

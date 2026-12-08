@@ -59,11 +59,11 @@ class GraphContextRetrievalStage:
         return state
 
     def run(self, state: EvidenceExtractionState) -> EvidenceExtractionState:
-        """Synchronous wrapper (retrieval is async, so this runs it in the loop)."""
+        """Synchronous entry. Inside a running loop, return the coroutine for that loop."""
         import asyncio
 
         try:
-            loop = asyncio.get_running_loop()
-            return loop.run_until_complete(self.run_async(state))
+            asyncio.get_running_loop()
         except RuntimeError:
             return asyncio.run(self.run_async(state))
+        return self.run_async(state)  # type: ignore[return-value]

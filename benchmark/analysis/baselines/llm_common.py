@@ -1,13 +1,13 @@
 """Common LLM helpers for layer-3 baseline extractors."""
+
 from __future__ import annotations
 
 import json
 import re
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
-from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from benchmark.analysis.baselines.runner import BaselineEntry, BaselineEvidenceItem
@@ -15,7 +15,7 @@ from src.core.config import get_config
 from src.core.tools.translation.translate.language_detector import (
     should_skip_translation,
 )
-from src.utils.llm_adapter import LLMPoolAdapter, create_llm_client
+from src.pipeline.runtime.benchmark_llm import ainvoke_text, create_text_client
 from src.utils.text.content import strip_json_fences
 
 
@@ -101,7 +101,10 @@ class BaselineLLMResponse(BaseModel):
         raw_items = value.get("evidence_items")
         if isinstance(raw_items, dict):
             value = dict(value)
-            value["evidence_items"] = [_field_keyed_item(field_id, item) for field_id, item in raw_items.items()]
+            value["evidence_items"] = [
+                _field_keyed_item(field_id, item)
+                for field_id, item in raw_items.items()
+            ]
             return value
         if isinstance(raw_items, list):
             normalized_items: list[object] = []
@@ -129,14 +132,21 @@ def _normalize_field_keyed_list_item(raw_item: object) -> object | list[object]:
 
 def _field_keyed_item(field_id: str, item: object) -> object:
     if not isinstance(item, dict):
-        return {"field_id": field_id, "value": item, "status": "found" if item not in (None, "") else "not_found"}
+        return {
+            "field_id": field_id,
+            "value": item,
+            "status": "found" if item not in (None, "") else "not_found",
+        }
     normalized = dict(item)
     normalized.setdefault("field_id", field_id)
     return normalized
 
 
 def _looks_like_field_id(value: object) -> bool:
-    return isinstance(value, str) and re.match(r"^[A-Z]\.[A-Za-z0-9_]+$", value) is not None
+    return (
+        isinstance(value, str)
+        and re.match(r"^[A-Z]\.[A-Za-z0-9_]+$", value) is not None
+    )
 
 
 @dataclass(frozen=True)
@@ -213,7 +223,7 @@ class LLMBaselineExtractor:
         model = model_override or runtime.model
         max_tokens = max_tokens_override or runtime.max_tokens
         self._raw_client: RawOpenAICompatibleClient | None = None
-        self._client: LLMPoolAdapter | None = None
+        self._client = None
         if use_raw_client:
             self._raw_client = RawOpenAICompatibleClient(
                 model=model,
@@ -224,7 +234,7 @@ class LLMBaselineExtractor:
                 timeout=runtime.timeout,
             )
         else:
-            self._client = create_llm_client(
+            self._client = create_text_client(
                 model=model,
                 base_url=runtime.base_url,
                 api_keys=runtime.api_keys,
@@ -233,14 +243,18 @@ class LLMBaselineExtractor:
                 timeout=runtime.timeout,
             )
 
-    async def extract(self, entry: BaselineEntry, source_text: str) -> list[BaselineEvidenceItem]:
+    async def extract(
+        self, entry: BaselineEntry, source_text: str
+    ) -> list[BaselineEvidenceItem]:
         working_text = source_text
         if should_translate_before_extract(self._mode, source_text):
             working_text = await self._translate_to_english(source_text)
         if self._mode == "rag":
             working_text = _select_relevant_snippets(source_text, entry)
 
-        prompt = _build_extraction_prompt(self._mode, entry, working_text, max_chars=self._input_max_chars)
+        prompt = _build_extraction_prompt(
+            self._mode, entry, working_text, max_chars=self._input_max_chars
+        )
         if self._raw_client is not None:
             response = await _invoke_json_raw(self._raw_client, prompt)
         elif self._client is not None:
@@ -270,11 +284,8 @@ class LLMBaselineExtractor:
             f"{_truncate_text(source_text, max_chars=50000)}"
         )
         if self._client is None:
-            raise RuntimeError("translation baseline requires the LangChain client")
-        message = await self._client.ainvoke([HumanMessage(content=prompt)])
-        if not isinstance(message.content, str):
-            raise RuntimeError("translation baseline returned non-text content")
-        return message.content
+            raise RuntimeError("translation baseline requires the AgentScope client")
+        return await ainvoke_text(self._client, prompt)
 
 
 def make_extractor(
@@ -319,7 +330,9 @@ def _runtime_config(use_reasoning: bool) -> LLMRuntimeConfig:
     model = llm_cfg.model or fallback.model
     base_url = llm_cfg.base_url or fallback.base_url
     if not model or not base_url:
-        raise RuntimeError("LLM model/base_url is not configured for baseline extraction")
+        raise RuntimeError(
+            "LLM model/base_url is not configured for baseline extraction"
+        )
 
     return LLMRuntimeConfig(
         model=model,
@@ -330,11 +343,8 @@ def _runtime_config(use_reasoning: bool) -> LLMRuntimeConfig:
     )
 
 
-async def _invoke_json(client: LLMPoolAdapter, prompt: str) -> BaselineLLMResponse:
-    message = await client.ainvoke([HumanMessage(content=prompt)])
-    if not isinstance(message.content, str):
-        raise RuntimeError("baseline extractor returned non-text content")
-    json_text = strip_json_fences(message.content)
+async def _invoke_json(client: Any, prompt: str) -> BaselineLLMResponse:
+    json_text = strip_json_fences(await ainvoke_text(client, prompt))
     try:
         return BaselineLLMResponse.model_validate_json(json_text)
     except (ValidationError, ValueError):
@@ -344,7 +354,9 @@ async def _invoke_json(client: LLMPoolAdapter, prompt: str) -> BaselineLLMRespon
         return BaselineLLMResponse.model_validate(json.loads(match.group(0)))
 
 
-async def _invoke_json_raw(client: RawOpenAICompatibleClient, prompt: str) -> BaselineLLMResponse:
+async def _invoke_json_raw(
+    client: RawOpenAICompatibleClient, prompt: str
+) -> BaselineLLMResponse:
     json_text = strip_json_fences(await client.ainvoke_json_text(prompt))
     try:
         return BaselineLLMResponse.model_validate_json(json_text)
@@ -484,9 +496,13 @@ def quote_to_source_span(source_quote: str, source_text: str) -> dict[str, objec
     }
 
 
-def _select_relevant_snippets(source_text: str, entry: BaselineEntry, max_chars: int = 12000) -> str:
+def _select_relevant_snippets(
+    source_text: str, entry: BaselineEntry, max_chars: int = 12000
+) -> str:
     terms = _keyword_terms(entry)
-    paragraphs = [part.strip() for part in re.split(r"\n{2,}", source_text) if part.strip()]
+    paragraphs = [
+        part.strip() for part in re.split(r"\n{2,}", source_text) if part.strip()
+    ]
     scored: list[tuple[int, int, str]] = []
     for idx, paragraph in enumerate(paragraphs):
         haystack = paragraph.casefold()

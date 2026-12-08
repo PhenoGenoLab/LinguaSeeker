@@ -1,20 +1,30 @@
-"""LangGraph workflow wiring for evidence extraction.
+"""AgentScope SOP wiring for evidence extraction.
 
 Name mapping:
 - evidence_map.py now hosts the relevance_scan stage.
 - quality_validation.py now hosts the quality_gate stage.
 - chain_building is now chain_assembly.
+
+The outer pipeline graph stays in ``src.pipeline.graph``. Milestone order and
+the relevance branch inside this workflow are an AgentScope SOP.
 """
 
 from __future__ import annotations
 
-import asyncio
+import inspect
+
 from typing import Any
 from typing import Literal
 
-from langgraph.graph import END, StateGraph
+from agentscope.sop import SOPPhase
 from loguru import logger
-from src.core.tools.extraction.contracts import EvidenceExtractionState, EvidenceExtractionStatus, EvidenceItem, Track, TrackDocument
+from src.core.tools.extraction.contracts import (
+    EvidenceExtractionState,
+    EvidenceExtractionStatus,
+    EvidenceItem,
+    Track,
+    TrackDocument,
+)
 from src.pipeline.skills.extraction.infrastructure.chunking import DEFAULT_INPUT_BUDGET_TOKENS
 from src.core.tools.extraction.core.evidence_chain import EvidenceChainBuilder
 from src.core.tools.extraction.core.normalization import EvidenceItemNormalizer
@@ -28,7 +38,12 @@ from src.pipeline.skills.extraction.stages.group_assignment import GroupAssignme
 from src.pipeline.skills.extraction.stages.primary_broad_extraction import PrimaryBroadExtractionStage
 from src.pipeline.skills.extraction.stages.quality_validation import QualityGateStage
 from src.pipeline.skills.extraction.stages.role_routing import EvidenceRoleRouter
-from src.pipeline.skills.extraction.stages.review_validation import DEFAULT_REVIEW_REJECT_POLICY, ReviewRejectPolicy, ReviewValidationStage, resolve_review_reject_policy
+from src.pipeline.skills.extraction.stages.review_validation import (
+    DEFAULT_REVIEW_REJECT_POLICY,
+    ReviewRejectPolicy,
+    ReviewValidationStage,
+    resolve_review_reject_policy,
+)
 from src.pipeline.skills.extraction.stages.source_grounding import SourceGroundingStage
 from src.pipeline.skills.extraction.stages.graph_context_retrieval import GraphContextConfig, GraphContextRetrievalStage
 from src.pipeline.skills.extraction.stages.special_evidence import SpecialEvidenceStage
@@ -59,7 +74,7 @@ def resolve_extraction_mode(raw: str) -> ExtractionWorkflowMode:
 
 
 class EvidenceExtractionWorkflow:
-    """LangGraph workflow for block-aware evidence extraction."""
+    """AgentScope SOP for block-aware evidence extraction."""
 
     def __init__(
         self,
@@ -105,8 +120,8 @@ class EvidenceExtractionWorkflow:
         self._target_guard = TargetEntityGuard()
         self._target_span_recovery = TargetSpanFieldRecovery()
         self._item_normalizer = EvidenceItemNormalizer()
-        self._graph = self._build_graph()
-        self._async_graph = self._build_async_graph()
+        self._steps = self._milestone_names()
+        self._async_steps = self._milestone_names()
 
     def _node_relevance_scan(self, state: EvidenceExtractionState) -> EvidenceExtractionState:
         scan_result = self._relevance_scan.run(state.document)
@@ -330,7 +345,9 @@ class EvidenceExtractionWorkflow:
         """Return the node-name → callable mapping for sync or async mode."""
         return {
             "relevance_scan": self._async_node_relevance_scan if async_mode else self._node_relevance_scan,
-            "graph_context_retrieval": self._async_node_graph_context_retrieval if async_mode else self._node_graph_context_retrieval,
+            "graph_context_retrieval": self._async_node_graph_context_retrieval
+            if async_mode
+            else self._node_graph_context_retrieval,
             "catalog_extraction": self._async_node_catalog_extraction if async_mode else self._node_catalog_extraction,
             "special_evidence": self._async_node_special_evidence if async_mode else self._node_special_evidence,
             "clinical_context": self._async_node_clinical_context if async_mode else self._node_clinical_context,
@@ -351,84 +368,74 @@ class EvidenceExtractionWorkflow:
             "not_relevant": self._node_not_relevant,
         }
 
-    def _build_graph_with(self, nodes: dict[str, Any]) -> Any:
-        """Build a LangGraph state machine from a node-name → callable mapping.
-
-        Topology is defined once; sync vs async is determined by *nodes*.
-        """
-        graph = StateGraph(EvidenceExtractionState)
-        for name, fn in nodes.items():
-            graph.add_node(name, fn)
-
-        graph.set_entry_point("relevance_scan")
-        next_extraction_node = self._first_extraction_node()
-        graph.add_conditional_edges(
-            "relevance_scan",
-            lambda s: "not_relevant" if s.status == EvidenceExtractionStatus.NOT_RELEVANT else "graph_context_retrieval",
-            {"not_relevant": "not_relevant", "graph_context_retrieval": "graph_context_retrieval"},
-        )
-        graph.add_edge("graph_context_retrieval", next_extraction_node)
-        if self._extraction_mode == "broad":
-            graph.add_edge("primary_broad_extraction", "language_metadata")
-        else:
-            graph.add_edge("catalog_extraction", "special_evidence")
-            graph.add_edge("special_evidence", "clinical_context")
-            graph.add_edge("clinical_context", "language_metadata")
-        graph.add_edge("language_metadata", "group_assignment")
-        graph.add_edge("group_assignment", "role_routing")
+    def _milestone_names(self) -> list[str]:
+        """Ordered milestones. Disabled stages are absent, not skipped after the fact."""
+        names = ["relevance_scan", "graph_context_retrieval", self._first_extraction_node()]
+        if self._extraction_mode != "broad":
+            names.extend(["special_evidence", "clinical_context"])
+        names.extend(["language_metadata", "group_assignment", "role_routing"])
         if self._extraction_mode == "broad" and self._enable_review_validation:
-            graph.add_edge("role_routing", "review_validation")
-            graph.add_edge("review_validation", "value_normalization")
-        else:
-            graph.add_edge("role_routing", "value_normalization")
+            names.append("review_validation")
+        names.append("value_normalization")
         if self._enable_target_guard:
-            graph.add_edge("value_normalization", "target_guard")
-            graph.add_edge("target_guard", "target_span_recovery")
-        else:
-            graph.add_edge("value_normalization", "target_span_recovery")
+            names.append("target_guard")
+        names.append("target_span_recovery")
         if self._enable_source_grounding:
-            graph.add_edge("target_span_recovery", "source_grounding")
-            graph.add_edge("source_grounding", "chain_assembly")
-        else:
-            graph.add_edge("target_span_recovery", "chain_assembly")
-        graph.add_edge("chain_assembly", "quality_gate")
-        graph.add_edge("quality_gate", "catalog_backfill")
-        graph.add_edge("catalog_backfill", END)
-        graph.add_edge("not_relevant", END)
-        return graph.compile()
-
-    def _build_graph(self) -> Any:
-        return self._build_graph_with(self._node_functions(async_mode=False))
-
-    def _build_async_graph(self) -> Any:
-        """Build a graph variant with async LLM nodes for concurrent chunk execution."""
-        return self._build_graph_with(self._node_functions(async_mode=True))
+            names.append("source_grounding")
+        names.extend(["chain_assembly", "quality_gate", "catalog_backfill"])
+        return names
 
     def _first_extraction_node(self) -> str:
         if self._extraction_mode == "broad":
             return "primary_broad_extraction"
         return "catalog_extraction"
 
+    def _active_names(self, state: EvidenceExtractionState, names: list[str]) -> list[str]:
+        return names
+
+    async def _apply_async(
+        self,
+        state: EvidenceExtractionState,
+        names: list[str],
+        *,
+        async_mode: bool,
+    ) -> EvidenceExtractionState:
+        from src.pipeline.runtime.stage_sop import CallStep, StageStop, run_sop
+
+        nodes = self._node_functions(async_mode=async_mode)
+        active = self._active_names(state, names)
+
+        async def call(name: str) -> None:
+            result = nodes[name](state)
+            if inspect.isawaitable(result):
+                await result
+            if name == "relevance_scan" and state.status == EvidenceExtractionStatus.NOT_RELEVANT:
+                self._node_not_relevant(state)
+                raise StageStop
+
+        engine = await run_sop(
+            [CallStep(name, f"Run the {name} extraction milestone.", lambda name=name: call(name)) for name in active],
+            name="evidence_extraction",
+            description="Scan relevance, extract evidence, then validate it.",
+            content=state.document.document_id,
+        )
+        if state.status == EvidenceExtractionStatus.NOT_RELEVANT:
+            return state
+        if engine.phase is not SOPPhase.COMPLETED:
+            failed = next(step for step in engine.state.steps if step.phase is SOPPhase.FAILED)
+            raise RuntimeError(
+                f"evidence extraction SOP stopped at {engine.phase.value}: {failed.verifications[-1].message}"
+            )
+        return state
+
     async def run(self, document: TrackDocument) -> EvidenceExtractionState:
-        initial_state = EvidenceExtractionState(document=document)
-        try:
-            loop = asyncio.get_running_loop()
-            final_state = await loop.run_in_executor(None, self._graph.invoke, initial_state)
-        except RuntimeError:
-            final_state = self._graph.invoke(initial_state)
-
-        if isinstance(final_state, dict):
-            final_state = EvidenceExtractionState(**final_state)
-
-        return final_state
+        state = EvidenceExtractionState(document=document)
+        return await self._apply_async(state, self._steps, async_mode=False)
 
     async def run_async(self, document: TrackDocument) -> EvidenceExtractionState:
-        """Async execution — uses async graph with concurrent chunk LLM calls."""
-        initial_state = EvidenceExtractionState(document=document)
-        final_state = await self._async_graph.ainvoke(initial_state)
-        if isinstance(final_state, dict):
-            final_state = EvidenceExtractionState(**final_state)
-        return final_state
+        """Async execution — LLM milestones await their own provider calls."""
+        state = EvidenceExtractionState(document=document)
+        return await self._apply_async(state, self._async_steps, async_mode=True)
 
 
 def _resolve_article_language(document: TrackDocument) -> str:

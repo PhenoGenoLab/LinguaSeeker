@@ -28,7 +28,7 @@ from src.core.shared.tools.fact_chain.contracts import (
 from src.core.tools.extraction.projection import project_dual_result, supported_facts
 from src.pipeline.skills.extraction.prompts import PRESENTATION_VERSION, current_prompt_versions
 from src.pipeline.skills.extraction.runner import ChainRunner
-from src.pipeline.skills.runtime.llm import Provider
+from src.pipeline.runtime.llm import Provider
 
 DEFAULT_WINDOW_CHARS = 4000
 DEFAULT_WINDOW_OVERLAP = 200
@@ -46,12 +46,19 @@ class ChainArtifacts:
 
 
 def _build_provider(cfg: Any, memory: MemoryClient) -> Provider:
-    """Extract runs through the AgentScope skill; verify/translate use chat models."""
-    from src.pipeline.skills.extraction.extract import ExtractAgentProvider, ExtractSkill
-    from src.pipeline.skills.runtime.llm import ChatModelProvider
+    """Every fact-chain stage is an AgentScope skill. There is no chat-model fallback."""
+    from src.pipeline.skills.extraction.extract import ExtractSkill, StageAgentProvider
+    from src.pipeline.skills.extraction.verify import VerifySkill
+    from src.pipeline.skills.translation.skill import TranslateSkill
 
     top_k = getattr(getattr(getattr(cfg, "pipeline", None), "memory", None), "top_k", 5)
-    return ExtractAgentProvider(chat=ChatModelProvider(cfg), extract=ExtractSkill(cfg, memory=memory, top_k=top_k))
+    return StageAgentProvider(
+        {
+            "extract": ExtractSkill(cfg, memory=memory, top_k=top_k),
+            "verify": VerifySkill(cfg),
+            "translate": TranslateSkill(cfg),
+        }
+    )
 
 
 class SourceFactChainService:

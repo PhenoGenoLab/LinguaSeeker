@@ -100,7 +100,7 @@ jobs:
           --ignore-missing-imports
           --follow-imports=silent
           src/core/shared/tools/fact_chain
-          src/pipeline/skills/runtime
+          src/pipeline/runtime
           src/pipeline/skills/extraction/service.py
           src/pipeline/skills/extraction/extract.py
           src/pipeline/skills/extraction/runner.py
@@ -165,7 +165,7 @@ jobs:
           tests/pipeline/test_search_service.py
           -q
           --cov=src.core.shared.tools.fact_chain
-          --cov=src.pipeline.skills.runtime
+          --cov=src.pipeline.runtime
           --cov=src.pipeline.skills.extraction.service
           --cov=src.pipeline.skills.extraction.extract
           --cov=src.pipeline.skills.extraction.runner

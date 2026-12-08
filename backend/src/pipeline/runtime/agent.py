@@ -9,10 +9,10 @@ from AgentScope - nothing is re-implemented here.
 from __future__ import annotations
 
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
-
+import json
 from collections.abc import Callable, Coroutine
-from typing import TypeVar
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any, TypeVar
 
 from agentscope.agent import Agent
 from agentscope.message import Msg, UserMsg
@@ -51,4 +51,21 @@ def run_reply_sync(agent: Agent, content: str, schema: type[BaseModel]) -> Msg:
     )
 
 
-__all__ = ["run_coroutine_sync", "run_reply_sync"]
+def load_structured(message: Msg, schema: type[BaseModel]) -> dict[str, Any]:
+    """Return the agent's structured object, or the first JSON object in its text."""
+    structured = getattr(message, "structured_output", None)
+    if not isinstance(structured, dict):
+        text = message.get_text_content() if hasattr(message, "get_text_content") else str(message.content)
+        start = text.find("{")
+        if start < 0:
+            raise ValueError("agent returned no structured output")
+        try:
+            structured, _ = json.JSONDecoder().raw_decode(text[start:])
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"structured output is not JSON: {exc}") from exc
+    if not isinstance(structured, dict):
+        raise ValueError("structured output is not an object")
+    return schema.model_validate(structured).model_dump()
+
+
+__all__ = ["load_structured", "run_coroutine_sync", "run_reply_sync"]

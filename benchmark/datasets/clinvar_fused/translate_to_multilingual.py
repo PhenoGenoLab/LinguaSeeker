@@ -9,6 +9,7 @@ Usage:
     PYTHONPATH=.:backend uv run --project backend python -m benchmark.datasets.clinvar_fused.translate_to_multilingual --limit 5
     PYTHONPATH=.:backend uv run --project backend python -m benchmark.datasets.clinvar_fused.translate_to_multilingual --langs zh ja
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -16,8 +17,9 @@ import json
 import os
 from pathlib import Path
 
-from langchain_core.messages import HumanMessage, SystemMessage
 from loguru import logger
+
+from src.pipeline.runtime.benchmark_llm import ainvoke_with_failover, create_text_client
 
 GROUND_TRUTH_DIR = Path(__file__).resolve().parent / "ground_truth"
 
@@ -84,20 +86,13 @@ async def translate_chunk(
     lang_name: str,
     sem: asyncio.Semaphore,
 ) -> str:
-    messages = [
-        SystemMessage(content=_build_system_prompt(lang_name)),
-        HumanMessage(content=chunk),
-    ]
+    messages = (_build_system_prompt(lang_name), chunk)
     async with sem:
-        for llm in llms:
-            try:
-                result = await llm.ainvoke(messages)
-                return str(result.content) if hasattr(result, "content") else str(result)
-            except Exception as e:
-                logger.warning("Provider failed ({}), trying next: {}", type(e).__name__, str(e)[:80])
-                continue
-        logger.error("All providers failed for lang={}", lang_code)
-        return f"[TRANSLATION FAILED: all providers]\n\n{chunk}"
+        try:
+            return await ainvoke_with_failover(llms, messages)
+        except Exception as e:  # noqa: BLE001 - record and keep the source text
+            logger.error("All providers failed for lang={}: {}", lang_code, e)
+            return f"[TRANSLATION FAILED: all providers]\n\n{chunk}"
 
 
 async def translate_article(
@@ -115,7 +110,9 @@ async def translate_article(
 
     translated_sections: list[str] = []
     for i, section in enumerate(sections):
-        logger.debug("[{}] section {}/{} ({})", entry_id, i + 1, len(sections), lang_code)
+        logger.debug(
+            "[{}] section {}/{} ({})", entry_id, i + 1, len(sections), lang_code
+        )
         translated = await translate_chunk(llms, section, lang_code, lang_name, sem)
         translated_sections.append(translated)
 
@@ -128,29 +125,32 @@ async def translate_all(
     entry_ids: list[str] | None = None,
     providers: list[dict[str, str]] | None = None,
 ) -> None:
-    from src.utils.llm_adapter import create_llm_client
-
     if not providers:
         from src.core.config import get_config
+
         cfg = get_config()
         llm_cfg = cfg.llm
-        providers = [{
-            "base_url": llm_cfg.base_url,
-            "api_key": llm_cfg.api_key,
-            "model": llm_cfg.model,
-        }]
+        providers = [
+            {
+                "base_url": llm_cfg.base_url,
+                "api_key": llm_cfg.api_key,
+                "model": llm_cfg.model,
+            }
+        ]
 
     llms: list = []
     for p in providers:
         logger.info("Provider: {} model={}", p["base_url"], p["model"])
-        llms.append(create_llm_client(
-            model=p["model"],
-            api_key=p["api_key"],
-            base_url=p["base_url"],
-            temperature=0.1,
-            max_tokens=8192,
-            timeout=120,
-        ))
+        llms.append(
+            create_text_client(
+                model=p["model"],
+                api_key=p["api_key"],
+                base_url=p["base_url"],
+                temperature=0.1,
+                max_tokens=8192,
+                timeout=120,
+            )
+        )
 
     logger.info("LLM providers: {}", len(llms))
 
@@ -172,7 +172,9 @@ async def translate_all(
         else:
             logger.warning("[{}] no source.md, skipping", e["entry_id"])
 
-    logger.info("Translating {} entries to {} languages", len(entries_with_source), len(langs))
+    logger.info(
+        "Translating {} entries to {} languages", len(entries_with_source), len(langs)
+    )
 
     sem = asyncio.Semaphore(_TRANSLATE_CONCURRENCY)
     total_tasks = len(entries_with_source) * len(langs)
@@ -203,7 +205,12 @@ async def translate_all(
 
             if translated:
                 output_path.write_text(translated, encoding="utf-8")
-                logger.info("[{}] {} saved ({:.1f} KB)", entry_id, lang_code, len(translated) / 1024)
+                logger.info(
+                    "[{}] {} saved ({:.1f} KB)",
+                    entry_id,
+                    lang_code,
+                    len(translated) / 1024,
+                )
             else:
                 logger.error("[{}] {} translation returned None", entry_id, lang_code)
 
@@ -226,6 +233,7 @@ def _build_providers() -> list[dict[str, str]]:
     raw = os.environ.get("BENCHMARK_TRANSLATE_PROVIDERS", "")
     if raw:
         import json as _json
+
         return _json.loads(raw)
 
     # Fallback: use the main FAST_LLM_* config if available
@@ -245,20 +253,33 @@ def _build_providers() -> list[dict[str, str]]:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Translate fused benchmark to multilingual")
-    parser.add_argument("--langs", nargs="+", default=None, help="Target languages (zh ja ko)")
-    parser.add_argument("--limit", type=int, default=None, help="Max entries to translate")
+    parser = argparse.ArgumentParser(
+        description="Translate fused benchmark to multilingual"
+    )
+    parser.add_argument(
+        "--langs", nargs="+", default=None, help="Target languages (zh ja ko)"
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, help="Max entries to translate"
+    )
     parser.add_argument("--entries", nargs="+", default=None, help="Specific entry IDs")
-    parser.add_argument("--providers", type=int, default=None, help="Number of providers to use (default: all)")
+    parser.add_argument(
+        "--providers",
+        type=int,
+        default=None,
+        help="Number of providers to use (default: all)",
+    )
     args = parser.parse_args()
 
     providers = _build_providers()
     if args.providers:
         providers = providers[: args.providers]
 
-    asyncio.run(translate_all(
-        target_langs=args.langs,
-        limit=args.limit,
-        entry_ids=args.entries,
-        providers=providers,
-    ))
+    asyncio.run(
+        translate_all(
+            target_langs=args.langs,
+            limit=args.limit,
+            entry_ids=args.entries,
+            providers=providers,
+        )
+    )

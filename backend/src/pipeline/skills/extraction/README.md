@@ -144,6 +144,6 @@ CI 的 `backend-test` 作业通过 `[dependency-groups] ci` 安装最小依赖�
 |------|------|
 | `pydantic` | 强类型契约 |
 | `loguru` | 运行日志 |
-| `agentscope`（chat model） | 模型调用 |
+| `agentscope` | 阶段 SOP、结构化 agent 与工具调用 |
 | `src.core.agents.extraction.*` | Phase 4 证据契约、字段目录、分组规则 |
-| `src.pipeline.skills.runtime.agentscope_llm` | 多 key 轮转的 AgentScope 模型 |
+| `src.pipeline.runtime.agentscope_llm` | 多 key 轮转的 AgentScope 模型 |

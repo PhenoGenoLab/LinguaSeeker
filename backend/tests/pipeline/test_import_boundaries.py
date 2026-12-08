@@ -118,7 +118,7 @@ def _assert_no_imports(
 
 
 def test_pipeline_skeleton_packages_exist() -> None:
-    for layer in ("graph", "skills"):
+    for layer in ("graph", "skills", "runtime"):
         package = PIPELINE_ROOT / layer
         assert (package / "__init__.py").is_file(), f"missing pipeline package: {package}"
 
