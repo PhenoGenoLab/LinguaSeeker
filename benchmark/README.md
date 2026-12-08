@@ -74,35 +74,11 @@ from benchmark.core import (
 | 构建 Rett 论文 registry | `python -m benchmark.analysis.dataset_curation.rett_benchmark_organizer --help` |
 | 构建 150 条目 baseline matrix（含 B0/B1/B2） | `python -m benchmark.analysis.baselines.main_benchmark_baseline_matrix --help` |
 
-## 统一金标准数据集（默认）
+## 统一专家金标准
 
-**2026-06-25 起的默认基准数据集。** 四个来源数据集的 schema 统一超集，150 条目位于 `benchmark/data/ground_truth/unified/gs_NNN/`。
+统一专家金标准 R1 正在建设，尚未发布默认评测集。39 篇已标注的历史文献仅用于校准，不得当成确认集或默认金标。进度和准入条件见[统一金标协议](../docs/active/2026-12-03-unified-expert-gold-standard-r1.md)与[确认抽样框协议](../docs/active/2026-12-06-confirmatory-frame-414-r1.md)。
 
-每个 `gs_NNN/` 目录完全自包含：`expected.json`（统一 schema）、`source.md`（+ 多语言 `source_*.md`）、`source.pdf`。所有条目共享一个扁平、字段完整的 schema。
-
-### 来源溯源
-
-每个统一条目携带到原始数据集的溯源信息。权威来源为 `unified/manifest.json`（schema 版本 1.1.0）。
-
-### 分层评估
-
-报告统一数据集的基准指标时，**按 `source_dataset` 分层**。聚合数字会掩盖每个数据集的性能差异。
-
-### 批量/分片执行
-
-```bash
-# 完整数据集（150 条目）
-PYTHONPATH=. uv --project backend run python -m benchmark.layer3.evaluate
-
-# 单个分片（每分片 10 条目）
-PYTHONPATH=. uv --project backend run python -m benchmark.layer3.evaluate --shard-index 0 --shard-size 10
-
-# 特定条目
-PYTHONPATH=. uv --project backend run python -m benchmark.layer3.evaluate --entries gs_000 gs_001 gs_002
-
-# 带并发
-PYTHONPATH=. uv --project backend run python -m benchmark.layer3.evaluate --shard-index 0 --shard-size 20 --concurrency 4
-```
+旧版 150 条统一基准和 ClinVar 融合集已退役。需要复算历史结果时，显式使用 `benchmark/data/archive/legacy-ground-truth-retired-r1/` 中的对应版本；不以暂存候选或校准集替代。
 
 ## 配置
 
