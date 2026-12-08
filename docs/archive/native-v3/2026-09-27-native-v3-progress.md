@@ -20,8 +20,8 @@
 设计完成，工程框架已开始，尚未通过 G0 或真实模型预检。
 
 - [2026-09-27 核查报告](../archive/papers/2026-09-27-plan-progress-audit/README.md)
-- [详细设计与执行计划](../planned/2026-09-25-native-evidence-experiments/01-design.md)
-- [工作包状态](../planned/2026-09-25-native-evidence-experiments/work-packages.csv)
+- [详细设计与执行计划](../research-2026-11/2026-09-25-native-evidence-experiments/01-design.md)
+- [工作包状态](../research-2026-11/2026-09-25-native-evidence-experiments/work-packages.csv)
 
 下一节点：[BIO 开发可行性与 Rett 测试来源准备](2026-10-15-native-v3-bio-and-test-readiness.md)。WP11/WP12初步盘点报告和两份暴露清单已[归档](../archive/papers/2026-10-15-wp11-wp12-offline-inventory/README.md)，工作包准入仍为in-progress。后续检索维持Rett；ABC单列域外，不因同刊同领域强制合组；Aron于2026-10-16经用户B项自述确认已暴露，归calibration并排除Test-v3；[事件记录](../archive/papers/2026-10-16-aron-exposure-attestation/README.md)已归档，当前五条intake无可继续按未暴露Rett来源推进的条目，需补充新来源。可准备tmVar3已暴露开发集小样本测试，先固定版本、资源、条款和输入；本轮未运行BIO或付费模型。已纠正G1四篇56次翻译与WP10累计258次的范围混淆、西班牙语开发集遗漏；25行账本须与55行历史清单统一核验。WP10 completed-offline、G1/G2待验收状态保持。
 

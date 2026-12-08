@@ -611,47 +611,8 @@ Other:
 - Modify: `services/model-server/app/api/rerank.py`
 
 ```bash
-# Config
-cp worktrees/UHLC0N_quartz/backend/src/core/config.py backend/src/core/config.py
-cp worktrees/UHLC0N_quartz/backend/config/defaults/main.yaml backend/config/defaults/main.yaml
-cp worktrees/UHLC0N_quartz/backend/config/environments/development.yaml backend/config/environments/development.yaml
-cp worktrees/UHLC0N_quartz/backend/config/templates/config.yaml.j2 backend/config/templates/config.yaml.j2
-
-# Deploy
-cp worktrees/UHLC0N_quartz/deploy/ansible/roles/backend/templates/production.yaml.j2 deploy/ansible/roles/backend/templates/production.yaml.j2
-cp worktrees/UHLC0N_quartz/deploy/ansible/roles/frontend/tasks/main.yml deploy/ansible/roles/frontend/tasks/main.yml
-mkdir -p deploy/ansible/roles/frontend/templates
-cp worktrees/UHLC0N_quartz/deploy/ansible/roles/frontend/templates/frontend.env.j2 deploy/ansible/roles/frontend/templates/
-cp worktrees/UHLC0N_quartz/deploy/ansible/roles/frontend/templates/acmg-frontend.service.j2 deploy/ansible/roles/frontend/templates/
-cp worktrees/UHLC0N_quartz/deploy/ansible/roles/model-server/tasks/main.yml deploy/ansible/roles/model-server/tasks/main.yml
-cp worktrees/UHLC0N_quartz/deploy/ansible/roles/model-server/templates/acmg-model-server.service.j2 deploy/ansible/roles/model-server/templates/
-cp worktrees/UHLC0N_quartz/deploy/ansible/inventories/production/group_vars/all.yml deploy/ansible/inventories/production/group_vars/all.yml
-cp worktrees/UHLC0N_quartz/deploy/ansible/inventories/production/hosts-single-server.yml.example deploy/ansible/inventories/production/hosts-single-server.yml.example
-
-# Frontend
-cp worktrees/UHLC0N_quartz/frontend/middleware.ts frontend/middleware.ts
-cp worktrees/UHLC0N_quartz/frontend/next.config.ts frontend/next.config.ts
-cp worktrees/UHLC0N_quartz/frontend/src/features/auth/hooks/useAuth.ts frontend/src/features/auth/hooks/useAuth.ts
-cp worktrees/UHLC0N_quartz/frontend/src/features/auth/services/auth.ts frontend/src/features/auth/services/auth.ts
-mkdir -p frontend/app/api/auth/login
-cp worktrees/UHLC0N_quartz/frontend/app/api/auth/login/route.ts frontend/app/api/auth/login/
-cp -r worktrees/UHLC0N_quartz/frontend/app/api/auth/logout frontend/app/api/auth/
-
-# Model server
-cp worktrees/UHLC0N_quartz/services/model-server/app/config.py services/model-server/app/config.py
-cp worktrees/UHLC0N_quartz/services/model-server/app/enums/model_type.py services/model-server/app/enums/model_type.py
-cp worktrees/UHLC0N_quartz/services/model-server/app/models/__init__.py services/model-server/app/models/__init__.py
-cp worktrees/UHLC0N_quartz/services/model-server/app/models/schemas.py services/model-server/app/models/schemas.py
-cp worktrees/UHLC0N_quartz/services/model-server/main.py services/model-server/main.py
-cp worktrees/UHLC0N_quartz/services/model-server/pyproject.toml services/model-server/pyproject.toml
-cp worktrees/UHLC0N_quartz/services/model-server/tests/conftest.py services/model-server/tests/conftest.py
-cp worktrees/UHLC0N_quartz/services/model-server/tests/test_main_wiring.py services/model-server/tests/test_main_wiring.py
-cp worktrees/UHLC0N_quartz/services/model-server/tests/test_model_server_config.py services/model-server/tests/test_model_server_config.py
-cp worktrees/UHLC0N_quartz/services/model-server/app/api/embedding.py services/model-server/app/api/embedding.py
-cp worktrees/UHLC0N_quartz/services/model-server/app/api/rerank.py services/model-server/app/api/rerank.py
-
-# Docker
-cp worktrees/UHLC0N_quartz/docker-compose.yml docker-compose.yml
+[已省略 42 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# Config
 ```
 
 ### Task 31: Verify diff

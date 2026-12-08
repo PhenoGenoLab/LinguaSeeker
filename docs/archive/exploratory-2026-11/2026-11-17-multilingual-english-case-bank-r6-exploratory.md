@@ -1,6 +1,6 @@
 # 多语种/英文统一病例库 R6（共济失调扩展）
 
-> 勘误：以下汇总发现计数及来源锚点问题，暂停用于推断；详见[原文复核与勘误](2026-11-17-case-bank-r6-integrity-audit-r1.md)。
+> 勘误：以下汇总发现计数及来源锚点问题，暂停用于推断；详见[原文复核与勘误](../research-2026-11/2026-11-17-case-bank-r6-integrity-audit-r1.md)。
 
 **Status:** in-progress  
 **Created:** 2026-11-17  

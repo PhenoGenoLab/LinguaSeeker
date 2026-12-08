@@ -28,41 +28,8 @@
 ## Current Problem Inventory
 
 ```
-A. API layer directly instantiates core services ← P0
-   src/api/v1/evidence.py:29 → FeedbackService(session)
-   src/api/v1/chat.py:43 → ChatService(session)
-   src/api/v1/delta_audit.py:32 → DeltaAuditService()
-   src/api/v1/source_link.py:27 → SourceLinker(session)
-
-B. Phase 4 has no agents layer ← P0
-   src/agents/ only contains phase_1/2/3_adapter.py
-
-C. deps.py and main.py each create independent engines ← P0 (new)
-   deps.py:15-21 → _get_session_factory() lazy-inits engine (actual engine creation at line 19)
-   main.py:58-59 → lifespan calls build_async_engine(cfg) + async_session_factory(engine)
-   Result: two connection pools, two transaction isolation scopes
-
-D. EntityStandardizationService constructor binds session ← P1
-   src/core/standardize_entities_and_align_knowledge/api.py:102
-   → def __init__(self, cfg, session) forces the SessionBoundStandardizationService wrapper
-
-E. state_persistence — two files doing the same thing ← P1
-   state_persistence.py → StatePersistenceService(session) for tests (will be renamed to DirectStatePersistence)
-   state_persistence_factory.py → SessionBoundPersistence(session_factory) for prod
-
-F. app/main.py lifespan ~100 lines of DI logic ← P1
-   should be extracted to a dedicated module
-
-G. DAO boundary blur ← P2 (deferred)
-   standardization repositories live in core/ instead of dao/
-
-H. Service facade naming inconsistency ← P2 (deferred)
-   api.py / service.py / workflow.py used interchangeably
-
-I. delta_audit.py directly imports DAO model ← P2 (deferred, documented)
-   src/api/v1/delta_audit.py:19 → from src.dao.postgresql.models import ReviewAuditEvent
-   Used in _to_response() for ORM→API conversion. Does not violate api→dao layering,
-   but inconsistent with the contracts pattern (should use contract types, not raw ORM models).
+[已省略 36 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：A. API layer directly instantiates core services ← P0
 ```
 
 ---
@@ -103,34 +70,8 @@ Write the passing test count to `progress.txt`:
 
 **Step 1: Create `src/api/wiring.py` — extract engine/session_factory creation**
 ```python
-"""Application dependency wiring — single source of truth for engine & session factory."""
-from __future__ import annotations
-
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
-
-from src.core.config import get_config
-from src.dao.postgresql.connection import async_session_factory, build_async_engine
-
-_engine: AsyncEngine | None = None
-_session_factory: async_sessionmaker[AsyncSession] | None = None
-
-
-def get_session_factory() -> async_sessionmaker[AsyncSession]:
-    """Lazy-init and return the singleton session factory."""
-    global _engine, _session_factory
-    if _session_factory is None:
-        _engine = build_async_engine(get_config())
-        _session_factory = async_session_factory(_engine)
-    return _session_factory
-
-
-async def dispose_engine() -> None:
-    """Teardown the engine (called from lifespan shutdown)."""
-    global _engine, _session_factory
-    if _engine is not None:
-        await _engine.dispose()
-        _engine = None
-        _session_factory = None
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Application dependency wiring — single source of truth for engine & session factory."""
 ```
 
 ---
@@ -206,52 +147,8 @@ git commit -m "refactor: unify session factory into wiring.py, eliminate dual en
 **Step 1: Create `src/agents/phase_4_factory.py`**
 
 ```python
-"""Phase 4 service factory — thin delegate between API and core services.
-
-Phase 4 (evidence review, chat, audit, source linking) is interactive
-request-response, not a LangGraph pipeline node.  This factory provides
-the agents-layer boundary so API routes never import core services directly.
-"""
-from __future__ import annotations
-
-from typing import Any
-
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from src.core.visualize_evidence_with_expert_in_loop.chat_service import ChatService
-from src.core.visualize_evidence_with_expert_in_loop.delta_audit_service import (
-    DeltaAuditService,
-)
-from src.core.visualize_evidence_with_expert_in_loop.feedback_service import (
-    FeedbackService,
-)
-from src.core.visualize_evidence_with_expert_in_loop.source_linker import SourceLinker
-
-
-class Phase4ServiceFactory:
-    """Creates Phase 4 services with per-request sessions.
-
-    Long-lived dependencies (cfg) are injected at construction time.
-    Short-lived dependencies (AsyncSession) are passed per-method-call.
-    """
-
-    def __init__(self, cfg: Any):
-        self._cfg = cfg
-        # DeltaAuditService is stateless — create once
-        self._delta_audit = DeltaAuditService()
-
-    def create_feedback_service(self, session: AsyncSession) -> FeedbackService:
-        return FeedbackService(session)
-
-    def create_chat_service(self, session: AsyncSession) -> ChatService:
-        return ChatService(session)
-
-    def create_source_linker(self, session: AsyncSession) -> SourceLinker:
-        return SourceLinker(session)
-
-    @property
-    def delta_audit(self) -> DeltaAuditService:
-        return self._delta_audit
+[已省略 47 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Phase 4 service factory — thin delegate between API and core services.
 ```
 
 ---
@@ -639,92 +536,8 @@ git commit -m "refactor: pass session as method param to EntityStandardizationSe
 Rename the existing `StatePersistenceService` to `DirectStatePersistence`, append `SessionBoundStatePersistence`:
 
 ```python
-"""State persistence layer for pipeline orchestrator.
-
-Two implementations:
-- DirectStatePersistence: binds a single session (unit tests).
-- SessionBoundStatePersistence: session-per-operation (production).
-"""
-from __future__ import annotations
-
-from typing import Optional
-from uuid import UUID
-
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from src.agents.contracts import PipelineGraphState
-from src.dao.postgresql.models import PipelineRunState
-
-
-class DirectStatePersistence:
-    """Save/load PipelineGraphState with a fixed session.
-
-    Intended for unit tests with short-lived sessions only.
-    """
-
-    def __init__(self, session: AsyncSession):
-        self._session = session
-
-    async def save(self, state: PipelineGraphState) -> None:
-        existing = await self._session.get(
-            PipelineRunState, UUID(state.processing_run_id)
-        )
-        state_json = state.model_dump(mode="json")
-        if existing:
-            existing.state_json = state_json
-        else:
-            new_record = PipelineRunState(
-                processing_run_id=UUID(state.processing_run_id),
-                source_document_id=UUID(state.source_document_id),
-                state_json=state_json,
-            )
-            self._session.add(new_record)
-        await self._session.commit()
-
-    async def load(self, processing_run_id: str) -> Optional[PipelineGraphState]:
-        record = await self._session.get(
-            PipelineRunState, UUID(processing_run_id)
-        )
-        if record is None:
-            return None
-        return PipelineGraphState.model_validate(record.state_json)
-
-
-class SessionBoundStatePersistence:
-    """Save/load PipelineGraphState with session-per-operation.
-
-    Creates a fresh session for each save()/load() call, avoiding
-    stale-session bugs in long-lived contexts (production lifespan).
-    """
-
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]):
-        self._session_factory = session_factory
-
-    async def save(self, state: PipelineGraphState) -> None:
-        async with self._session_factory() as session:
-            existing = await session.get(
-                PipelineRunState, UUID(state.processing_run_id)
-            )
-            state_json = state.model_dump(mode="json")
-            if existing:
-                existing.state_json = state_json
-            else:
-                new_record = PipelineRunState(
-                    processing_run_id=UUID(state.processing_run_id),
-                    source_document_id=UUID(state.source_document_id),
-                    state_json=state_json,
-                )
-                session.add(new_record)
-            await session.commit()
-
-    async def load(self, processing_run_id: str) -> Optional[PipelineGraphState]:
-        async with self._session_factory() as session:
-            record = await session.get(
-                PipelineRunState, UUID(processing_run_id)
-            )
-            if record is None:
-                return None
-            return PipelineGraphState.model_validate(record.state_json)
+[已省略 87 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""State persistence layer for pipeline orchestrator.
 ```
 
 ---
@@ -785,96 +598,8 @@ git commit -m "refactor: merge state_persistence_factory into state_persistence 
 **Step 1: Append `wire_dependencies(app)` to `wiring.py`**
 
 ```python
-def wire_dependencies(app) -> None:
-    """Assemble and inject all application dependencies.
-
-    Called once from lifespan startup.  Creates the full service graph:
-    engine → session_factory → adapters → orchestrator → runner → factory.
-    """
-    from src.agents.concurrency import PipelineSemaphore, RetryablePhaseExecutor
-    from src.agents.orchestrator import PipelineOrchestrator
-    from src.agents.phase_1_adapter import Phase1Adapter
-    from src.agents.phase_2_adapter import Phase2Adapter
-    from src.agents.phase_3_adapter import Phase3Adapter
-    from src.agents.phase_4_factory import Phase4ServiceFactory
-    from src.agents.runner import PipelineRunner
-    from src.agents.state_persistence import SessionBoundStatePersistence
-    from src.api.deps import set_phase4_factory
-    from src.api.v1.pipeline import set_pipeline_runner
-    from src.core.config import get_config
-    from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.api import (
-        EvidenceExtractionService,
-    )
-    from src.core.cross_lingual_process_and_extract_evidence.workflow import (
-        TranslationService,
-    )
-    from src.core.ingest_and_digitize_data.document_acquisition.service import (
-        DocumentAcquisitionService,
-    )
-    from src.core.ingest_and_digitize_data.parse_document.local.parser import (
-        MinerULocalParser,
-    )
-    from src.core.ingest_and_digitize_data.parse_document.orchestrator import (
-        DocumentParseOrchestrator,
-    )
-    from src.core.ingest_and_digitize_data.parse_document.remote.parser import (
-        MinerURemoteParser,
-    )
-    from src.core.ingest_and_digitize_data.parse_document.service import (
-        ParseDocumentService,
-    )
-    from src.core.standardize_entities_and_align_knowledge.api import (
-        EntityStandardizationService,
-    )
-
-    cfg = get_config()
-    session_factory = get_session_factory()
-
-    # ── Phase 1-3 services (long-lived, no session in constructor) ──
-
-    acquisition_service = DocumentAcquisitionService()
-    remote_parser = MinerURemoteParser(api_token=cfg.mineru_api_token)
-    local_parser = MinerULocalParser()
-    parse_orchestrator = DocumentParseOrchestrator(remote=remote_parser, local=local_parser)
-    parse_service = ParseDocumentService(parse_orchestrator)
-    translation_service = TranslationService(cfg=cfg)
-    extraction_service = EvidenceExtractionService(cfg=cfg)
-    standardization_service = EntityStandardizationService(cfg=cfg)
-
-    # ── Phase adapters ──
-
-    phase_adapters = {
-        "phase_1": Phase1Adapter(acquisition_service, parse_service),
-        "phase_2": Phase2Adapter(translation_service, extraction_service),
-        "phase_3": Phase3Adapter(standardization_service, session_factory),
-    }
-
-    # ── Orchestrator + Runner ──
-
-    persistence = SessionBoundStatePersistence(session_factory)
-    retry_executor = RetryablePhaseExecutor(max_retries=2, backoff_base=30.0)
-
-    orchestrator = PipelineOrchestrator(
-        phase_adapters=phase_adapters,
-        state_persistence=persistence,
-        retry_executor=retry_executor,
-    )
-
-    semaphore = PipelineSemaphore(max_concurrent=2)
-    runner = PipelineRunner(
-        orchestrator=orchestrator,
-        semaphore=semaphore,
-        state_persistence=persistence,
-    )
-
-    # ── Phase 4 factory ──
-
-    phase4_factory = Phase4ServiceFactory(cfg=cfg)
-
-    # ── Inject into global registries (consumed by API routes) ──
-
-    set_pipeline_runner(runner)
-    set_phase4_factory(phase4_factory)
+[已省略 91 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def wire_dependencies(app) -> None:
 ```
 
 > **Design note:** All imports inside `wire_dependencies()` are local (function-body) imports. This avoids the circular dependency `wiring.py → deps.py` vs `deps.py → wiring.py` at module load time. The function is only called from `lifespan` startup, by which point `deps.py` is already fully loaded.
@@ -885,43 +610,8 @@ def wire_dependencies(app) -> None:
 After (complete file):
 
 ```python
-"""FastAPI application entry point."""
-from __future__ import annotations
-
-from contextlib import asynccontextmanager
-
-from fastapi import FastAPI
-from loguru import logger
-
-from src.api.v1.router import router as v1_router
-from src.api.wiring import wire_dependencies, dispose_engine
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Initialize and teardown application resources."""
-    logger.info("Starting Lingua Seekerbackend")
-    wire_dependencies(app)
-    logger.info("Pipeline orchestrator initialized")
-    yield
-    await dispose_engine()
-    logger.info("Lingua Seekerbackend stopped")
-
-
-app = FastAPI(
-    title="ACMG Lingua",
-    description="Multi-Agent infrastructure platform for medical genetics literature automation",
-    version="0.1.0",
-    lifespan=lifespan,
-)
-
-app.include_router(v1_router)
-
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    """Health check endpoint."""
-    return {"status": "ok"}
+[已省略 38 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""FastAPI application entry point."""
 ```
 
 Delete all imports that were moved into `wire_dependencies()` (the local imports inside the old lifespan function — `build_async_engine`, `async_session_factory`, all agent/core service imports, etc.).

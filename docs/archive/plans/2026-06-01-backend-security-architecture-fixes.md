@@ -24,56 +24,8 @@
 **Step 1: Write the failing test**
 
 ```python
-"""Tests for pipeline route authentication."""
-from __future__ import annotations
-
-from unittest.mock import AsyncMock, patch
-
-import pytest
-from httpx import ASGITransport, AsyncClient
-
-
-@pytest.mark.asyncio
-async def test_pipeline_run_requires_api_key():
-    """POST /api/v1/pipeline/run should require X-API-Key when API_KEY is configured."""
-    with patch("src.core.config.get_config") as mock_cfg, \
-         patch("src.utils.health.check_all_connections", new_callable=AsyncMock,
-               return_value=AsyncMock(failed_services=AsyncMock(return_value=[]))):
-        from src.core.config import Settings
-        mock_cfg.return_value = Settings(api_key="test-secret")
-
-        from app.main import create_app
-        app = create_app()
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post(
-                "/api/v1/pipeline/run",
-                json={
-                    "source_type": "online",
-                    "mode": "full",
-                    "query": "BRCA1",
-                },
-            )
-            assert resp.status_code == 401
-
-
-@pytest.mark.asyncio
-async def test_pipeline_status_requires_api_key():
-    """GET /api/v1/pipeline/runs/{id}/status should require X-API-Key."""
-    with patch("src.core.config.get_config") as mock_cfg, \
-         patch("src.utils.health.check_all_connections", new_callable=AsyncMock,
-               return_value=AsyncMock(failed_services=AsyncMock(return_value=[]))):
-        from src.core.config import Settings
-        mock_cfg.return_value = Settings(api_key="test-secret")
-
-        from app.main import create_app
-        app = create_app()
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.get(
-                "/api/v1/pipeline/runs/test-run-id/status",
-            )
-            assert resp.status_code == 401
+[已省略 51 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for pipeline route authentication."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -134,47 +86,8 @@ Now requires valid X-API-Key header when API_KEY env var is configured."
 **Step 1: Write the failing test**
 
 ```python
-"""Tests for pipeline upload size limits."""
-from __future__ import annotations
-
-import base64
-from unittest.mock import AsyncMock, patch
-
-import pytest
-from httpx import ASGITransport, AsyncClient
-
-
-@pytest.mark.asyncio
-async def test_upload_rejects_oversized_files():
-    """POST /api/v1/pipeline/run should reject files exceeding size limit."""
-    # Create 101MB base64 payload (exceeds 100MB limit)
-    large_content = base64.b64encode(b"x" * (101 * 1024 * 1024)).decode()
-
-    with patch("src.core.config.get_config") as mock_cfg, \
-         patch("src.utils.health.check_all_connections", new_callable=AsyncMock,
-               return_value=AsyncMock(failed_services=AsyncMock(return_value=[]))):
-        from src.core.config import Settings
-        mock_cfg.return_value = Settings(
-            api_key="test-secret",
-            mineru_max_file_size_mb=100,
-        )
-
-        from app.main import create_app
-        app = create_app()
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post(
-                "/api/v1/pipeline/run",
-                json={
-                    "source_type": "local",
-                    "mode": "full",
-                    "content_base64": large_content,
-                    "filename": "large.pdf",
-                },
-                headers={"X-API-Key": "test-secret"},
-            )
-            assert resp.status_code == 413
-            assert "File too large" in resp.json()["detail"]
+[已省略 42 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for pipeline upload size limits."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -235,59 +148,8 @@ mineru_max_file_size_mb config before decoding. Returns 413 if exceeded."
 **Step 1: Write the failing test**
 
 ```python
-"""Tests for pipeline upload path traversal prevention."""
-from __future__ import annotations
-
-import base64
-from unittest.mock import AsyncMock, patch
-
-import pytest
-from httpx import ASGITransport, AsyncClient
-
-
-@pytest.mark.asyncio
-async def test_upload_strips_directory_from_filename():
-    """POST /api/v1/pipeline/run should strip directory components from filename."""
-    small_content = base64.b64encode(b"test content").decode()
-
-    with patch("src.core.config.get_config") as mock_cfg, \
-         patch("src.utils.health.check_all_connections", new_callable=AsyncMock,
-               return_value=AsyncMock(failed_services=AsyncMock(return_value=[]))), \
-         patch("src.api.v1.pipeline.get_pipeline_runner") as mock_runner:
-
-        from src.core.config import Settings
-        mock_cfg.return_value = Settings(api_key="test-secret")
-
-        # Mock runner to capture the state passed to start()
-        captured_state = {}
-        def capture_start(state):
-            captured_state["upload_file_path"] = state.upload_file_path
-            from unittest.mock import MagicMock
-            return MagicMock(add_done_callback=lambda cb: None)
-
-        mock_runner.return_value.start = capture_start
-
-        from app.main import create_app
-        app = create_app()
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            resp = await client.post(
-                "/api/v1/pipeline/run",
-                json={
-                    "source_type": "local",
-                    "mode": "full",
-                    "content_base64": small_content,
-                    "filename": "../../etc/passwd",  # Path traversal attempt
-                },
-                headers={"X-API-Key": "test-secret"},
-            )
-            assert resp.status_code == 202
-
-            # Verify directory components were stripped
-            upload_path = captured_state["upload_file_path"]
-            assert "../" not in upload_path
-            assert "etc/passwd" not in upload_path
-            assert upload_path.endswith("passwd")  # Only filename kept
+[已省略 54 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for pipeline upload path traversal prevention."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -358,54 +220,8 @@ Run: `cd backend && uv lock && uv sync`
 **Step 2: Write the failing test**
 
 ```python
-"""Tests for API rate limiting."""
-from __future__ import annotations
-
-import time
-from unittest.mock import AsyncMock, patch
-
-import pytest
-from httpx import ASGITransport, AsyncClient
-
-
-@pytest.mark.asyncio
-async def test_pipeline_run_rate_limited():
-    """POST /api/v1/pipeline/run should be rate limited."""
-    with patch("src.core.config.get_config") as mock_cfg, \
-         patch("src.utils.health.check_all_connections", new_callable=AsyncMock,
-               return_value=AsyncMock(failed_services=AsyncMock(return_value=[]))), \
-         patch("src.api.v1.pipeline.get_pipeline_runner") as mock_runner:
-
-        from src.core.config import Settings
-        mock_cfg.return_value = Settings(api_key="test-secret")
-
-        # Mock runner to avoid actual pipeline execution
-        from unittest.mock import MagicMock
-        mock_runner.return_value.start = MagicMock(
-            return_value=MagicMock(add_done_callback=lambda cb: None)
-        )
-
-        from app.main import create_app
-        app = create_app()
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            # Send 11 requests (limit is 10 per minute)
-            responses = []
-            for _ in range(11):
-                resp = await client.post(
-                    "/api/v1/pipeline/run",
-                    json={
-                        "source_type": "online",
-                        "mode": "full",
-                        "query": "BRCA1",
-                    },
-                    headers={"X-API-Key": "test-secret"},
-                )
-                responses.append(resp.status_code)
-
-            # First 10 should succeed (202), 11th should be rate limited (429)
-            assert responses[:10] == [202] * 10
-            assert responses[10] == 429
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for API rate limiting."""
 ```
 
 **Step 3: Run test to verify it fails**
@@ -443,87 +259,8 @@ Update `backend/app/main.py:95-100` (after middleware registration):
 Update `backend/src/api/v1/pipeline.py:159-195`:
 
 ```python
-from src.api.rate_limit import limiter
-from starlette.requests import Request
-
-# ... other imports ...
-
-@router.post("/run", response_model=PipelineRunResponse, status_code=202)
-@limiter.limit("10/minute")
-async def start_pipeline_run(
-    request: Request,  # Required by slowapi - must be first parameter
-    body: PipelineRunRequest,  # Renamed from 'request' to avoid conflict
-    _api_key: str | None = Depends(require_api_key),
-):
-    """Start a new pipeline run.
-
-    Returns immediately with processing_run_id. Poll status_url for progress.
-    N3 fix: Checks for duplicate in-progress runs before starting.
-    """
-    runner = get_pipeline_runner()
-
-    # N3: Duplicate run prevention — check if same source is already being processed
-    source_key = body.filename or (body.query or "")
-    if source_key and runner.is_running_for_source(source_key):
-        raise HTTPException(
-            status_code=409,
-            detail=f"A pipeline run is already in progress for this source: {source_key}",
-        )
-
-    processing_run_id = str(uuid.uuid4())
-    source_document_id = str(uuid.uuid4())
-
-    # Decode base64 content and write to temp file if provided
-    upload_file_path = None
-    if body.content_base64:
-        content_bytes = base64.b64decode(body.content_base64)
-        fname = body.filename or f"{processing_run_id}.bin"
-        temp_dir = Path("data/pipeline/uploads")
-        temp_dir.mkdir(parents=True, exist_ok=True)
-        upload_file_path = str(temp_dir / f"{processing_run_id}_{fname}")
-        async with aiofiles.open(upload_file_path, "wb") as f:
-            await f.write(content_bytes)
-
-    # Determine online acquisition action
-    online_action = None
-    if body.source_type == "online":
-        if body.identifiers:
-            online_action = "fetch"
-        else:
-            online_action = "search"
-
-    initial_state = PipelineGraphState(
-        processing_run_id=processing_run_id,
-        source_document_id=source_document_id,
-        mode=PipelineMode(body.mode),
-        source_type=SourceType(body.source_type),
-        target_phase=body.target_phase,
-        source_key=source_key or None,
-        upload_file_path=upload_file_path,
-        query=body.query,
-        identifiers=body.identifiers,
-        action=online_action,
-        created_at=datetime.now().isoformat(),
-    )
-
-    task = runner.start(initial_state)
-
-    # Clean up temp file after pipeline completes (success or failure)
-    if upload_file_path:
-        def _cleanup_temp_file(t: object) -> None:
-            try:
-                Path(upload_file_path).unlink(missing_ok=True)
-            except OSError:
-                pass
-
-        task.add_done_callback(_cleanup_temp_file)
-
-    return PipelineRunResponse(
-        processing_run_id=processing_run_id,
-        source_document_id=source_document_id,
-        status="accepted",
-        status_url=f"/api/v1/pipeline/runs/{processing_run_id}/status",
-    )
+[已省略 82 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.api.rate_limit import limiter
 ```
 
 Update `backend/src/api/v1/evidence.py:20`:
@@ -643,43 +380,8 @@ git commit -m "chore(backend): remove duplicate docstring in config.py"
 **Step 1: Write the failing test**
 
 ```python
-"""Tests for error response type safety."""
-from __future__ import annotations
-
-import ast
-import inspect
-
-
-def test_error_response_uses_typed_dict():
-    """_error_response should use TypedDict for body and error fields."""
-    from app.main import _error_response
-
-    # Get function source and parse AST
-    source = inspect.getsource(_error_response)
-    tree = ast.parse(source)
-
-    # Find the function definition
-    func_def = tree.body[0]
-    assert isinstance(func_def, ast.FunctionDef)
-
-    # Check that function body uses TypedDict types
-    found_error_detail_typed = False
-    found_body_typed = False
-
-    for node in ast.walk(func_def):
-        if isinstance(node, ast.AnnAssign):
-            # Check for: error_detail: ErrorDetail = ...
-            if isinstance(node.target, ast.Name):
-                if node.target.id == "error_detail" and isinstance(node.annotation, ast.Name):
-                    if node.annotation.id == "ErrorDetail":
-                        found_error_detail_typed = True
-                # Check for: body: ErrorResponseBody = ...
-                if node.target.id == "body" and isinstance(node.annotation, ast.Name):
-                    if node.annotation.id == "ErrorResponseBody":
-                        found_body_typed = True
-
-    assert found_error_detail_typed, "error_detail should be typed as ErrorDetail"
-    assert found_body_typed, "body should be typed as ErrorResponseBody"
+[已省略 38 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for error response type safety."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -692,43 +394,8 @@ Expected: FAIL — current code uses `dict[str, Any]` instead of TypedDict.
 Update `backend/app/main.py:26-37`:
 
 ```python
-from typing import TypedDict
-
-
-class ErrorDetail(TypedDict, total=False):
-    """Error detail structure."""
-    code: str
-    message: str
-    details: list[dict[str, Any]]
-
-
-class ErrorResponseBody(TypedDict):
-    """Error response envelope."""
-    error: ErrorDetail
-    request_id: str
-
-
-def _error_response(
-    *,
-    code: str,
-    message: str,
-    request_id: str,
-    status: int,
-    errors: list[dict[str, Any]] | None = None,
-) -> JSONResponse:
-    """Build a structured error response envelope with X-Request-ID header."""
-    error_detail: ErrorDetail = {
-        "code": code,
-        "message": message,
-    }
-    if errors is not None:
-        error_detail["details"] = errors
-
-    body: ErrorResponseBody = {
-        "error": error_detail,
-        "request_id": request_id,
-    }
-    return JSONResponse(status_code=status, content=body, headers={"X-Request-ID": request_id})
+[已省略 38 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from typing import TypedDict
 ```
 
 **Step 4: Run test to verify it passes**

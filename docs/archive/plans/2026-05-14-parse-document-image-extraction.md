@@ -150,68 +150,8 @@ git commit -m "feat: add images dict to ParseResult for image bytes storage"
 **Step 1: Write the failing test**
 
 ```python
-# In test_mineru_parser.py, add:
-
-def test_parse_extracted_content_collects_images(self, parser):
-    """Verify parser collects image files from zip."""
-    with tempfile.TemporaryDirectory() as tmp:
-        content_dir = Path(tmp) / "extract"
-        content_dir.mkdir()
-
-        # Create images directory with a fake image
-        images_dir = content_dir / "images"
-        images_dir.mkdir()
-        fake_jpg = b"\xff\xd8\xff\xe0\x00fake_jpg_data"
-        (images_dir / "fig1.jpg").write_bytes(fake_jpg)
-
-        # full.md
-        (content_dir / "full.md").write_text("# Title", encoding="utf-8")
-
-        # content_list.json with image block
-        content_list = [
-            {"type": "text", "text": "Title", "text_level": 1, "page_idx": 0},
-            {
-                "type": "image",
-                "img_path": "images/fig1.jpg",
-                "image_caption": ["Figure 1"],
-                "page_idx": 0,
-            },
-        ]
-        (content_dir / "test_content_list.json").write_text(
-            json.dumps(content_list, ensure_ascii=False), encoding="utf-8"
-        )
-
-        result = parser._parse_extracted_content(content_dir)
-
-    assert result["state"] == "done"
-    assert len(result["images"]) == 1
-    assert "images/fig1.jpg" in result["images"]
-    assert result["images"]["images/fig1.jpg"] == fake_jpg
-
-
-def test_parse_extracted_content_figure_has_img_path(self, parser):
-    """Verify figure data includes img_path."""
-    with tempfile.TemporaryDirectory() as tmp:
-        content_dir = Path(tmp) / "extract"
-        content_dir.mkdir()
-        (content_dir / "full.md").write_text("text", encoding="utf-8")
-
-        content_list = [
-            {
-                "type": "image",
-                "img_path": "images/fig1.jpg",
-                "image_caption": ["Figure 1"],
-                "page_idx": 0,
-            },
-        ]
-        (content_dir / "test_content_list.json").write_text(
-            json.dumps(content_list), encoding="utf-8"
-        )
-
-        result = parser._parse_extracted_content(content_dir)
-
-    page = result["pages"][0]
-    assert page["figures"][0]["img_path"] == "images/fig1.jpg"
+[已省略 63 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# In test_mineru_parser.py, add:
 ```
 
 **Step 2: Run test to verify it fails**
@@ -267,56 +207,8 @@ def _collect_images(self, extract_dir: Path) -> dict[str, bytes]:
 5. Update `_parse_extracted_content` to collect images once and merge into whichever format path wins. Instead of sprinkling `images=self._collect_images(extract_dir)` across 4 separate return statements, collect once at the top and merge into the result before returning:
 
 ```python
-# In _parse_extracted_content, collect images once, merge at return point:
-images = self._collect_images(extract_dir)
-
-# ... existing format detection logic ...
-
-# Priority 1: content_list.json
-if content_list_files:
-    try:
-        data = json.loads(content_list_files[0].read_text(encoding="utf-8"))
-        if isinstance(data, list) and data:
-            result = self._parse_content_list_json(data, full_markdown)
-            result["images"] = images
-            return result
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        pass
-
-# Priority 2: layout.json
-for jf in json_files:
-    try:
-        data = json.loads(jf.read_text(encoding="utf-8"))
-        result: _MinerURawResult
-        if isinstance(data, dict) and "pdf_info" in data:
-            result = self._parse_content_json(data, md_files)
-        elif isinstance(data, list) and len(data) > 0:
-            result = self._parse_content_json({"pages": data}, md_files)
-        else:
-            continue
-        result["images"] = images
-        return result
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        continue
-
-# Priority 3: markdown files
-if md_files:
-    result = self._parse_markdown_files(md_files)
-    result["images"] = images
-    return result
-
-# Priority 4: full.md only
-if full_markdown:
-    return _MinerURawResult(
-        state="done",
-        total_pages=1,
-        title=None,
-        authors=[],
-        abstract=None,
-        pages=[_MinerUPageData(page_number=1, markdown=full_markdown, figures=[], tables=[])],
-        full_markdown=full_markdown,
-        images=images,
-    )
+[已省略 51 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# In _parse_extracted_content, collect images once, merge at return point:
 ```
 
 This is cleaner and prevents silently losing images when a 5th format path is added later.
@@ -354,52 +246,8 @@ git commit -m "feat: extract image files and img_path from MinerU zip output"
 **Step 1: Write the failing test**
 
 ```python
-# In test_service.py, add:
-
-
-from unittest.mock import AsyncMock, patch
-
-# Standalone functions (no class needed — save() doesn't use orchestrator):
-
-@pytest.mark.asyncio
-async def test_save_persists_images(tmp_path):
-    from src.core.ingest_and_digitize_data.parse_document.contracts import (
-        DocumentMetadata, PageContent, ParseResult,
-    )
-    from src.core.ingest_and_digitize_data.parse_document.service import ParseDocumentService
-
-    service = ParseDocumentService(orchestrator=AsyncMock())  # orchestrator not needed for save
-
-    result = ParseResult(
-        metadata=DocumentMetadata(total_pages=1),
-        pages=[PageContent(page_number=1, markdown="Content")],
-        images={"images/fig1.jpg": b"\xff\xd8\xff\xe0"},
-    )
-
-    saved = await service.save(result, str(tmp_path))
-
-    assert saved.images_dir is not None
-    assert (saved.images_dir / "fig1.jpg").exists()
-    assert (saved.images_dir / "fig1.jpg").read_bytes() == b"\xff\xd8\xff\xe0"
-
-
-@pytest.mark.asyncio
-async def test_save_no_images(tmp_path):
-    from src.core.ingest_and_digitize_data.parse_document.contracts import (
-        DocumentMetadata, PageContent, ParseResult,
-    )
-    from src.core.ingest_and_digitize_data.parse_document.service import ParseDocumentService
-
-    service = ParseDocumentService(orchestrator=AsyncMock())
-
-    result = ParseResult(
-        metadata=DocumentMetadata(total_pages=1),
-        pages=[PageContent(page_number=1, markdown="Content")],
-    )
-
-    saved = await service.save(result, str(tmp_path))
-
-    assert saved.images_dir is None
+[已省略 47 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# In test_service.py, add:
 ```
 
 
@@ -452,32 +300,8 @@ class SavedFiles:
 
 2. Update `service.save()`:
 ```python
-async def save(self, result: ParseResult, output_dir: str) -> SavedFiles:
-    output_path = Path(output_dir)
-    output_path.mkdir(parents=True, exist_ok=True)
-
-    md_path = output_path / "output.md"
-    files_io.File(str(md_path)).write(result.full_markdown)
-
-    meta_path = output_path / "metadata.json"
-    files_io.File(str(meta_path)).write(json.dumps(result.metadata.model_dump(), indent=2))
-
-    images_dir: Path | None = None
-    if result.images:
-        images_dir = output_path / "images"
-        images_dir.mkdir(parents=True, exist_ok=True)
-        for rel_path, img_bytes in result.images.items():
-            img_file = images_dir / Path(rel_path).name
-            img_file.write_bytes(img_bytes)
-        logger.info(f"Saved {len(result.images)} images to {images_dir}")
-
-    return SavedFiles(
-        md_path=md_path,
-        metadata_path=meta_path,
-        output_dir=output_path,
-        created_at=datetime.now(timezone.utc),
-        images_dir=images_dir,
-    )
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：async def save(self, result: ParseResult, output_dir: str) -> SavedFiles:
 ```
 
 > **Note:** `Path(rel_path).name` strips subdirectory prefixes (e.g. `images/sub/a.jpg` → `a.jpg`). If MinerU ever produces nested image directories with same-named files, they would collide. Currently MinerU uses flat `images/` with unique filenames, so this is fine.
@@ -579,33 +403,8 @@ Expected: PASS
 **Step 4b: Add cross-cutting integration test** — verify the full pipe from `_build_result` to `FigurePosition.img_path`:
 
 ```python
-# In test_mineru_parser.py, add to TestMinerUParser:
-
-def test_build_result_propagates_img_path(self, parser):
-    """Verify _build_result correctly maps img_path through to FigurePosition."""
-    raw = {
-        "state": "done",
-        "total_pages": 1,
-        "title": None,
-        "authors": [],
-        "abstract": None,
-        "pages": [
-            {
-                "page_number": 1,
-                "markdown": "text",
-                "figures": [
-                    {"index": 1, "caption": "Fig 1", "img_path": "images/fig1.jpg"}
-                ],
-                "tables": [],
-            }
-        ],
-        "full_markdown": "text",
-        "images": {"images/fig1.jpg": b"\xff\xd8"},
-    }
-    result = parser._build_result(raw)
-
-    assert result.pages[0].figures[0].img_path == "images/fig1.jpg"
-    assert len(result.images) == 1
+[已省略 28 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# In test_mineru_parser.py, add to TestMinerUParser:
 ```
 
 Run: `cd backend && uv run pytest tests/core/ingest_and_digitize_data/parse_document/test_mineru_parser.py::TestMinerUParser::test_build_result_propagates_img_path -v`

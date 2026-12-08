@@ -52,107 +52,8 @@
 Create `backend/tests/dao/redis/test_connection.py`:
 
 ```python
-"""Tests for Redis connection helpers."""
-from __future__ import annotations
-
-from unittest.mock import MagicMock, patch
-
-import pytest
-
-
-def test_build_redis_client_passes_config_params() -> None:
-    """build_redis_client forwards all config values to redis.asyncio.Redis."""
-    from src.dao.redis.connection import build_redis_client
-
-    fake_cfg = MagicMock()
-    fake_cfg.redis.host = "127.0.0.1"
-    fake_cfg.redis.port = 6380
-    fake_cfg.redis.password = "s3cret"
-    fake_cfg.redis.db = 2
-    fake_cfg.redis.max_connections = 10
-
-    with (
-        patch("src.dao.redis.connection.get_config", return_value=fake_cfg),
-        patch("src.dao.redis.connection.aioredis.Redis") as mock_cls,
-    ):
-        build_redis_client()
-
-    mock_cls.assert_called_once_with(
-        host="127.0.0.1",
-        port=6380,
-        password="s3cret",
-        db=2,
-        max_connections=10,
-        decode_responses=False,
-    )
-
-
-def test_build_redis_client_passwordless() -> None:
-    """build_redis_client converts empty password string to None."""
-    from src.dao.redis.connection import build_redis_client
-
-    fake_cfg = MagicMock()
-    fake_cfg.redis.host = "localhost"
-    fake_cfg.redis.port = 6379
-    fake_cfg.redis.password = ""
-    fake_cfg.redis.db = 0
-    fake_cfg.redis.max_connections = 20
-
-    with (
-        patch("src.dao.redis.connection.get_config", return_value=fake_cfg),
-        patch("src.dao.redis.connection.aioredis.Redis") as mock_cls,
-    ):
-        build_redis_client()
-
-    mock_cls.assert_called_once_with(
-        host="localhost",
-        port=6379,
-        password=None,  # empty string coerced to None
-        db=0,
-        max_connections=20,
-        decode_responses=False,
-    )
-
-
-def test_build_redis_client_custom_db() -> None:
-    """build_redis_client passes custom db number to Redis constructor."""
-    from src.dao.redis.connection import build_redis_client
-
-    fake_cfg = MagicMock()
-    fake_cfg.redis.host = "redis.example.com"
-    fake_cfg.redis.port = 6379
-    fake_cfg.redis.password = "pw"
-    fake_cfg.redis.db = 3
-    fake_cfg.redis.max_connections = 5
-
-    with (
-        patch("src.dao.redis.connection.get_config", return_value=fake_cfg),
-        patch("src.dao.redis.connection.aioredis.Redis") as mock_cls,
-    ):
-        build_redis_client()
-
-    _, kwargs = mock_cls.call_args
-    assert kwargs["db"] == 3
-    assert kwargs["host"] == "redis.example.com"
-    assert kwargs["max_connections"] == 5
-
-
-def test_build_redis_client_uses_settings_param() -> None:
-    """build_redis_client accepts explicit Settings, skipping get_config()."""
-    from src.dao.redis.connection import build_redis_client
-
-    fake_cfg = MagicMock()
-    fake_cfg.redis.host = "custom-host"
-    fake_cfg.redis.port = 6379
-    fake_cfg.redis.password = ""
-    fake_cfg.redis.db = 0
-    fake_cfg.redis.max_connections = 10
-
-    with patch("src.dao.redis.connection.aioredis.Redis") as mock_cls:
-        build_redis_client(settings=fake_cfg)
-
-    _, kwargs = mock_cls.call_args
-    assert kwargs["host"] == "custom-host"
+[已省略 102 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for Redis connection helpers."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -165,40 +66,8 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'src.dao.redis.connecti
 Create `backend/src/dao/redis/connection.py`:
 
 ```python
-"""Async Redis client builder.
-
-Mirrors the PostgreSQL ``connection.py`` pattern: a pure builder function
-that creates a ``redis.asyncio.Redis`` client from application config.
-The singleton lifecycle is managed by ``src.api.wiring``.
-"""
-from __future__ import annotations
-
-import redis.asyncio as aioredis
-
-from src.core.config import Settings, get_config
-
-
-def build_redis_client(settings: Settings | None = None) -> aioredis.Redis:
-    """Build an async Redis client from application settings.
-
-    Args:
-        settings: Optional settings override. Uses ``get_config()`` when None.
-
-    Returns:
-        A ``redis.asyncio.Redis`` client configured with connection pooling.
-    """
-    cfg = settings or get_config()
-    # decode_responses=False: cache_repo stores/retrieves JSON as raw bytes
-    # via json.dumps/json.loads.  Consumers that need str should decode
-    # explicitly — keep the default safe for binary payloads.
-    return aioredis.Redis(
-        host=cfg.redis.host,
-        port=cfg.redis.port,
-        password=cfg.redis.password or None,
-        db=cfg.redis.db,
-        max_connections=cfg.redis.max_connections,
-        decode_responses=False,
-    )
+[已省略 35 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Async Redis client builder.
 ```
 
 **Step 4: Run test to verify it passes**
@@ -313,34 +182,8 @@ git commit -m "feat(redis): wire Redis client singleton into application lifecyc
 In `backend/tests/integration/test_app_startup.py`, add a test following the existing `AsyncClient` + `ASGITransport` pattern (no Starlette-internal APIs):
 
 ```python
-@pytest.mark.asyncio
-async def test_lifespan_disposes_redis_on_shutdown() -> None:
-    """Lifespan shutdown disposes both the Redis client and the PG engine."""
-    from unittest.mock import AsyncMock, patch
-
-    with (
-        patch("src.api.wiring.wire_dependencies"),
-        patch("src.api.wiring.dispose_engine", new_callable=AsyncMock) as mock_dispose_pg,
-        patch("src.api.wiring.dispose_redis", new_callable=AsyncMock) as mock_dispose_redis,
-        patch(
-            "src.utils.health.check_all_connections",
-            new_callable=AsyncMock,
-            return_value=HealthResult(postgres=True, redis=True),
-        ),
-        patch("src.api.rate_limit.init_limiter"),
-        patch("src.core.config.get_config") as mock_cfg,
-    ):
-        from src.core.config import Settings
-        mock_cfg.return_value = Settings()
-
-        from app.main import create_app
-        app = create_app()
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test"):
-            pass  # exiting context manager triggers lifespan shutdown
-
-    mock_dispose_pg.assert_awaited_once()
-    mock_dispose_redis.assert_awaited_once()
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Run test to verify it fails**
@@ -465,35 +308,8 @@ Expected: all passed (baseline)
 Update `backend/src/dao/redis/__init__.py` to export `build_redis_client`:
 
 ```python
-"""Redis data access layer."""
-
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from src.dao.redis.cache_repo import CACHE_PREFIX, CacheRepository
-    from src.dao.redis.connection import build_redis_client
-
-__all__ = ["CACHE_PREFIX", "CacheRepository", "build_redis_client"]
-
-# Module-level mapping for lazy imports to avoid recreating dict on every access
-_LAZY_IMPORTS: dict[str, str] = {
-    "CACHE_PREFIX": "src.dao.redis.cache_repo",
-    "CacheRepository": "src.dao.redis.cache_repo",
-    "build_redis_client": "src.dao.redis.connection",
-}
-
-
-def __getattr__(name: str):  # type: ignore[no-untyped-def]
-    """Lazy-load exports to avoid eager redis.asyncio dependency."""
-    import importlib
-
-    if name in _LAZY_IMPORTS:
-        module = importlib.import_module(_LAZY_IMPORTS[name])
-        return getattr(module, name)
-
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+[已省略 30 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Redis data access layer."""
 ```
 
 **Step 3: Run all Redis tests**

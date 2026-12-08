@@ -84,80 +84,8 @@ Use new internal graph node names:
 Create `backend/tests/core/cross_lingual_process_and_extract_evidence/extract_evidence/test_api_contracts.py` with these tests:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    ContentBlock,
-    EvidenceChain,
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-    SpecialEvidenceRecord,
-    Track,
-    TrackDocument,
-)
-
-
-def test_track_document_carries_minimal_content_blocks():
-    doc = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text="BRCA1 c.5266dupC",
-        page_spans=[],
-        blocks=[
-            ContentBlock(
-                type="table",
-                page_idx=1,
-                bbox=[10, 20, 30, 40],
-                table_body="BRCA1 c.5266dupC",
-                table_caption=["Table 1"],
-            )
-        ],
-    )
-
-    assert doc.blocks[0].type == "table"
-    assert doc.blocks[0].bbox == [10, 20, 30, 40]
-
-
-def test_source_location_allows_raw_block_only_location():
-    source = SourceLocation(
-        context_type="table",
-        context_ref="Table 1",
-        text_snippet="c.5266dupC",
-        block_index=3,
-        block_type="table",
-    )
-
-    assert source.span_id == ""
-    assert source.page == 0
-    assert source.start_offset == -1
-    assert source.end_offset == -1
-    assert source.block_index == 3
-
-
-def test_group_fields_are_public_contracts():
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS coding variant",
-        status=EvidenceStatus.FOUND,
-        value="c.5266dupC",
-        confidence=0.9,
-        group_id="gene=BRCA1|variant=c.5266dupC",
-    )
-    record = SpecialEvidenceRecord(
-        record_type="functional",
-        description="Functional assay",
-        group_id="gene=BRCA1|variant=c.5266dupC",
-    )
-    chain = EvidenceChain(
-        chain_id="gene=BRCA1|variant=c.5266dupC",
-        case_ids=["case-1", "case-2"],
-        special_evidence_ids=["special-0"],
-    )
-
-    assert item.group_id == "gene=BRCA1|variant=c.5266dupC"
-    assert record.group_id == item.group_id
-    assert chain.case_ids == ["case-1", "case-2"]
-    assert chain.special_evidence_ids == ["special-0"]
+[已省略 75 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run tests and verify failure**
@@ -257,48 +185,8 @@ git commit -m "feat: add block-aware evidence contracts"
 Create `test_api_backward_compat.py`:
 
 ```python
-import json
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.api import _build_track_document_from_json
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import Track
-
-
-def test_build_track_document_preserves_blocks(tmp_path):
-    path = tmp_path / "original.json"
-    path.write_text(
-        json.dumps({
-            "metadata": {"doc_id": "doc-1", "source_language": "en"},
-            "blocks": [
-                {
-                    "type": "table",
-                    "page_idx": 0,
-                    "bbox": [1, 2, 3, 4],
-                    "table_body": "Gene Variant\nBRCA1 c.5266dupC",
-                    "table_caption": ["Table 1. Variants"],
-                },
-            ],
-        }),
-        encoding="utf-8",
-    )
-
-    doc = _build_track_document_from_json(path, Track.ORIGINAL)
-
-    assert doc.blocks[0].type == "table"
-    assert doc.blocks[0].bbox == [1, 2, 3, 4]
-    assert "BRCA1 c.5266dupC" in doc.formatted_text
-
-
-def test_build_track_document_accepts_historical_json_without_blocks(tmp_path):
-    path = tmp_path / "original.json"
-    path.write_text(
-        json.dumps({"metadata": {"doc_id": "doc-1"}, "blocks": []}),
-        encoding="utf-8",
-    )
-
-    doc = _build_track_document_from_json(path, Track.ORIGINAL)
-
-    assert doc.blocks == []
-    assert doc.page_spans[0].span_id == "original-p1"
+[已省略 43 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import json
 ```
 
 **Step 2: Run tests and verify failure**
@@ -393,39 +281,8 @@ git commit -m "feat: preserve evidence extraction blocks"
 Add tests to `test_prompts.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    ContentBlock,
-    Track,
-    TrackDocument,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.prompts import (
-    build_block_prompt_text,
-    get_catalog_extraction_prompt,
-)
-
-
-def test_build_block_prompt_text_uses_original_block_indices_and_captions():
-    doc = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text="",
-        page_spans=[],
-        blocks=[
-            ContentBlock(type="header", page_idx=0, text="Header"),
-            ContentBlock(
-                type="table",
-                page_idx=1,
-                table_caption=["Table 1. Variants"],
-                table_body="BRCA1 c.5266dupC",
-            ),
-        ],
-    )
-
-    text = build_block_prompt_text(doc)
-
-    assert "[Block 0 | text | page 1]" in text
-    assert "[Block 1 | table | page 2 | caption: Table 1. Variants]" in text
-    assert "BRCA1 c.5266dupC" in text
+[已省略 34 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 Update existing catalog prompt tests to assert:
@@ -454,48 +311,8 @@ In `prompts.py`, import `ContentBlock` and `TrackDocument` under `TYPE_CHECKING`
 Add:
 
 ```python
-def map_block_type(block_type: str) -> str:
-    if block_type == "table":
-        return "table"
-    if block_type == "image":
-        return "image"
-    if block_type == "chart":
-        return "figure"
-    return "text"
-
-
-def block_readable_text(block: ContentBlock) -> str:
-    parts: list[str] = []
-    parts.extend(block.table_caption)
-    parts.extend(block.image_caption)
-    parts.extend(block.chart_caption)
-    for value in (block.text, block.content, block.table_body):
-        if value.strip():
-            parts.append(value.strip())
-    return "\n".join(parts).strip()
-
-
-def block_context_ref(block: ContentBlock) -> str:
-    captions = block.table_caption or block.image_caption or block.chart_caption
-    return captions[0] if captions else ""
-
-
-def build_block_prompt_text(document: TrackDocument) -> str:
-    if not document.blocks:
-        return document.formatted_text
-    parts: list[str] = []
-    for index, block in enumerate(document.blocks):
-        body = block_readable_text(block)
-        if not body:
-            continue
-        mapped_type = map_block_type(block.type)
-        caption = block_context_ref(block)
-        caption_part = f" | caption: {caption}" if caption else ""
-        parts.append(
-            f"[Block {index} | {mapped_type} | page {block.page_idx + 1}{caption_part}]\n"
-            f"{body}"
-        )
-    return "\n\n".join(parts)
+[已省略 43 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def map_block_type(block_type: str) -> str:
 ```
 
 Update relevance scan prompt:
@@ -550,59 +367,8 @@ git commit -m "feat: use block-aware evidence prompts"
 Create `test_normalizer.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-    SpecialEvidenceRecord,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import (
-    RawSourceNormalizer,
-)
-
-
-def test_raw_source_normalizer_moves_item_source_to_raw_source():
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS coding variant",
-        status=EvidenceStatus.FOUND,
-        value="c.5266dupC",
-        confidence=0.9,
-        source=SourceLocation(block_index=1, context_type="table", context_ref="Table 1", text_snippet="c.5266dupC"),
-    )
-
-    normalized = RawSourceNormalizer().normalize_items([item])
-
-    assert normalized[0].source is None
-    assert normalized[0].raw_source is not None
-    assert normalized[0].raw_source.block_index == 1
-
-
-def test_raw_source_normalizer_drops_llm_not_found_items():
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS coding variant",
-        status=EvidenceStatus.NOT_FOUND,
-        value=None,
-        confidence=0.0,
-    )
-
-    assert RawSourceNormalizer().normalize_items([item]) == []
-
-
-def test_raw_source_normalizer_moves_special_source_to_raw_source():
-    record = SpecialEvidenceRecord(
-        record_type="functional",
-        description="Assay result",
-        source=SourceLocation(block_index=2, context_type="figure", context_ref="Figure 1", text_snippet="loss of function"),
-    )
-
-    normalized = RawSourceNormalizer().normalize_special_records([record])
-
-    assert normalized[0].source is None
-    assert normalized[0].raw_source is not None
+[已省略 54 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run tests and verify failure**
@@ -630,34 +396,8 @@ raw_source: SourceLocation | None = None
 In `core.py`:
 
 ```python
-class RawSourceNormalizer:
-    """Moves ungrounded LLM sources to raw_source before grounding."""
-
-    def normalize_items(self, items: list[EvidenceItem]) -> list[EvidenceItem]:
-        normalized: list[EvidenceItem] = []
-        for item in items:
-            if item.status == EvidenceStatus.NOT_FOUND:
-                continue
-            if item.source is None:
-                normalized.append(item)
-                continue
-            normalized.append(item.model_copy(update={
-                "raw_source": item.source,
-                "source": None,
-            }))
-        return normalized
-
-    def normalize_special_records(self, records: list[SpecialEvidenceRecord]) -> list[SpecialEvidenceRecord]:
-        normalized: list[SpecialEvidenceRecord] = []
-        for record in records:
-            if record.source is None:
-                normalized.append(record)
-                continue
-            normalized.append(record.model_copy(update={
-                "raw_source": record.source,
-                "source": None,
-            }))
-        return normalized
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class RawSourceNormalizer:
 ```
 
 **Step 5: Wire stages**
@@ -702,93 +442,8 @@ git commit -m "feat: separate raw and grounded evidence sources"
 Create `test_group_assignment.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    ContentBlock,
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-    SpecialEvidenceRecord,
-    Track,
-    TrackDocument,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import GroupAssigner
-
-
-def _item(field_id: str, value: str, block_index: int = 0) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id.split(".")[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=0.9,
-        raw_source=SourceLocation(block_index=block_index, context_type="text", context_ref="", text_snippet=value),
-    )
-
-
-def test_group_assigner_uses_gene_variant_key():
-    doc = TrackDocument(document_id="doc-1", track=Track.ORIGINAL, formatted_text="", page_spans=[])
-    items = [
-        _item("A.gene_symbol", "BRCA1"),
-        _item("A.variant_hgvs_c", "c.5266dupC"),
-    ]
-
-    grouped_items, grouped_special = GroupAssigner().assign(doc, items, [])
-
-    assert {item.group_id for item in grouped_items} == {"gene=BRCA1|variant=c.5266dupC"}
-    assert grouped_special == []
-
-
-def test_group_assigner_merges_same_normalized_variant():
-    doc = TrackDocument(document_id="doc-1", track=Track.ORIGINAL, formatted_text="", page_spans=[])
-    items = [
-        _item("A.gene_symbol", "BRCA1"),
-        _item("A.variant_hgvs_c", " c.5266dupC "),
-        _item("B.case_id", "case-1"),
-        _item("B.case_id", "case-2"),
-    ]
-
-    grouped_items, _ = GroupAssigner().assign(doc, items, [])
-
-    assert {item.group_id for item in grouped_items} == {"gene=BRCA1|variant=c.5266dupC"}
-
-
-def test_group_assigner_gene_only_group_uses_missing_variant():
-    doc = TrackDocument(document_id="doc-1", track=Track.ORIGINAL, formatted_text="", page_spans=[])
-    grouped_items, _ = GroupAssigner().assign(doc, [_item("A.gene_symbol", "GLA")], [])
-
-    assert grouped_items[0].group_id == "gene=GLA|variant=__missing__"
-
-
-def test_group_assigner_variant_only_uses_document_gene_context():
-    doc = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text="GLA c.679C>T",
-        page_spans=[],
-        blocks=[ContentBlock(type="text", page_idx=0, text="GLA c.679C>T")],
-    )
-    items = [_item("A.variant_hgvs_c", "c.679C>T", block_index=0)]
-
-    grouped_items, _ = GroupAssigner().assign(doc, items, [])
-
-    assert grouped_items[0].group_id == "gene=GLA|variant=c.679C>T"
-
-
-def test_group_assigner_assigns_special_records_to_existing_group():
-    doc = TrackDocument(document_id="doc-1", track=Track.ORIGINAL, formatted_text="", page_spans=[])
-    items = [_item("A.gene_symbol", "BRCA1"), _item("A.variant_hgvs_c", "c.5266dupC")]
-    records = [
-        SpecialEvidenceRecord(
-            record_type="functional",
-            description="BRCA1 c.5266dupC showed loss of function",
-            raw_source=SourceLocation(block_index=0, context_type="text", context_ref="", text_snippet="loss of function"),
-        )
-    ]
-
-    _, grouped_special = GroupAssigner().assign(doc, items, records)
-
-    assert grouped_special[0].group_id == "gene=BRCA1|variant=c.5266dupC"
+[已省略 88 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run tests and verify failure**
@@ -967,151 +622,8 @@ git commit -m "feat: normalize evidence per group"
 Create `test_source_grounder.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    ContentBlock,
-    EvidenceItem,
-    EvidenceStatus,
-    PageSpan,
-    SourceLocation,
-    SpecialEvidenceRecord,
-    Track,
-    TrackDocument,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import SourceGrounder
-
-
-def _doc() -> TrackDocument:
-    text = "Intro\nBRCA1 c.5266dupC\nFigure caption loss of function"
-    return TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text=text,
-        page_spans=[PageSpan(span_id="p1", page=1, start_offset=0, end_offset=len(text))],
-        blocks=[
-            ContentBlock(type="text", page_idx=0, text="Intro", bbox=[0, 0, 10, 10]),
-            ContentBlock(type="table", page_idx=0, table_body="BRCA1 c.5266dupC", bbox=[10, 10, 20, 20]),
-            ContentBlock(type="chart", page_idx=0, content="Figure caption loss of function", bbox=[20, 20, 30, 30]),
-        ],
-    )
-
-
-def test_grounder_uses_block_bbox_and_type():
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS coding variant",
-        status=EvidenceStatus.FOUND,
-        value="c.5266dupC",
-        confidence=0.9,
-        raw_source=SourceLocation(block_index=1, context_type="table", context_ref="", text_snippet="c.5266dupC"),
-    )
-
-    grounded = SourceGrounder().ground_items(_doc(), [item])[0]
-
-    assert grounded.source is not None
-    assert grounded.source.block_index == 1
-    assert grounded.source.bbox == [10, 10, 20, 20]
-    assert grounded.source.block_type == "table"
-
-
-def test_grounder_corrects_wrong_llm_block_index_from_text_match():
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS coding variant",
-        status=EvidenceStatus.FOUND,
-        value="c.5266dupC",
-        confidence=0.9,
-        raw_source=SourceLocation(block_index=0, context_type="text", context_ref="", text_snippet="c.5266dupC"),
-    )
-
-    grounded = SourceGrounder().ground_items(_doc(), [item])[0]
-
-    assert grounded.raw_source.block_index == 0
-    assert grounded.source.block_index == 1
-    assert grounded.source.bbox == [10, 10, 20, 20]
-
-
-def test_grounder_falls_back_to_pure_text_without_blocks():
-    text = "BRCA1 c.5266dupC"
-    doc = TrackDocument(
-        document_id="old-doc",
-        track=Track.ORIGINAL,
-        formatted_text=text,
-        page_spans=[PageSpan(span_id="p1", page=1, start_offset=0, end_offset=len(text))],
-        blocks=[],
-    )
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS coding variant",
-        status=EvidenceStatus.FOUND,
-        value="c.5266dupC",
-        confidence=0.9,
-        raw_source=SourceLocation(context_type="text", context_ref="", text_snippet="c.5266dupC"),
-    )
-
-    grounded = SourceGrounder().ground_items(doc, [item])[0]
-
-    assert grounded.source.start_offset >= 0
-    assert grounded.source.block_index == -1
-
-
-def test_grounder_keeps_table_caption_hit_as_found():
-    text = "Table 1. Variants"
-    doc = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text=text,
-        page_spans=[PageSpan(span_id="p1", page=1, start_offset=0, end_offset=len(text))],
-        blocks=[ContentBlock(type="table", page_idx=0, table_caption=["Table 1. Variants"], bbox=[1, 2, 3, 4])],
-    )
-    item = EvidenceItem(
-        field_id="J.known_pathogenic_variant_reference",
-        category="J",
-        field_name="Known pathogenic variant reference",
-        status=EvidenceStatus.FOUND,
-        value="Table 1",
-        confidence=0.9,
-        raw_source=SourceLocation(block_index=0, context_type="table", context_ref="Table 1. Variants", text_snippet="Table 1. Variants"),
-    )
-
-    grounded = SourceGrounder().ground_items(doc, [item])[0]
-
-    assert grounded.status == EvidenceStatus.FOUND
-    assert grounded.source.block_type == "table"
-
-
-def test_grounder_marks_image_miss_as_ocr_gap():
-    doc = _doc()
-    item = EvidenceItem(
-        field_id="F.functional_result",
-        category="F",
-        field_name="Functional result",
-        status=EvidenceStatus.FOUND,
-        value="missing gel band",
-        confidence=0.7,
-        raw_source=SourceLocation(block_index=2, context_type="figure", context_ref="Figure 1", text_snippet="missing gel band"),
-    )
-
-    grounded = SourceGrounder().ground_items(doc, [item])[0]
-
-    assert grounded.status == EvidenceStatus.OCR_GAP
-
-
-def test_grounder_preserves_special_record_on_failure_with_no_source():
-    doc = _doc()
-    record = SpecialEvidenceRecord(
-        record_type="functional",
-        description="Missing figure evidence",
-        raw_source=SourceLocation(block_index=2, context_type="figure", context_ref="Figure 1", text_snippet="not present"),
-        group_id="gene=BRCA1|variant=c.5266dupC",
-    )
-
-    grounded = SourceGrounder().ground_special_records(doc, [record])[0]
-
-    assert grounded.source is None
-    assert grounded.raw_source is not None
+[已省略 146 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run tests and verify failure**
@@ -1218,99 +730,8 @@ git commit -m "feat: ground evidence sources by content blocks"
 Create `test_chain_builder.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-    SourcePrecision,
-    SpecialEvidenceRecord,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import EvidenceChainBuilder
-
-
-def _found(field_id: str, value: str, group_id: str) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id.split(".")[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=0.9,
-        group_id=group_id,
-        source=SourceLocation(
-            span_id="p1",
-            page=1,
-            start_offset=0,
-            end_offset=len(value),
-            context_type="text",
-            context_ref="",
-            text_snippet=value,
-            source_precision=SourcePrecision.EXACT,
-        ),
-    )
-
-
-def test_chain_builder_creates_full_chain_per_variant_group():
-    group_id = "gene=BRCA1|variant=c.5266dupC"
-    items = [
-        _found("A.gene_symbol", "BRCA1", group_id),
-        _found("A.variant_hgvs_c", "c.5266dupC", group_id),
-        _found("B.disease_diagnosis", "Breast cancer", group_id),
-    ]
-
-    chains = EvidenceChainBuilder().build(items, [])
-
-    assert len(chains) == 1
-    assert chains[0].chain_id == group_id
-    assert chains[0].chain_level == "full"
-
-
-def test_chain_builder_aggregates_case_ids():
-    group_id = "gene=BRCA1|variant=c.5266dupC"
-    items = [
-        _found("A.gene_symbol", "BRCA1", group_id),
-        _found("A.variant_hgvs_c", "c.5266dupC", group_id),
-        _found("B.disease_diagnosis", "Breast cancer", group_id),
-        _found("B.case_id", "case-1", group_id),
-        _found("B.case_id", "case-2", group_id),
-    ]
-
-    chains = EvidenceChainBuilder().build(items, [])
-
-    assert chains[0].case_ids == ["case-1", "case-2"]
-
-
-def test_chain_builder_builds_partial_and_singleton_levels():
-    partial_group = "gene=BRCA1|variant=c.5266dupC"
-    singleton_group = "gene=GLA|variant=__missing__"
-    items = [
-        _found("A.gene_symbol", "BRCA1", partial_group),
-        _found("A.variant_hgvs_c", "c.5266dupC", partial_group),
-        _found("A.gene_symbol", "GLA", singleton_group),
-    ]
-
-    chains = EvidenceChainBuilder().build(items, [])
-
-    levels = {chain.chain_id: chain.chain_level for chain in chains}
-    assert levels[partial_group] == "partial"
-    assert levels[singleton_group] == "singleton"
-
-
-def test_chain_builder_attaches_special_evidence_ids():
-    group_id = "gene=BRCA1|variant=c.5266dupC"
-    items = [
-        _found("A.gene_symbol", "BRCA1", group_id),
-        _found("A.variant_hgvs_c", "c.5266dupC", group_id),
-        _found("B.disease_diagnosis", "Breast cancer", group_id),
-    ]
-    records = [
-        SpecialEvidenceRecord(record_type="functional", description="Assay", group_id=group_id),
-        SpecialEvidenceRecord(record_type="authority", description="ClinVar", group_id=group_id),
-    ]
-
-    chains = EvidenceChainBuilder().build(items, records)
-
-    assert chains[0].special_evidence_ids == ["special-0", "special-1"]
+[已省略 94 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run tests and verify failure**
@@ -1380,84 +801,8 @@ git commit -m "feat: assemble variant-centered evidence chains"
 Create `test_quality_validator.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceChain,
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-    SpecialEvidenceRecord,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import QualityValidator
-
-
-def _found(field_id: str, group_id: str) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id.split(".")[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value="value",
-        confidence=0.9,
-        group_id=group_id,
-        source=SourceLocation(span_id="p1", page=1, start_offset=0, end_offset=5, context_type="text", context_ref="", text_snippet="value"),
-    )
-
-
-def test_quality_gate_passes_with_one_full_chain_even_when_partial_exists():
-    full = "gene=BRCA1|variant=c.5266dupC"
-    partial = "gene=GLA|variant=__missing__"
-    chains = [
-        EvidenceChain(chain_id=full, chain_level="full"),
-        EvidenceChain(chain_id=partial, chain_level="singleton"),
-    ]
-
-    report = QualityValidator(required_field_ids=set()).validate(
-        items=[_found("A.gene_symbol", full), _found("A.gene_symbol", partial)],
-        contradictions=[],
-        chains=chains,
-        special_records=[],
-    )
-
-    assert report.scorable is True
-    assert report.score_gate_passed is True
-    assert report.human_review_required is True
-    assert "Incomplete evidence chain requires review" in " ".join(report.human_review_reasons)
-
-
-def test_quality_gate_requires_review_without_full_chain():
-    chain = EvidenceChain(chain_id="gene=GLA|variant=__missing__", chain_level="singleton")
-
-    report = QualityValidator(required_field_ids=set()).validate(
-        items=[_found("A.gene_symbol", chain.chain_id)],
-        contradictions=[],
-        chains=[chain],
-        special_records=[],
-    )
-
-    assert report.scorable is False
-    assert report.score_gate_passed is False
-    assert report.human_review_required is True
-
-
-def test_quality_gate_marks_special_record_without_source_for_review():
-    group_id = "gene=BRCA1|variant=c.5266dupC"
-    record = SpecialEvidenceRecord(
-        record_type="functional",
-        description="Assay evidence",
-        group_id=group_id,
-        source=None,
-        raw_source=SourceLocation(block_index=1, context_type="figure", context_ref="Figure 1", text_snippet="assay evidence"),
-    )
-
-    report = QualityValidator(required_field_ids=set()).validate(
-        items=[],
-        contradictions=[],
-        chains=[],
-        special_records=[record],
-    )
-
-    assert report.human_review_required is True
-    assert report.human_review_by_category["source_grounding"]
+[已省略 79 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run tests and verify failure**
@@ -1543,84 +888,8 @@ git commit -m "feat: gate evidence quality by chain level"
 Create `test_workflow_integration.py`:
 
 ```python
-import pytest
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    ContentBlock,
-    DocumentEvidenceMap,
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-    SpecialEvidenceResponse,
-    Track,
-    TrackDocument,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.workflow import EvidenceExtractionWorkflow
-
-
-class FakeProvider:
-    def __init__(self):
-        self.stages: list[str] = []
-
-    def invoke_structured(self, prompt, output_schema, tier, stage, response_method="json_schema"):
-        self.stages.append(stage)
-        if stage == "relevance_scan":
-            return DocumentEvidenceMap(relevant=True)
-        if stage == "catalog_extraction":
-            return [
-                EvidenceItem(
-                    field_id="A.gene_symbol",
-                    category="A",
-                    field_name="Gene symbol",
-                    status=EvidenceStatus.FOUND,
-                    value="BRCA1",
-                    confidence=0.9,
-                    source=SourceLocation(block_index=0, context_type="text", context_ref="", text_snippet="BRCA1"),
-                ),
-                EvidenceItem(
-                    field_id="A.variant_hgvs_c",
-                    category="A",
-                    field_name="HGVS coding variant",
-                    status=EvidenceStatus.FOUND,
-                    value="c.5266dupC",
-                    confidence=0.9,
-                    source=SourceLocation(block_index=0, context_type="text", context_ref="", text_snippet="c.5266dupC"),
-                ),
-                EvidenceItem(
-                    field_id="B.disease_diagnosis",
-                    category="B",
-                    field_name="Disease diagnosis",
-                    status=EvidenceStatus.FOUND,
-                    value="Breast cancer",
-                    confidence=0.9,
-                    source=SourceLocation(block_index=0, context_type="text", context_ref="", text_snippet="Breast cancer"),
-                ),
-            ]
-        if stage == "special_evidence":
-            return SpecialEvidenceResponse(records=[])
-        raise AssertionError(stage)
-
-
-@pytest.mark.asyncio
-async def test_workflow_runs_block_group_ground_chain_quality_order():
-    provider = FakeProvider()
-    text = "BRCA1 c.5266dupC Breast cancer"
-    document = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text=text,
-        page_spans=[],
-        blocks=[ContentBlock(type="text", page_idx=0, text=text, bbox=[1, 2, 3, 4])],
-    )
-
-    state = await EvidenceExtractionWorkflow(provider=provider).run(document)
-
-    assert provider.stages == ["relevance_scan", "catalog_extraction", "special_evidence"]
-    assert state.evidence_chains[0].chain_level == "full"
-    assert state.evidence_chains[0].chain_id == "gene=BRCA1|variant=c.5266dupC"
-    assert all(item.group_id for item in state.evidence_items)
-    assert any(item.source and item.source.bbox == [1, 2, 3, 4] for item in state.evidence_items)
-    assert state.quality_report.score_gate_passed is True
+[已省略 79 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import pytest
 ```
 
 **Step 2: Run tests and verify failure**

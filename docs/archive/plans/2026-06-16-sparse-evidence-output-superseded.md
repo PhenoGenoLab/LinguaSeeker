@@ -29,104 +29,8 @@
 **Step 1: Write the failing test**
 
 ```python
-def test_evidence_item_filter_separates_found_and_not_found():
-    """Filter should split items into found (returned) and not_found_count."""
-    from extract_evidence.core import EvidenceItemFilter
-    from extract_evidence.contracts import EvidenceItem, EvidenceStatus
-
-    items = [
-        EvidenceItem(
-            field_id="A.gene_symbol",
-            category="A",
-            field_name="Gene symbol",
-            status=EvidenceStatus.FOUND,
-            value="BRCA1",
-            confidence=0.9,
-        ),
-        EvidenceItem(
-            field_id="A.gene_aliases",
-            category="A",
-            field_name="Gene aliases",
-            status=EvidenceStatus.NOT_FOUND,
-            value=None,
-            confidence=0.0,
-        ),
-        EvidenceItem(
-            field_id="B.disease_diagnosis",
-            category="B",
-            field_name="Disease diagnosis",
-            status=EvidenceStatus.FOUND,
-            value="Breast cancer",
-            confidence=0.85,
-        ),
-        EvidenceItem(
-            field_id="C.family_id",
-            category="C",
-            field_name="Family identifier",
-            status=EvidenceStatus.NOT_FOUND,
-            value=None,
-            confidence=0.0,
-        ),
-    ]
-
-    filter = EvidenceItemFilter()
-    found_items, not_found_count = filter.filter_sparse(items)
-
-    assert len(found_items) == 2
-    assert found_items[0].field_id == "A.gene_symbol"
-    assert found_items[1].field_id == "B.disease_diagnosis"
-    assert not_found_count == 2
-
-
-def test_evidence_item_filter_preserves_non_not_found_statuses():
-    """Filter should keep items with SOURCE_INVALID, OCR_GAP, etc."""
-    from extract_evidence.core import EvidenceItemFilter
-    from extract_evidence.contracts import EvidenceItem, EvidenceStatus
-
-    items = [
-        EvidenceItem(
-            field_id="A.gene_symbol",
-            category="A",
-            field_name="Gene symbol",
-            status=EvidenceStatus.FOUND,
-            value="BRCA1",
-            confidence=0.9,
-        ),
-        EvidenceItem(
-            field_id="B.case_count",
-            category="B",
-            field_name="Case count",
-            status=EvidenceStatus.SOURCE_INVALID,
-            value=None,
-            confidence=0.0,
-        ),
-        EvidenceItem(
-            field_id="C.family_id",
-            category="C",
-            field_name="Family identifier",
-            status=EvidenceStatus.TABLE_UNGROUNDED,
-            value=None,
-            confidence=0.0,
-        ),
-    ]
-
-    filter = EvidenceItemFilter()
-    found_items, not_found_count = filter.filter_sparse(items)
-
-    # SOURCE_INVALID and TABLE_UNGROUNDED should be kept (not counted as not_found)
-    assert len(found_items) == 3
-    assert not_found_count == 0
-
-
-def test_evidence_item_filter_empty_list():
-    """Filter should handle empty list gracefully."""
-    from extract_evidence.core import EvidenceItemFilter
-
-    filter = EvidenceItemFilter()
-    found_items, not_found_count = filter.filter_sparse([])
-
-    assert found_items == []
-    assert not_found_count == 0
+[已省略 99 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_evidence_item_filter_separates_found_and_not_found():
 ```
 
 **Step 2: Run test to verify it fails**
@@ -218,50 +122,8 @@ def __init__(self, ...):
 
 3. Modify `run()` method (lines 57-92) to filter before returning:
 ```python
-def run(
-    self,
-    document: TrackDocument,
-    evidence_map: DocumentEvidenceMap,
-) -> tuple[list[EvidenceItem], int]:
-    """Run catalog extraction and return sparse output.
-
-    Returns:
-        Tuple of (found_items, not_found_count).
-    """
-    summary = self._summarize_map(evidence_map)
-    overhead = self._max_group_overhead(summary, document.extraction_target)
-    chunks = build_block_prompt_chunks(
-        document,
-        input_budget_tokens=self._input_budget_tokens,
-        prompt_overhead_tokens=overhead,
-        block_indices=self._recall_first_block_indices(document),
-    )
-    extracted: list[EvidenceItem] = []
-    for chunk in chunks:
-        chunk_summary = self._chunk_summary(summary, chunk)
-        for group_name, catalog in self._catalog_groups.items():
-            prompt = get_catalog_extraction_prompt(
-                document_id=document.document_id,
-                track=document.track,
-                text=chunk.text,
-                catalog=catalog,
-                evidence_map_summary=chunk_summary,
-                extraction_target=document.extraction_target,
-            )
-            stage = self._stage_name(chunk, group_name)
-            items = self._provider.invoke_structured(
-                prompt=prompt,
-                output_schema=list[EvidenceItem],
-                tier=EvidenceModelTier.STRONG,
-                stage=stage,
-            )
-            if isinstance(items, list):
-                normalized = self._raw_source_normalizer.normalize_items(items)
-                extracted.extend(FieldValueNormalizer.normalize_items(normalized))
-
-    merged = merge_sparse_evidence_items(extracted)
-    found_items, not_found_count = self._item_filter.filter_sparse(merged)
-    return found_items, not_found_count
+[已省略 45 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def run(
 ```
 
 4. Apply same changes to `run_async()` method (lines 94-167).
@@ -403,38 +265,8 @@ git commit -m "feat(workflow): propagate not_found_count from catalog extraction
 **Step 1: Write the failing test**
 
 ```python
-def test_quality_validator_accepts_external_not_found_count():
-    """Validator should use external count when provided."""
-    from extract_evidence.core import QualityValidator
-    from extract_evidence.contracts import EvidenceItem, EvidenceStatus
-
-    items = [
-        EvidenceItem(
-            field_id="A.gene_symbol",
-            category="A",
-            field_name="Gene symbol",
-            status=EvidenceStatus.FOUND,
-            value="BRCA1",
-            confidence=0.9,
-            source=SourceLocation(
-                span_id="test",
-                page=1,
-                start_offset=0,
-                end_offset=5,
-                text_snippet="BRCA1",
-            ),
-        ),
-    ]
-
-    validator = QualityValidator()
-    report = validator.validate(
-        items,
-        contradictions=[],
-        not_found_count=100,  # External count from sparse filter
-    )
-
-    assert report.not_found_count == 100
-    assert report.found_count == 1
+[已省略 33 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_quality_validator_accepts_external_not_found_count():
 ```
 
 **Step 2: Run test to verify it fails**
@@ -447,56 +279,8 @@ Expected: FAIL with "TypeError: validate() got an unexpected keyword argument 'n
 Update `QualityValidator.validate()` in `core.py` (line 1214):
 
 ```python
-def validate(
-    self,
-    items: list[EvidenceItem],
-    contradictions: list[str],
-    chains: list[EvidenceChain] | None = None,
-    special_records: list[SpecialEvidenceRecord] | None = None,
-    evidence_chain_count: int = 0,
-    not_found_count: int | None = None,  # NEW: external count from sparse filter
-) -> QualityReport:
-    chains = chains or []
-    special_records = special_records or []
-    issues: list[QualityIssue] = []
-    human_review_reasons: list[str] = []
-    human_review_by_category: dict[str, list[str]] = {
-        "source_grounding": [],
-        "table_grounding": [],
-        "scoring_gate": [],
-        "contradictions": [],
-        "workflow": [],
-    }
-    found_count = 0
-    # Use external count if provided, otherwise count from items
-    not_found_count_value = not_found_count if not_found_count is not None else 0
-    source_invalid_count = 0
-    ocr_gap_count = 0
-    table_ungrounded_count = 0
-    ambiguous_source_count = 0
-    context_contamination_count = 0
-
-    for item in items:
-        if item.status == EvidenceStatus.FOUND:
-            found_count += 1
-            # ... rest of existing logic ...
-        elif item.status == EvidenceStatus.NOT_FOUND:
-            # Only count here if external count not provided
-            if not_found_count is None:
-                not_found_count_value += 1
-        # ... rest of existing status checks ...
-
-    # ... rest of method ...
-
-    return QualityReport(
-        passed=passed,
-        scorable=scorable,
-        score_gate_passed=score_gate_passed,
-        issues=issues,
-        found_count=found_count,
-        not_found_count=not_found_count_value,  # Use the resolved count
-        # ... rest of fields ...
-    )
+[已省略 51 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def validate(
 ```
 
 **Step 4: Run test to verify it passes**

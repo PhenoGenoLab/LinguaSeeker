@@ -94,70 +94,8 @@ git commit -m "feat: add created_at column to frontend_search_index table defini
 Use the same `information_schema.tables` guard pattern from `2026-06-08_add_performance_indexes.py`:
 
 ```python
-"""Add created_at to frontend_search_index.
-
-Revision ID: add_created_at_search_idx
-Revises: <current_head>
-Create Date: 2026-06-10
-"""
-from alembic import op
-import sqlalchemy as sa
-
-revision = "add_created_at_search_idx"
-down_revision = "<current_head>"  # Replace with actual head at execution time
-branch_labels = None
-depends_on = None
-
-
-def upgrade() -> None:
-    # Guard: table may not be created yet.
-    conn = op.get_bind()
-    result = conn.execute(
-        sa.text(
-            "SELECT EXISTS (SELECT 1 FROM information_schema.tables "
-            "WHERE table_schema = current_schema() "
-            "AND table_name = 'frontend_search_index')"
-        )
-    ).scalar()
-    if not result:
-        return
-
-    # Also guard against column already existing (idempotent).
-    col_exists = conn.execute(
-        sa.text(
-            "SELECT EXISTS (SELECT 1 FROM information_schema.columns "
-            "WHERE table_schema = current_schema() "
-            "AND table_name = 'frontend_search_index' "
-            "AND column_name = 'created_at')"
-        )
-    ).scalar()
-    if col_exists:
-        return
-
-    op.add_column(
-        "frontend_search_index",
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            nullable=False,
-            server_default=sa.func.now(),
-        ),
-    )
-
-
-def downgrade() -> None:
-    conn = op.get_bind()
-    result = conn.execute(
-        sa.text(
-            "SELECT EXISTS (SELECT 1 FROM information_schema.tables "
-            "WHERE table_schema = current_schema() "
-            "AND table_name = 'frontend_search_index')"
-        )
-    ).scalar()
-    if not result:
-        return
-
-    op.drop_column("frontend_search_index", "created_at")
+[已省略 65 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Add created_at to frontend_search_index.
 ```
 
 > **Note:** At execution time, run `cd backend && uv run alembic heads` to find the current head revision and replace `<current_head>` accordingly.
@@ -270,56 +208,8 @@ git commit -m "feat: populate created_at in search index refresh"
 Create `backend/tests/core/visualize_evidence_with_expert_in_loop/test_contracts_created_at.py`:
 
 ```python
-"""Tests for created_at field exposure in evidence contracts."""
-from __future__ import annotations
-
-from datetime import datetime, timezone
-from uuid import uuid4
-
-from src.core.visualize_evidence_with_expert_in_loop.contracts import (
-    EvidenceSearchResult,
-    LiteratureProfileSummary,
-)
-
-
-def test_evidence_search_result_has_created_at():
-    """EvidenceSearchResult must accept and expose a created_at field."""
-    now = datetime(2026, 6, 10, 12, 0, 0, tzinfo=timezone.utc)
-    result = EvidenceSearchResult(
-        group_id="g1",
-        source_document_id=uuid4(),
-        created_at=now,
-    )
-    assert result.created_at == now
-
-
-def test_evidence_search_result_created_at_optional():
-    """created_at should be optional (backward compatible)."""
-    result = EvidenceSearchResult(
-        group_id="g1",
-        source_document_id=uuid4(),
-    )
-    assert result.created_at is None
-
-
-def test_literature_profile_summary_has_created_at():
-    """LiteratureProfileSummary must accept and expose a created_at field."""
-    now = datetime(2026, 6, 10, 12, 0, 0, tzinfo=timezone.utc)
-    summary = LiteratureProfileSummary(
-        literature_profile_id=uuid4(),
-        source_document_id=uuid4(),
-        created_at=now,
-    )
-    assert summary.created_at == now
-
-
-def test_literature_profile_summary_created_at_optional():
-    """created_at should be optional (backward compatible)."""
-    summary = LiteratureProfileSummary(
-        literature_profile_id=uuid4(),
-        source_document_id=uuid4(),
-    )
-    assert summary.created_at is None
+[已省略 51 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for created_at field exposure in evidence contracts."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -474,62 +364,8 @@ git commit -m "feat: propagate created_at in SearchService.search_evidence()"
 Create `backend/tests/dao/postgresql/test_literature_profile_created_at.py`:
 
 ```python
-"""Tests for created_at exposure in literature profile search."""
-from __future__ import annotations
-
-from unittest.mock import MagicMock, AsyncMock
-from datetime import datetime, timezone
-
-import pytest
-
-
-@pytest.mark.asyncio
-async def test_search_result_dict_contains_created_at():
-    """LiteratureProfileRepository.search() result dicts must include created_at."""
-    from src.dao.postgresql.literature_profile_repo import LiteratureProfileRepository
-
-    # Build a mock row that mimics a LiteratureProfile ORM object.
-    mock_row = MagicMock()
-    mock_row.literature_profile_id = "00000000-0000-0000-0000-000000000001"
-    mock_row.source_document_id = "00000000-0000-0000-0000-000000000002"
-    mock_row.pmid = "12345"
-    mock_row.doi = "10.1000/test"
-    mock_row.title = "Test Paper"
-    mock_row.journal = "Test Journal"
-    mock_row.publication_year = 2026
-    mock_row.review_status = "provisional"
-    mock_row.overall_confidence = None
-    mock_row.total_evidence_fields = 1
-    mock_row.found_count = 1
-    mock_row.evidence_groups = []
-    mock_row.created_at = datetime(2026, 6, 10, 12, 0, 0, tzinfo=timezone.utc)
-
-    # Mock session: count query returns 1, data query returns [mock_row].
-    mock_session = AsyncMock()
-
-    count_result = MagicMock()
-    count_result.scalar_one.return_value = 1
-
-    data_result = MagicMock()
-    data_result.scalars.return_value.all.return_value = [mock_row]
-
-    call_count = 0
-    async def mock_execute(stmt):
-        nonlocal call_count
-        call_count += 1
-        if call_count == 1:
-            return count_result
-        return data_result
-
-    mock_session.execute = mock_execute
-
-    repo = LiteratureProfileRepository(mock_session)
-    items, total = await repo.search(page=1, page_size=50)
-
-    assert total == 1
-    assert len(items) == 1
-    assert "created_at" in items[0]
-    assert items[0]["created_at"] == "2026-06-10T12:00:00+00:00"
+[已省略 57 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for created_at exposure in literature profile search."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -591,57 +427,8 @@ git commit -m "feat: expose created_at in LiteratureProfileRepository.search()"
 In `frontend/tests/evidence-search/literatureRows.test.ts`, add:
 
 ```typescript
-describe("created_at propagation", () => {
-  it("propagates created_at from search result to literature row", () => {
-    const results: EvidenceSearchResult[] = [
-      {
-        group_id: "g1",
-        source_document_id: "doc-1",
-        field_count: 1,
-        review_status: "provisional",
-        created_at: "2026-06-10T12:00:00Z",
-      },
-    ];
-    const rows = buildLiteratureRows(results);
-    assert.equal(rows[0].createdAt, "2026-06-10T12:00:00Z");
-  });
-
-  it("uses latest created_at when merging multiple groups for same document", () => {
-    const results: EvidenceSearchResult[] = [
-      {
-        group_id: "g1",
-        source_document_id: "doc-1",
-        field_count: 1,
-        review_status: "provisional",
-        created_at: "2026-06-09T08:00:00Z",
-      },
-      {
-        group_id: "g2",
-        source_document_id: "doc-1",
-        field_count: 1,
-        review_status: "provisional",
-        created_at: "2026-06-10T12:00:00Z",
-      },
-    ];
-    const rows = buildLiteratureRows(results);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].createdAt, "2026-06-10T12:00:00Z");
-  });
-
-  it("handles null created_at gracefully", () => {
-    const results: EvidenceSearchResult[] = [
-      {
-        group_id: "g1",
-        source_document_id: "doc-1",
-        field_count: 1,
-        review_status: "provisional",
-        created_at: null,
-      },
-    ];
-    const rows = buildLiteratureRows(results);
-    assert.equal(rows[0].createdAt, null);
-  });
-});
+[已省略 52 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：describe("created_at propagation", () => {
 ```
 
 **Step 2: Run test to verify it fails**

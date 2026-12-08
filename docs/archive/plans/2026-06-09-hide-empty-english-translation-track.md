@@ -40,61 +40,8 @@ If the import block has additional existing symbols, preserve them. Do not repla
 Append these tests in the existing `describe("evidence document helpers", () => { ... })` block:
 
 ```ts
-  it("builds no translated paragraphs when translated trace and full text are null", () => {
-    const detail: EvidenceGroupDetailResponse = {
-      ...DETAIL,
-      original_document_text: "PHARC syndrome is caused by mutations in ABHD12.",
-      translated_document_text: null,
-      traces: [{
-        canonical_evidence_id: "ev-a",
-        field_id: "A.gene_disease_relationship",
-        field_name: "Gene-Disease Relationship",
-        original_value: "causative",
-        translated_value: null,
-        alignment_confidence: null,
-        original: {
-          text: "PHARC syndrome is caused by mutations in ABHD12.",
-          highlight_start: 0,
-          highlight_end: 14,
-          source_span: {},
-        },
-        translated: null,
-      }],
-    };
-
-    const originalDocument = buildEvidenceDocument(detail, "original");
-    const translatedDocument = buildEvidenceDocument(detail, "translated");
-
-    assert.equal(originalDocument.paragraphs.length, 1);
-    assert.equal(translatedDocument.paragraphs.length, 0);
-  });
-
-  it("builds no translated paragraphs when translated full text is undefined", () => {
-    const detail: EvidenceGroupDetailResponse = {
-      ...DETAIL,
-      original_document_text: "PHARC syndrome is caused by mutations in ABHD12.",
-      translated_document_text: undefined,
-      traces: [{
-        canonical_evidence_id: "ev-a",
-        field_id: "A.gene_disease_relationship",
-        field_name: "Gene-Disease Relationship",
-        original_value: "causative",
-        translated_value: null,
-        alignment_confidence: null,
-        original: {
-          text: "PHARC syndrome is caused by mutations in ABHD12.",
-          highlight_start: 0,
-          highlight_end: 14,
-          source_span: {},
-        },
-        translated: null,
-      }],
-    };
-
-    const translatedDocument = buildEvidenceDocument(detail, "translated");
-
-    assert.equal(translatedDocument.paragraphs.length, 0);
-  });
+[已省略 56 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：it("builds no translated paragraphs when translated trace and full text are null", () => {
 ```
 
 **Step 3: Run the focused test**

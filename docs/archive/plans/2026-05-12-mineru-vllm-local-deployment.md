@@ -95,32 +95,8 @@ Read `backend/src/core/ingest_and_digitize_data/parse_document/parser_factory.py
 **Step 2: Rewrite parser_factory.py**
 
 ```python
-"""Parser factory — MinerU VLM only."""
-from __future__ import annotations
-
-from loguru import logger
-
-from .base import ParserStrategy
-from .contracts import ParseResult
-from .exceptions import ParserExhaustedError
-from .mineru_local_parser import MinerULocalParser
-
-
-class ParserFactory:
-    """Factory for document parsing with MinerU VLM."""
-
-    def __init__(self, model_server_url: str = "http://localhost:8001"):
-        self._parser = MinerULocalParser(model_server_url=model_server_url)
-
-    @property
-    def parser(self) -> ParserStrategy:
-        """The active parser."""
-        return self._parser
-
-    async def parse(self, pdf_path: str) -> ParseResult:
-        """Parse PDF with MinerU VLM."""
-        logger.info(f"Parsing with {self._parser.name}")
-        return await self._parser.parse(pdf_path)
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Parser factory — MinerU VLM only."""
 ```
 
 **Step 3: Run tests to verify**
@@ -153,37 +129,8 @@ Read `backend/src/core/ingest_and_digitize_data/parse_document/__init__.py`
 **Step 2: Update __init__.py**
 
 ```python
-"""Document parsing module — MinerU VLM engine."""
-
-from .contracts import (
-    DocumentMetadata,
-    FigurePosition,
-    PageContent,
-    ParseResult,
-    TableStructure,
-)
-from .exceptions import (
-    MinerUAPIError,
-    MinerUTimeoutError,
-    ParseDocumentError,
-    ParserExhaustedError,
-)
-from .mineru_local_parser import MinerULocalParser
-from .service import ParseDocumentService
-
-__all__ = [
-    "DocumentMetadata",
-    "FigurePosition",
-    "MinerUAPIError",
-    "MinerULocalParser",
-    "MinerUTimeoutError",
-    "PageContent",
-    "ParseDocumentError",
-    "ParseDocumentService",
-    "ParseResult",
-    "ParserExhaustedError",
-    "TableStructure",
-]
+[已省略 32 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Document parsing module — MinerU VLM engine."""
 ```
 
 **Step 3: Read current exceptions.py**
@@ -223,54 +170,8 @@ Read `backend/src/core/ingest_and_digitize_data/parse_document/service.py`
 **Step 2: Update service.py**
 
 ```python
-"""Public service interface for document parsing."""
-from __future__ import annotations
-
-import json
-from pathlib import Path
-
-import rust_io.files as files_io
-from loguru import logger
-
-from .contracts import ParseResult
-from .parser_factory import ParserFactory
-
-
-class ParseDocumentService:
-    """High-level service for PDF parsing with MinerU VLM."""
-
-    def __init__(self, model_server_url: str = "http://localhost:8001"):
-        self._factory = ParserFactory(model_server_url=model_server_url)
-
-    async def parse(self, pdf_path: str) -> ParseResult:
-        """Parse a PDF file and return structured results."""
-        return await self._factory.parse(pdf_path)
-
-    async def parse_and_save(
-        self,
-        pdf_path: str,
-        output_dir: str,
-    ) -> ParseResult:
-        """Parse PDF and save markdown output to files."""
-        result = await self._factory.parse(pdf_path)
-
-        md_path = str(Path(output_dir) / "output.md")
-        files_io.File(md_path).write(result.full_markdown)
-        logger.info(f"Saved markdown to {md_path}")
-
-        meta_path = str(Path(output_dir) / "metadata.json")
-        files_io.File(meta_path).write(json.dumps(result.metadata.model_dump(), indent=2))
-        logger.info(f"Saved metadata to {meta_path}")
-
-        return result
-
-    async def check_duplicate(
-        self,
-        file_path: str,
-        known_hashes: list[str],
-    ) -> dict:  # noqa — Rust PyO3 function returns untyped dict
-        """Check if a file is a duplicate based on content hash."""
-        return files_io.check_duplicate(file_path, known_hashes)
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Public service interface for document parsing."""
 ```
 
 **Step 3: Run service tests**

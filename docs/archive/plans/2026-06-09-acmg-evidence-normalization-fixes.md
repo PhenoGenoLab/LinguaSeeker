@@ -54,54 +54,8 @@ Expected: reusable ideas may exist in `.old_version/src/domain/graph/sync.py`, b
 Add to `backend/tests/core/cross_lingual_process_and_extract_evidence/extract_evidence/test_contracts.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceNormalizationIssue,
-    EvidenceNormalizationIssueType,
-    EvidenceNormalizationSeverity,
-)
-
-
-def test_evidence_normalization_issue_contract() -> None:
-    issue = EvidenceNormalizationIssue(
-        issue_type=EvidenceNormalizationIssueType.INVALID_HGVS,
-        severity=EvidenceNormalizationSeverity.ERROR,
-        field_id="A.variant_hgvs_g",
-        message="Coordinate-only value is not valid HGVS.",
-        original_value="chr6_44270253",
-    )
-
-    assert issue.issue_type == EvidenceNormalizationIssueType.INVALID_HGVS
-    assert issue.severity == EvidenceNormalizationSeverity.ERROR
-    assert issue.field_id == "A.variant_hgvs_g"
-
-
-def test_extraction_result_and_state_carry_normalization_issues() -> None:
-    from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-        EvidenceExtractionResult,
-        EvidenceExtractionState,
-        EvidenceExtractionStatus,
-        Track,
-        TrackDocument,
-    )
-
-    result = EvidenceExtractionResult(
-        status=EvidenceExtractionStatus.COMPLETED,
-        document_id="doc",
-        track=Track.ORIGINAL,
-        normalization_issues=[issue],
-    )
-    state = EvidenceExtractionState(
-        document=TrackDocument(
-            document_id="doc",
-            track=Track.ORIGINAL,
-            formatted_text="",
-            page_spans=[],
-        ),
-        normalization_issues=[issue],
-    )
-
-    assert result.normalization_issues == [issue]
-    assert state.normalization_issues == [issue]
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run test to verify it fails**
@@ -183,91 +137,8 @@ git commit -m "feat: add evidence normalization issue contracts"
 Create `backend/tests/core/cross_lingual_process_and_extract_evidence/extract_evidence/test_value_normalization.py`:
 
 ```python
-"""Tests for ACMG-oriented evidence value normalization."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-    SourceLocation,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.normalization import (
-    AcmgEvidenceValueNormalizer,
-)
-
-
-def _item(field_id: str, value: object) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=0.9,
-    )
-
-
-def test_coordinate_only_value_is_rejected_for_hgvs_g() -> None:
-    items, issues = AcmgEvidenceValueNormalizer().normalize([_item("A.variant_hgvs_g", "chr6_44270253")])
-
-    assert items[0].status == EvidenceStatus.NOT_FOUND
-    assert items[0].value is None
-    assert issues[0].field_id == "A.variant_hgvs_g"
-    assert issues[0].issue_type.value == "invalid_hgvs"
-
-
-def test_reference_sequence_does_not_accept_coordinate_only_value() -> None:
-    items, issues = AcmgEvidenceValueNormalizer().normalize([_item("A.reference_sequence", "chr6_44270253")])
-
-    assert items[0].status == EvidenceStatus.NOT_FOUND
-    assert items[0].value is None
-    assert issues[0].field_id == "A.reference_sequence"
-
-
-def test_valid_hgvs_g_is_preserved() -> None:
-    items, issues = AcmgEvidenceValueNormalizer().normalize([_item("A.variant_hgvs_g", "NC_000006.12:g.44270253G>A")])
-
-    assert items[0].status == EvidenceStatus.FOUND
-    assert items[0].value == "NC_000006.12:g.44270253G>A"
-    assert issues == []
-
-
-def test_valid_hgvs_g_indel_dup_forms_are_preserved() -> None:
-    values = [
-        "NC_000006.12:g.44270253del",
-        "NC_000006.12:g.44270253_44270254insA",
-        "NC_000006.12:g.44270253dup",
-        "NC_000006.12:g.44270253_44270260inv",
-    ]
-
-    items, issues = AcmgEvidenceValueNormalizer().normalize([
-        _item("A.variant_hgvs_g", value) for value in values
-    ])
-
-    assert [item.value for item in items] == values
-    assert issues == []
-
-
-def test_lowercase_hgvs_g_is_rejected() -> None:
-    items, issues = AcmgEvidenceValueNormalizer().normalize([
-        _item("A.variant_hgvs_g", "nc_000006.12:g.44270253g>a"),
-    ])
-
-    assert items[0].status == EvidenceStatus.NOT_FOUND
-    assert items[0].value is None
-    assert issues[0].issue_type.value == "invalid_hgvs"
-
-
-def test_rejected_item_clears_stale_assigned_codes() -> None:
-    item = _item("A.variant_hgvs_g", "chr6_44270253").model_copy(update={
-        "assigned_acmg_codes": ["PS1"],
-        "assigned_clingen_modules": ["variant_evidence"],
-    })
-
-    items, _ = AcmgEvidenceValueNormalizer().normalize([item])
-
-    assert items[0].assigned_acmg_codes == []
-    assert items[0].assigned_clingen_modules == []
+[已省略 86 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for ACMG-oriented evidence value normalization."""
 ```
 
 **Step 2: Run tests to verify they fail**
@@ -286,90 +157,8 @@ Expected: FAIL because `normalization.py` does not exist.
 Create `backend/src/core/cross_lingual_process_and_extract_evidence/extract_evidence/normalization.py`:
 
 ```python
-"""Deterministic ACMG evidence value normalization."""
-from __future__ import annotations
-
-import re
-
-from .contracts import (
-    EvidenceItem,
-    EvidenceNormalizationIssue,
-    EvidenceNormalizationIssueType,
-    EvidenceNormalizationSeverity,
-    EvidenceStatus,
-)
-
-_COORDINATE_ONLY_RE = re.compile(r"^(?:chr)?[0-9XYM]+[_:][0-9]+$", re.IGNORECASE)
-_HGVS_G_RE = re.compile(
-    r"^[A-Z]{1,3}_[0-9]+(?:\.[0-9]+)?:g\."
-    r"(?:"
-    r"[0-9]+[ACGT]>[ACGT]|"
-    r"[0-9]+(?:_[0-9]+)?del(?:[ACGT]+)?|"
-    r"[0-9]+(?:_[0-9]+)?ins[ACGT]+|"
-    r"[0-9]+(?:_[0-9]+)?dup(?:[ACGT]+)?|"
-    r"[0-9]+_[0-9]+inv"
-    r")$"
-)
-
-
-class AcmgEvidenceValueNormalizer:
-    """Normalize extracted values before catalog backfill and quality gates."""
-
-    _HGVS_OR_REFERENCE_FIELDS = {
-        "A.variant_hgvs_g",
-        "A.reference_sequence",
-        "A.variant_legacy_name",
-    }
-
-    def normalize(self, items: list[EvidenceItem]) -> tuple[list[EvidenceItem], list[EvidenceNormalizationIssue]]:
-        normalized: list[EvidenceItem] = []
-        issues: list[EvidenceNormalizationIssue] = []
-        for item in items:
-            replacement, item_issues = self._normalize_one(item)
-            normalized.append(replacement)
-            issues.extend(item_issues)
-        return normalized, issues
-
-    def _normalize_one(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        if item.status != EvidenceStatus.FOUND or item.value is None:
-            return item, []
-        value_text = str(item.value).strip()
-        if item.field_id in self._HGVS_OR_REFERENCE_FIELDS and _COORDINATE_ONLY_RE.fullmatch(value_text):
-            return (
-                self._reject_item(item),
-                [
-                    EvidenceNormalizationIssue(
-                        issue_type=EvidenceNormalizationIssueType.INVALID_HGVS,
-                        severity=EvidenceNormalizationSeverity.ERROR,
-                        field_id=item.field_id,
-                        message="Coordinate-only value is not valid for this HGVS/reference field.",
-                        original_value=item.value,
-                    )
-                ],
-            )
-        if item.field_id == "A.variant_hgvs_g" and value_text and not _HGVS_G_RE.fullmatch(value_text):
-            return (
-                self._reject_item(item),
-                [
-                    EvidenceNormalizationIssue(
-                        issue_type=EvidenceNormalizationIssueType.INVALID_HGVS,
-                        severity=EvidenceNormalizationSeverity.ERROR,
-                        field_id=item.field_id,
-                        message="HGVS genomic variant must include reference sequence, g. coordinate, and base change.",
-                        original_value=item.value,
-                    )
-                ],
-            )
-        return item, []
-
-    def _reject_item(self, item: EvidenceItem) -> EvidenceItem:
-        return item.model_copy(update={
-            "status": EvidenceStatus.NOT_FOUND,
-            "value": None,
-            "confidence": 0.0,
-            "assigned_acmg_codes": [],
-            "assigned_clingen_modules": [],
-        })
+[已省略 85 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Deterministic ACMG evidence value normalization."""
 ```
 
 **Step 4: Wire normalizer into the existing workflow**
@@ -407,49 +196,8 @@ git commit -m "fix: reject coordinate-only HGVS evidence values"
 Append:
 
 ```python
-def test_de_novo_status_is_normalized_to_enum_value() -> None:
-    inputs = [
-        _item("C.de_novo_status", "not de novo"),
-        _item("C.de_novo_status", False),
-        _item("C.de_novo_status", 0),
-    ]
-
-    items, issues = AcmgEvidenceValueNormalizer().normalize(inputs)
-
-    assert [item.value for item in items] == ["not_de_novo", "not_de_novo", "not_de_novo"]
-    assert [issue.issue_type.value for issue in issues] == [
-        "value_normalized",
-        "value_normalized",
-        "value_normalized",
-    ]
-
-
-def test_consanguinity_preserves_detail_and_normalizes_status() -> None:
-    items, _ = AcmgEvidenceValueNormalizer().normalize([
-        _item("B.consanguinity", "first-degree maternal cousins"),
-    ])
-
-    assert items[0].value == "present:first-degree maternal cousins"
-
-
-def test_consanguinity_unknown_is_not_marked_present() -> None:
-    inputs = [
-        _item("B.consanguinity", "unknown"),
-        _item("B.consanguinity", "N/A"),
-        _item("B.consanguinity", "not applicable"),
-    ]
-
-    items, _ = AcmgEvidenceValueNormalizer().normalize(inputs)
-
-    assert [item.value for item in items] == ["unknown", "unknown", "unknown"]
-
-
-def test_obligate_carriers_numeric_and_parent_text_normalize_to_count() -> None:
-    inputs = [_item("C.obligate_carriers", "parents"), _item("C.obligate_carriers", True)]
-
-    items, _ = AcmgEvidenceValueNormalizer().normalize(inputs)
-
-    assert [item.value for item in items] == [2, 2]
+[已省略 44 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_de_novo_status_is_normalized_to_enum_value() -> None:
 ```
 
 **Step 2: Run tests to verify they fail**
@@ -468,68 +216,8 @@ Expected: FAIL on the new normalization expectations.
 Add private methods to `AcmgEvidenceValueNormalizer`:
 
 ```python
-    def _normalize_one(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        # keep existing HGVS logic first
-        ...
-        if item.field_id == "C.de_novo_status":
-            return self._normalize_de_novo(item)
-        if item.field_id == "B.consanguinity":
-            return self._normalize_consanguinity(item)
-        if item.field_id == "C.obligate_carriers":
-            return self._normalize_obligate_carriers(item)
-        return item, []
-
-    def _with_value_issue(self, item: EvidenceItem, normalized_value: object) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        return (
-            item.model_copy(update={"value": normalized_value}),
-            [
-                EvidenceNormalizationIssue(
-                    issue_type=EvidenceNormalizationIssueType.VALUE_NORMALIZED,
-                    severity=EvidenceNormalizationSeverity.INFO,
-                    field_id=item.field_id,
-                    message="Field value normalized to ACMG-ready representation.",
-                    original_value=item.value,
-                    normalized_value=normalized_value,
-                )
-            ],
-        )
-
-    def _normalize_de_novo(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        text = str(item.value).strip().lower()
-        if item.value is False or text in {"0", "false", "not de novo", "not_de_novo", "inherited"}:
-            return self._with_value_issue(item, "not_de_novo")
-        if item.value is True or text in {"1", "true", "de novo", "denovo"}:
-            return self._with_value_issue(item, "de_novo")
-        if text in {"unknown", "not reported", "not_reported"}:
-            return self._with_value_issue(item, "unknown")
-        return item, []
-
-    def _normalize_consanguinity(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        text = str(item.value).strip()
-        lower = text.lower()
-        if lower in {"present", "consanguineous", "true"}:
-            return self._with_value_issue(item, "present")
-        if lower in {"absent", "non-consanguineous", "false"}:
-            return self._with_value_issue(item, "absent")
-        if lower in {"unknown", "not reported", "not_reported", "not applicable", "n/a", "na"}:
-            return self._with_value_issue(item, "unknown")
-        if text:
-            return self._with_value_issue(item, f"present:{text}")
-        return item, []
-
-    def _normalize_obligate_carriers(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        if item.value is True:
-            return self._with_value_issue(item, 2)
-        if item.value is False:
-            return self._with_value_issue(item, 0)
-        if isinstance(item.value, int):
-            return item, []
-        text = str(item.value).strip().lower()
-        if text in {"parents", "both parents"}:
-            return self._with_value_issue(item, 2)
-        if text.isdigit():
-            return self._with_value_issue(item, int(text))
-        return item, []
+[已省略 63 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _normalize_one(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
 ```
 
 Use `object` internally only as parameter type; do not use bare dict return values.
@@ -636,32 +324,8 @@ In `AcmgEvidenceValueNormalizer._normalize_one`, add:
 Add:
 
 ```python
-    def _normalize_age_of_onset(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        text = str(item.value).strip()
-        lower = text.lower()
-        milestone_patterns = (
-            r"\bstarted sitting\b",
-            r"\bsitting with support\b",
-            r"\bstarted walking\b",
-            r"\bdelayed walking\b",
-            r"\bstarted speaking\b",
-            r"\bdevelopmental milestone\b",
-        )
-        onset_terms = ("onset", "presented", "presentation", "diagnosed", "referred", "symptom")
-        if any(re.search(pattern, lower) for pattern in milestone_patterns) and not any(term in lower for term in onset_terms):
-            return (
-                self._reject_item(item),
-                [
-                    EvidenceNormalizationIssue(
-                        issue_type=EvidenceNormalizationIssueType.SEMANTIC_CONFLICT,
-                        severity=EvidenceNormalizationSeverity.ERROR,
-                        field_id=item.field_id,
-                        message="Developmental milestone age must not be used as age of onset.",
-                        original_value=item.value,
-                    )
-                ],
-            )
-        return item, []
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _normalize_age_of_onset(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
 ```
 
 **Step 5: Update prompt**
@@ -708,47 +372,8 @@ git commit -m "fix: prevent milestone ages from onset extraction"
 Append:
 
 ```python
-def test_in_silico_functional_phrase_is_not_functional_evidence() -> None:
-    item = _item("F.functional_result", "functional analysis predicted by in silico tools")
-
-    items, issues = AcmgEvidenceValueNormalizer().normalize([item])
-
-    assert items[0].status == EvidenceStatus.NOT_FOUND
-    assert items[0].value is None
-    assert issues[0].issue_type.value == "semantic_conflict"
-
-
-def test_generic_prediction_tool_name_is_rejected() -> None:
-    item = _item("E.prediction_tools_list", "in silico tools")
-
-    items, issues = AcmgEvidenceValueNormalizer().normalize([item])
-
-    assert items[0].status == EvidenceStatus.NOT_FOUND
-    assert items[0].value is None
-    assert issues[0].issue_type.value == "generic_prediction_tool"
-
-
-def test_empty_prediction_tools_list_is_not_generic_tool_evidence() -> None:
-    items, issues = AcmgEvidenceValueNormalizer().normalize([
-        _item("E.prediction_tools_list", []),
-    ])
-
-    assert items[0].status == EvidenceStatus.NOT_FOUND
-    assert items[0].value is None
-    assert issues == []
-
-
-def test_mixed_prediction_tools_filters_generic_entry_with_audit_issue() -> None:
-    items, issues = AcmgEvidenceValueNormalizer().normalize([
-        _item("E.prediction_tools_list", ["CADD", "in silico tools"]),
-    ])
-
-    assert items[0].status == EvidenceStatus.FOUND
-    assert items[0].value == ["CADD"]
-    assert [issue.issue_type.value for issue in issues] == [
-        "value_normalized",
-        "generic_prediction_tool",
-    ]
+[已省略 42 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_in_silico_functional_phrase_is_not_functional_evidence() -> None:
 ```
 
 Add to `test_prompts.py`:
@@ -796,60 +421,8 @@ In `AcmgEvidenceValueNormalizer._normalize_one`, add:
 Add:
 
 ```python
-    def _reject_in_silico_functional(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        text = str(item.value or "").strip().lower()
-        if "in silico" in text or "computational" in text:
-            return (
-                self._reject_item(item),
-                [
-                    EvidenceNormalizationIssue(
-                        issue_type=EvidenceNormalizationIssueType.SEMANTIC_CONFLICT,
-                        severity=EvidenceNormalizationSeverity.ERROR,
-                        field_id=item.field_id,
-                        message="Computational prediction must not be treated as functional evidence.",
-                        original_value=item.value,
-                    )
-                ],
-            )
-        return item, []
-
-    def _normalize_prediction_tools(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
-        generic_values = {"in silico tools", "bioinformatics tools", "prediction tools", "computational tools"}
-        if isinstance(item.value, list):
-            values = [str(value).strip() for value in item.value if str(value).strip()]
-            if not values:
-                return self._reject_item(item), []
-            named = [value for value in values if value.lower() not in generic_values]
-            if named:
-                replacement, issues = self._with_value_issue(item, named)
-                if len(named) != len(values):
-                    issues.append(
-                        EvidenceNormalizationIssue(
-                            issue_type=EvidenceNormalizationIssueType.GENERIC_PREDICTION_TOOL,
-                            severity=EvidenceNormalizationSeverity.WARNING,
-                            field_id=item.field_id,
-                            message="Generic prediction-tool phrase removed from named tool list.",
-                            original_value=item.value,
-                            normalized_value=named,
-                        )
-                    )
-                return replacement, issues
-        else:
-            text = str(item.value).strip()
-            if text.lower() not in generic_values:
-                return item, []
-        return (
-            self._reject_item(item),
-            [
-                EvidenceNormalizationIssue(
-                    issue_type=EvidenceNormalizationIssueType.GENERIC_PREDICTION_TOOL,
-                    severity=EvidenceNormalizationSeverity.WARNING,
-                    field_id=item.field_id,
-                    message="Prediction tool evidence requires named algorithms.",
-                    original_value=item.value,
-                )
-            ],
-        )
+[已省略 55 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _reject_in_silico_functional(self, item: EvidenceItem) -> tuple[EvidenceItem, list[EvidenceNormalizationIssue]]:
 ```
 
 **Step 4: Update prompt rules**
@@ -895,68 +468,8 @@ git commit -m "fix: separate computational and functional evidence"
 Append:
 
 ```python
-def test_duplicate_facts_merge_by_group_field_and_value() -> None:
-    duplicate_items = [
-        _item("A.gene_symbol", "AARS2").model_copy(update={"group_id": "gene=AARS2|variant=__missing__", "confidence": 0.80}),
-        _item("A.gene_symbol", " AARS2 ").model_copy(update={"group_id": "gene=AARS2|variant=__missing__", "confidence": 0.95}),
-        _item("B.age_current_or_last_followup", "10 years").model_copy(update={"group_id": "gene=AARS2|variant=__missing__"}),
-        _item("B.age_current_or_last_followup", "10 years").model_copy(update={"group_id": "gene=AARS2|variant=__missing__"}),
-    ]
-
-    items, issues = AcmgEvidenceValueNormalizer().normalize(duplicate_items)
-
-    assert [(item.field_id, item.value) for item in items] == [
-        ("A.gene_symbol", "AARS2"),
-        ("B.age_current_or_last_followup", "10 years"),
-    ]
-    assert items[0].confidence == 0.95
-    assert [issue.issue_type.value for issue in issues].count("duplicate_merged") == 2
-
-
-def test_duplicate_merge_preserves_available_raw_source() -> None:
-    source = SourceLocation(
-        context_type="text",
-        context_ref="case paragraph",
-        text_snippet="AARS2",
-        block_index=4,
-    )
-    duplicate_items = [
-        _item("A.gene_symbol", "AARS2").model_copy(update={
-            "group_id": "gene=AARS2|variant=__missing__",
-            "confidence": 0.80,
-            "raw_source": source,
-        }),
-        _item("A.gene_symbol", "AARS2").model_copy(update={
-            "group_id": "gene=AARS2|variant=__missing__",
-            "confidence": 0.95,
-            "raw_source": None,
-        }),
-    ]
-
-    items, _ = AcmgEvidenceValueNormalizer().normalize(duplicate_items)
-
-    assert items[0].confidence == 0.95
-    assert items[0].raw_source == source
-
-
-def test_duplicate_merge_keeps_distinct_source_blocks() -> None:
-    source_1 = SourceLocation(context_type="text", context_ref="case", text_snippet="AARS2", block_index=1)
-    source_2 = SourceLocation(context_type="table", context_ref="Table 1", text_snippet="AARS2", block_index=7)
-
-    items, issues = AcmgEvidenceValueNormalizer().normalize([
-        _item("A.gene_symbol", "AARS2").model_copy(update={"raw_source": source_1}),
-        _item("A.gene_symbol", "AARS2").model_copy(update={"raw_source": source_2}),
-    ])
-
-    assert len(items) == 2
-    assert issues == []
-
-
-def test_normalized_value_key_preserves_falsey_values() -> None:
-    normalizer = AcmgEvidenceValueNormalizer()
-
-    assert normalizer._normalized_value_key(0) != normalizer._normalized_value_key(None)
-    assert normalizer._normalized_value_key(False) != normalizer._normalized_value_key(None)
+[已省略 63 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_duplicate_facts_merge_by_group_field_and_value() -> None:
 ```
 
 **Step 2: Run test to verify it fails**
@@ -983,74 +496,8 @@ In `AcmgEvidenceValueNormalizer.normalize`, normalize each item first, then merg
 Add:
 
 ```python
-    def _merge_duplicates(self, items: list[EvidenceItem]) -> tuple[list[EvidenceItem], list[EvidenceNormalizationIssue]]:
-        by_key: dict[tuple[str, str, str, str], EvidenceItem] = {}
-        order: list[tuple[str, str, str, str]] = []
-        issues: list[EvidenceNormalizationIssue] = []
-        for item in items:
-            base_key = (item.group_id, item.field_id, self._normalized_value_key(item.value))
-            key = self._dedupe_key(base_key, item, by_key)
-            existing = by_key.get(key)
-            if existing is None:
-                by_key[key] = item
-                order.append(key)
-                continue
-            if item.confidence > existing.confidence:
-                by_key[key] = self._merge_source(item, existing)
-            elif existing.raw_source is None and item.raw_source is not None:
-                by_key[key] = existing.model_copy(update={"raw_source": item.raw_source})
-            issues.append(
-                EvidenceNormalizationIssue(
-                    issue_type=EvidenceNormalizationIssueType.DUPLICATE_MERGED,
-                    severity=EvidenceNormalizationSeverity.INFO,
-                    field_id=item.field_id,
-                    message="Duplicate evidence item merged by normalized fact key.",
-                    original_value=item.value,
-                    normalized_value=by_key[key].value,
-                )
-            )
-        return [by_key[key] for key in order], issues
-
-    def _dedupe_key(
-        self,
-        base_key: tuple[str, str, str],
-        item: EvidenceItem,
-        by_key: dict[tuple[str, str, str, str], EvidenceItem],
-    ) -> tuple[str, str, str, str]:
-        source_signature = self._source_signature(item)
-        exact_key = (*base_key, source_signature)
-        if exact_key in by_key:
-            return exact_key
-        if source_signature == "source:none":
-            for existing_key in by_key:
-                if existing_key[:3] == base_key:
-                    return existing_key
-            return exact_key
-        none_key = (*base_key, "source:none")
-        if none_key in by_key:
-            return none_key
-        return exact_key
-
-    def _normalized_value_key(self, value: object) -> str:
-        if isinstance(value, list):
-            return "list:" + "|".join(sorted(str(entry).strip().lower() for entry in value))
-        if value is None:
-            return "none:"
-        normalized_text = re.sub(r"\s+", " ", str(value).strip().lower())
-        return f"{type(value).__name__}:{normalized_text}"
-
-    def _source_signature(self, item: EvidenceItem) -> str:
-        source = item.raw_source or item.source
-        if source is None:
-            return "source:none"
-        return f"source:{source.block_index}:{source.context_type}:{source.context_ref}:{source.text_snippet}"
-
-    def _merge_source(self, winner: EvidenceItem, loser: EvidenceItem) -> EvidenceItem:
-        if winner.raw_source is None and loser.raw_source is not None:
-            return winner.model_copy(update={"raw_source": loser.raw_source})
-        if winner.source is None and loser.source is not None:
-            return winner.model_copy(update={"source": loser.source})
-        return winner
+[已省略 69 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _merge_duplicates(self, items: list[EvidenceItem]) -> tuple[list[EvidenceItem], list[EvidenceNormalizationIssue]]:
 ```
 
 If Ruff flags `dict[...]` return annotations, this code is okay because no function returns a bare dict. It only uses a local mapping.
@@ -1087,45 +534,8 @@ git commit -m "fix: merge duplicate extracted evidence facts"
 Add to `backend/tests/core/cross_lingual_process_and_extract_evidence/extract_evidence/test_workflow.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceExtractionState,
-    EvidenceItem,
-    EvidenceStatus,
-    Track,
-    TrackDocument,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.normalization import (
-    AcmgEvidenceValueNormalizer,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.workflow import EvidenceExtractionWorkflow
-
-
-def test_workflow_normalization_node_rejects_coordinate_only_hgvs() -> None:
-    workflow = EvidenceExtractionWorkflow.__new__(EvidenceExtractionWorkflow)
-    workflow._value_normalizer = AcmgEvidenceValueNormalizer()
-    state = EvidenceExtractionState(
-        document=TrackDocument(
-            document_id="doc",
-            track=Track.ORIGINAL,
-            formatted_text="chr6_44270253",
-            page_spans=[],
-        ),
-        evidence_items=[
-            EvidenceItem(
-                field_id="A.variant_hgvs_g",
-                category="A",
-                field_name="HGVS genomic variant",
-                status=EvidenceStatus.FOUND,
-                value="chr6_44270253",
-                confidence=0.9,
-            )
-        ],
-    )
-
-    result = workflow._node_value_normalization(state)
-
-    assert result.evidence_items[0].status == EvidenceStatus.NOT_FOUND
-    assert result.normalization_issues[0].field_id == "A.variant_hgvs_g"
+[已省略 40 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Run test to verify it fails**
@@ -1305,63 +715,8 @@ git commit -m "feat: add ACMG-ready evidence projection contracts"
 Create `backend/tests/core/standardize_entities_and_align_knowledge/test_acmg_projection.py`:
 
 ```python
-"""Tests for ACMG-ready normalized evidence projection."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-)
-from src.core.standardize_entities_and_align_knowledge.acmg_projection import AcmgReadyProjector
-from src.core.standardize_entities_and_align_knowledge.contracts import (
-    BindingRole,
-    EntityMatch,
-    EntityType,
-    MatchStatus,
-    StandardizationCandidate,
-    StandardizationInput,
-)
-
-
-def test_projector_maps_clinical_phenotypes_to_hpo_ids() -> None:
-    item = EvidenceItem(
-        field_id="B.clinical_phenotypes",
-        category="B",
-        field_name="Key clinical phenotypes",
-        status=EvidenceStatus.FOUND,
-        value="global developmental delay, hypotonia",
-        confidence=0.9,
-        group_id="gene=AARS2|variant=__missing__",
-    )
-    candidate = StandardizationCandidate(
-        candidate_id="gene=AARS2|variant=__missing__:phenotype:0",
-        entity_type=EntityType.PHENOTYPE,
-        role=BindingRole.CONTEXT,
-        raw_text="global developmental delay",
-        chain_id="gene=AARS2|variant=__missing__",
-        track="original",
-        field_id="B.clinical_phenotypes",
-    )
-    match = EntityMatch(
-        candidate=candidate,
-        status=MatchStatus.STANDARDIZED,
-        external_id="HP:0001263",
-        display_name="Global developmental delay",
-    )
-    input_data = StandardizationInput(
-        document_id="doc-1",
-        source_document_id="source-1",
-        processing_run_id="run-1",
-        candidates=(candidate,),
-        evidence_items=(item,),
-    )
-
-    result = AcmgReadyProjector().project(input_data, (match,))
-
-    assert result.document_id == "doc-1"
-    assert result.items[0].field_id == "B.clinical_phenotypes"
-    assert result.items[0].normalized_key == "hpo_terms"
-    assert result.items[0].normalized_value == ["HP:0001263"]
+[已省略 58 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for ACMG-ready normalized evidence projection."""
 ```
 
 **Step 2: Run test to verify it fails**
@@ -1380,78 +735,8 @@ Expected: FAIL because `acmg_projection.py` does not exist.
 Create `backend/src/core/standardize_entities_and_align_knowledge/acmg_projection.py`:
 
 ```python
-"""Project standardized entities into ACMG-ready evidence facts."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-)
-from src.core.standardize_entities_and_align_knowledge.contracts import (
-    AcmgReadyEvidenceItem,
-    AcmgReadyEvidenceSet,
-    EntityMatch,
-    EntityType,
-    MatchStatus,
-    StandardizationInput,
-)
-
-
-class AcmgReadyProjector:
-    """Build compact key-value evidence for downstream rules-based ACMG consumers."""
-
-    def project(
-        self,
-        input_data: StandardizationInput,
-        matches: tuple[EntityMatch, ...],
-    ) -> AcmgReadyEvidenceSet:
-        items: list[AcmgReadyEvidenceItem] = []
-        hpo_ids = self._hpo_ids(matches)
-        phenotype_raw_values = self._raw_values(input_data.evidence_items, {"B.hpo_terms", "B.clinical_phenotypes"})
-        if hpo_ids:
-            items.append(
-                AcmgReadyEvidenceItem(
-                    field_id="B.clinical_phenotypes",
-                    normalized_key="hpo_terms",
-                    normalized_value=hpo_ids,
-                    raw_values=phenotype_raw_values,
-                    source_field_ids=("B.hpo_terms", "B.clinical_phenotypes"),
-                    confidence=self._max_confidence(input_data.evidence_items, {"B.hpo_terms", "B.clinical_phenotypes"}),
-                )
-            )
-        return AcmgReadyEvidenceSet(document_id=input_data.document_id, items=tuple(items))
-
-    def _hpo_ids(self, matches: tuple[EntityMatch, ...]) -> list[str]:
-        ids = []
-        for match in matches:
-            if (
-                match.candidate.entity_type == EntityType.PHENOTYPE
-                and match.status == MatchStatus.STANDARDIZED
-                and match.external_id
-                and match.external_id.startswith("HP:")
-                and match.external_id not in ids
-            ):
-                ids.append(match.external_id)
-        return ids
-
-    def _raw_values(self, evidence_items: tuple[object, ...], field_ids: set[str]) -> tuple[str, ...]:
-        values: list[str] = []
-        for item in evidence_items:
-            if not isinstance(item, EvidenceItem) or item.status != EvidenceStatus.FOUND or item.field_id not in field_ids:
-                continue
-            if isinstance(item.value, list):
-                values.extend(str(value) for value in item.value)
-            elif item.value is not None:
-                values.append(str(item.value))
-        return tuple(values)
-
-    def _max_confidence(self, evidence_items: tuple[object, ...], field_ids: set[str]) -> float:
-        confidences = [
-            item.confidence
-            for item in evidence_items
-            if isinstance(item, EvidenceItem) and item.status == EvidenceStatus.FOUND and item.field_id in field_ids
-        ]
-        return max(confidences, default=0.0)
+[已省略 73 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Project standardized entities into ACMG-ready evidence facts."""
 ```
 
 **Step 4: Wire into StandardizationService**
@@ -1485,38 +770,8 @@ Return:
 Append to `backend/tests/core/standardize_entities_and_align_knowledge/test_core.py`:
 
 ```python
-@pytest.mark.asyncio
-async def test_standardization_service_returns_acmg_ready_projection() -> None:
-    candidate = StandardizationCandidate(
-        candidate_id="phenotype-1",
-        entity_type=EntityType.PHENOTYPE,
-        role=BindingRole.CONTEXT,
-        raw_text="hypotonia",
-        chain_id="chain-1",
-        track="original",
-        field_id="B.clinical_phenotypes",
-    )
-    input_data = StandardizationInput(
-        document_id="doc-1",
-        source_document_id="source-1",
-        processing_run_id="run-1",
-        candidates=(candidate,),
-        evidence_items=(),
-    )
-
-    class HpoMatcher:
-        async def match(self, candidate):
-            return EntityMatch(
-                candidate=candidate,
-                status=MatchStatus.STANDARDIZED,
-                external_id="HP:0001252",
-                display_name="Hypotonia",
-            )
-
-    result = await StandardizationService(HpoMatcher(), FakeRepository()).run(input_data)
-
-    assert result.acmg_ready is not None
-    assert result.acmg_ready.items[0].normalized_value == ["HP:0001252"]
+[已省略 33 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 6: Run tests**
@@ -1553,63 +808,8 @@ git commit -m "feat: project standardized evidence to ACMG-ready facts"
 Create:
 
 ```python
-"""Regression tests for AARS2 extraction review findings."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.normalization import (
-    AcmgEvidenceValueNormalizer,
-)
-
-
-def _found(field_id: str, value: object, confidence: float = 0.9) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=confidence,
-        group_id="gene=AARS2|variant=__missing__",
-    )
-
-
-def test_aars2_review_errors_are_normalized_or_rejected() -> None:
-    items = [
-        _found("A.gene_symbol", "AARS2", 0.8),
-        _found("A.gene_symbol", "AARS2", 0.9),
-        _found("A.variant_hgvs_g", "chr6_44270253"),
-        _found("A.reference_sequence", "chr6_44270253"),
-        _found("A.variant_legacy_name", "chr6_44270253"),
-        _found("A.splice_or_synonymous_effect", "flanking the splice site acceptor sequence of exon 18"),
-        _found("B.age_of_onset", "started sitting with support at the age of 15 months"),
-        _found("B.age_current_or_last_followup", "10 years"),
-        _found("B.age_current_or_last_followup", "10 years"),
-        _found("F.functional_result", "functional analysis by in silico tools"),
-        _found("E.prediction_tools_list", "in silico tools"),
-        _found("C.de_novo_status", "not de novo"),
-        _found("B.consanguinity", "first-degree maternal cousins"),
-        _found("C.obligate_carriers", "parents"),
-    ]
-
-    normalized, issues = AcmgEvidenceValueNormalizer().normalize(items)
-    by_field = {item.field_id: item for item in normalized}
-
-    assert by_field["A.gene_symbol"].confidence == 0.9
-    assert by_field["A.variant_hgvs_g"].status == EvidenceStatus.NOT_FOUND
-    assert by_field["A.reference_sequence"].status == EvidenceStatus.NOT_FOUND
-    assert by_field["A.variant_legacy_name"].status == EvidenceStatus.NOT_FOUND
-    assert by_field["B.age_of_onset"].status == EvidenceStatus.NOT_FOUND
-    assert by_field["F.functional_result"].status == EvidenceStatus.NOT_FOUND
-    assert by_field["E.prediction_tools_list"].status == EvidenceStatus.NOT_FOUND
-    assert by_field["C.de_novo_status"].value == "not_de_novo"
-    assert by_field["B.consanguinity"].value == "present:first-degree maternal cousins"
-    assert by_field["C.obligate_carriers"].value == 2
-    assert len([item for item in normalized if item.field_id == "B.age_current_or_last_followup"]) == 1
-    assert len(issues) >= 8
+[已省略 58 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Regression tests for AARS2 extraction review findings."""
 ```
 
 **Step 2: Run test**

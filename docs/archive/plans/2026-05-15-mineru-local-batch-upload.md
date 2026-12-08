@@ -67,46 +67,8 @@ Out of scope:
 Append these tests to `backend/tests/core/ingest_and_digitize_data/parse_document/test_contracts.py`:
 
 ```python
-import pytest
-from pydantic import ValidationError
-
-from src.core.ingest_and_digitize_data.parse_document.contracts import (
-    MinerUBatchExtractProgress,
-    MinerUBatchFileResult,
-    MinerULocalBatchOptions,
-    MinerULocalBatchUploadResult,
-)
-
-
-def test_local_batch_options_rejects_callback_without_seed() -> None:
-    with pytest.raises(ValidationError, match="seed is required"):
-        MinerULocalBatchOptions(callback="https://example.com/callback")
-
-
-def test_local_batch_options_rejects_unsupported_extra_format() -> None:
-    with pytest.raises(ValidationError, match="extra_formats"):
-        MinerULocalBatchOptions(extra_formats=["xlsx"])
-
-
-def test_batch_upload_result_requires_matching_url_count() -> None:
-    with pytest.raises(ValueError, match="upload URL count"):
-        MinerULocalBatchUploadResult(batch_id="batch-1", file_paths=["a.pdf", "b.pdf"], file_urls=["https://u1"])
-
-
-def test_batch_file_result_done_property() -> None:
-    item = MinerUBatchFileResult(file_name="demo.pdf", state="done", full_zip_url="https://example.com/result.zip")
-    assert item.is_done is True
-    assert item.is_terminal is True
-
-
-def test_batch_file_result_running_progress() -> None:
-    item = MinerUBatchFileResult(
-        file_name="demo.pdf",
-        state="running",
-        extract_progress=MinerUBatchExtractProgress(extracted_pages=1, total_pages=2, start_time="2026-05-15 10:00:00"),
-    )
-    assert item.is_done is False
-    assert item.is_terminal is False
+[已省略 41 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import pytest
 ```
 
 **Step 2: Run tests to verify they fail**
@@ -135,86 +97,8 @@ from pydantic import BaseModel, Field, model_validator
 Add these models after `DedupResult`:
 
 ```python
-MinerUModelVersion = Literal["pipeline", "vlm", "MinerU-HTML"]
-MinerUExtraFormat = Literal["docx", "html", "latex"]
-MinerUBatchState = Literal["waiting-file", "pending", "running", "converting", "done", "failed"]
-
-
-class MinerULocalBatchOptions(BaseModel):
-    """Options shared by MinerU local-file batch upload."""
-
-    model_version: MinerUModelVersion = "vlm"
-    enable_formula: bool | None = True
-    enable_table: bool | None = True
-    language: str | None = "ch"
-    data_ids: list[str] | None = None
-    is_ocr: bool | None = None
-    page_ranges: str | None = None
-    callback: str | None = None
-    seed: str | None = None
-    extra_formats: list[MinerUExtraFormat] | None = None
-    timeout_ms: int | None = None
-    proxy: str | None = None
-
-    @model_validator(mode="after")
-    def _validate_callback_seed(self) -> "MinerULocalBatchOptions":
-        if self.callback and not self.seed:
-            raise ValueError("seed is required when callback is set")
-        return self
-
-
-class MinerULocalBatchUploadResult(BaseModel):
-    """Result returned after MinerU upload URLs are created and files are PUT."""
-
-    batch_id: str
-    file_paths: list[str]
-    file_urls: list[str]
-    trace_id: str | None = None
-    message: str = "ok"
-
-    @model_validator(mode="after")
-    def _validate_file_url_count(self) -> "MinerULocalBatchUploadResult":
-        if len(self.file_urls) != len(self.file_paths):
-            raise ValueError("upload URL count must match file path count")
-        return self
-
-
-class MinerUBatchExtractProgress(BaseModel):
-    """MinerU per-file extraction progress."""
-
-    extracted_pages: int = 0
-    total_pages: int = 0
-    start_time: str | None = None
-
-
-class MinerUBatchFileResult(BaseModel):
-    """MinerU result for one file in a batch."""
-
-    file_name: str
-    state: MinerUBatchState
-    err_msg: str = ""
-    data_id: str | None = None
-    full_zip_url: str | None = None
-    extract_progress: MinerUBatchExtractProgress | None = None
-
-    @property
-    def is_done(self) -> bool:
-        return self.state == "done"
-
-    @property
-    def is_terminal(self) -> bool:
-        return self.state in {"done", "failed"}
-
-
-class MinerUBatchStatus(BaseModel):
-    """Typed MinerU batch polling response data."""
-
-    batch_id: str
-    extract_result: list[MinerUBatchFileResult] = Field(default_factory=list)
-
-    @property
-    def is_terminal(self) -> bool:
-        return bool(self.extract_result) and all(item.is_terminal for item in self.extract_result)
+[已省略 81 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：MinerUModelVersion = Literal["pipeline", "vlm", "MinerU-HTML"]
 ```
 
 Update `__all__` later in Task 5; this file currently has no local `__all__`.
@@ -251,32 +135,8 @@ git commit -m "feat: add mineru batch parse contracts"
 Append these tests to `TestMinerUParser` in `test_mineru_parser.py`:
 
 ```python
-    def test_validate_local_batch_rejects_empty_file_list(self, parser):
-        with pytest.raises(MinerUAPIError, match="at least one file"):
-            parser._validate_local_batch_inputs([], None)
-
-    def test_validate_local_batch_rejects_more_than_50_files(self, parser, tmp_path):
-        paths = []
-        for index in range(51):
-            file_path = tmp_path / f"paper-{index}.pdf"
-            file_path.write_bytes(b"%PDF-1.4\n")
-            paths.append(str(file_path))
-
-        with pytest.raises(MinerUAPIError, match="50 files"):
-            parser._validate_local_batch_inputs(paths, None)
-
-    def test_validate_local_batch_rejects_missing_file(self, parser, tmp_path):
-        missing = tmp_path / "missing.pdf"
-
-        with pytest.raises(MinerUAPIError, match="does not exist"):
-            parser._validate_local_batch_inputs([str(missing)], None)
-
-    def test_validate_local_batch_rejects_data_id_length_mismatch(self, parser, tmp_path):
-        file_path = tmp_path / "paper.pdf"
-        file_path.write_bytes(b"%PDF-1.4\n")
-
-        with pytest.raises(MinerUAPIError, match="data_ids length"):
-            parser._validate_local_batch_inputs([str(file_path)], ["id-1", "id-2"])
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_validate_local_batch_rejects_empty_file_list(self, parser):
 ```
 
 **Step 2: Run tests to verify they fail**
@@ -344,85 +204,8 @@ git commit -m "feat: validate mineru local batch inputs"
 Append these tests to `TestMinerUParser`:
 
 ```python
-    @pytest.mark.asyncio
-    async def test_upload_local_files_returns_typed_upload_result(self, parser, tmp_path):
-        file_path = tmp_path / "paper.pdf"
-        file_path.write_bytes(b"%PDF-1.4\n")
-        upload_response = {
-            "code": 0,
-            "msg": "ok",
-            "trace_id": "trace-1",
-            "data": {"batch_id": "batch-1", "file_urls": ["https://upload.example/paper"]},
-        }
-
-        with patch("rust_io.net.mineru_upload_local_files", new_callable=AsyncMock, return_value=upload_response) as upload:
-            result = await parser.upload_local_files([str(file_path)], data_ids=["paper-1"], model_version="vlm")
-
-        assert result.batch_id == "batch-1"
-        assert result.file_paths == [str(file_path)]
-        assert result.file_urls == ["https://upload.example/paper"]
-        upload.assert_awaited_once_with(
-            file_paths=[str(file_path)],
-            token="test-token",
-            model_version="vlm",
-            enable_formula=True,
-            enable_table=True,
-            language="ch",
-            data_ids=["paper-1"],
-            is_ocr=None,
-            page_ranges=None,
-            callback=None,
-            seed=None,
-            extra_formats=None,
-            timeout_ms=None,
-            proxy=None,
-        )
-
-    @pytest.mark.asyncio
-    async def test_upload_local_files_rejects_api_error_code(self, parser, tmp_path):
-        file_path = tmp_path / "paper.pdf"
-        file_path.write_bytes(b"%PDF-1.4\n")
-        upload_response = {"code": -60005, "msg": "file too large", "data": {}}
-
-        with patch("rust_io.net.mineru_upload_local_files", new_callable=AsyncMock, return_value=upload_response):
-            with pytest.raises(MinerUAPIError, match="file too large"):
-                await parser.upload_local_files([str(file_path)])
-
-    @pytest.mark.asyncio
-    async def test_poll_batch_result_returns_terminal_status(self, parser):
-        response = {
-            "code": 0,
-            "msg": "ok",
-            "data": {
-                "batch_id": "batch-1",
-                "extract_result": [
-                    {"file_name": "paper.pdf", "state": "done", "full_zip_url": "https://example.com/result.zip", "err_msg": ""}
-                ],
-            },
-        }
-
-        with patch("rust_io.net.mineru_batch_result", new_callable=AsyncMock, return_value=response) as poll:
-            result = await parser.poll_batch_result("batch-1")
-
-        assert result.batch_id == "batch-1"
-        assert result.is_terminal is True
-        assert result.extract_result[0].full_zip_url == "https://example.com/result.zip"
-        poll.assert_awaited_once_with(batch_id="batch-1", token="test-token", timeout_ms=None, proxy=None)
-
-    @pytest.mark.asyncio
-    async def test_poll_batch_until_terminal_times_out(self, parser):
-        response = {
-            "code": 0,
-            "msg": "ok",
-            "data": {
-                "batch_id": "batch-1",
-                "extract_result": [{"file_name": "paper.pdf", "state": "running", "err_msg": ""}],
-            },
-        }
-
-        with patch("rust_io.net.mineru_batch_result", new_callable=AsyncMock, return_value=response):
-            with pytest.raises(MinerUTimeoutError):
-                await parser.poll_batch_until_terminal("batch-1")
+[已省略 80 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Run tests to verify they fail**
@@ -474,110 +257,8 @@ Add this private helper to `MinerUParser`:
 Add these methods to `MinerUParser` after `_validate_local_batch_inputs()`:
 
 ```python
-    async def upload_local_files(
-        self,
-        file_paths: list[str],
-        *,
-        model_version: str = "vlm",
-        enable_formula: bool | None = True,
-        enable_table: bool | None = True,
-        language: str | None = "ch",
-        data_ids: list[str] | None = None,
-        is_ocr: bool | None = None,
-        page_ranges: str | None = None,
-        callback: str | None = None,
-        seed: str | None = None,
-        extra_formats: list[str] | None = None,
-        timeout_ms: int | None = None,
-        proxy: str | None = None,
-    ) -> MinerULocalBatchUploadResult:
-        """Upload local files through MinerU batch upload URLs."""
-        options = MinerULocalBatchOptions(
-            model_version=model_version,
-            enable_formula=enable_formula,
-            enable_table=enable_table,
-            language=language,
-            data_ids=data_ids,
-            is_ocr=is_ocr,
-            page_ranges=page_ranges,
-            callback=callback,
-            seed=seed,
-            extra_formats=extra_formats,
-            timeout_ms=timeout_ms,
-            proxy=proxy,
-        )
-        self._validate_local_batch_inputs(file_paths, options.data_ids)
-
-        try:
-            response = await net_io.mineru_upload_local_files(
-                file_paths=file_paths,
-                token=self._api_token,
-                model_version=options.model_version,
-                enable_formula=options.enable_formula,
-                enable_table=options.enable_table,
-                language=options.language,
-                data_ids=options.data_ids,
-                is_ocr=options.is_ocr,
-                page_ranges=options.page_ranges,
-                callback=options.callback,
-                seed=options.seed,
-                extra_formats=options.extra_formats,
-                timeout_ms=options.timeout_ms,
-                proxy=options.proxy,
-            )
-        except Exception as e:
-            raise MinerUAPIError(f"Failed to upload local files: {e}") from e
-
-        data = self._require_success_response(response, "MinerU local batch upload")
-        batch_id = data.get("batch_id")
-        file_urls = data.get("file_urls")
-        if not isinstance(batch_id, str) or not isinstance(file_urls, list):
-            raise MinerUAPIError(f"Invalid upload response: {response}")
-
-        return MinerULocalBatchUploadResult(
-            batch_id=batch_id,
-            file_paths=file_paths,
-            file_urls=file_urls,
-            trace_id=response.get("trace_id"),
-            message=response.get("msg", "ok"),
-        )
-
-    async def poll_batch_result(
-        self,
-        batch_id: str,
-        *,
-        timeout_ms: int | None = None,
-        proxy: str | None = None,
-    ) -> MinerUBatchStatus:
-        """Fetch the current MinerU batch status once."""
-        try:
-            response = await net_io.mineru_batch_result(
-                batch_id=batch_id,
-                token=self._api_token,
-                timeout_ms=timeout_ms,
-                proxy=proxy,
-            )
-        except Exception as e:
-            raise MinerUAPIError(f"Failed to get batch result: {e}") from e
-
-        data = self._require_success_response(response, "MinerU batch result")
-        return MinerUBatchStatus.model_validate(data)
-
-    async def poll_batch_until_terminal(
-        self,
-        batch_id: str,
-        *,
-        timeout_ms: int | None = None,
-        proxy: str | None = None,
-    ) -> MinerUBatchStatus:
-        """Poll MinerU batch status until every file is done or failed."""
-        for _attempt in range(self._max_poll_attempts):
-            status = await self.poll_batch_result(batch_id, timeout_ms=timeout_ms, proxy=proxy)
-            if status.is_terminal:
-                return status
-            await asyncio.sleep(self._poll_interval)
-
-        raise MinerUTimeoutError(total_timeout=self._poll_interval * self._max_poll_attempts)
+[已省略 105 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：async def upload_local_files(
 ```
 
 **Step 6: Run tests to verify they pass**
@@ -613,50 +294,8 @@ git commit -m "feat: add mineru local batch upload polling"
 Append this test to `TestMinerUParser`:
 
 ```python
-    @pytest.mark.asyncio
-    async def test_parse_local_files_returns_results_and_failed_entries(self, parser, tmp_path):
-        first = tmp_path / "first.pdf"
-        second = tmp_path / "second.pdf"
-        first.write_bytes(b"%PDF-1.4\n")
-        second.write_bytes(b"%PDF-1.4\n")
-
-        upload_response = {
-            "code": 0,
-            "msg": "ok",
-            "data": {"batch_id": "batch-1", "file_urls": ["https://upload/1", "https://upload/2"]},
-        }
-        status_response = {
-            "code": 0,
-            "msg": "ok",
-            "data": {
-                "batch_id": "batch-1",
-                "extract_result": [
-                    {"file_name": "first.pdf", "state": "done", "full_zip_url": "https://example.com/first.zip", "err_msg": ""},
-                    {"file_name": "second.pdf", "state": "failed", "err_msg": "parse failed"},
-                ],
-            },
-        }
-
-        raw = {
-            "state": "done",
-            "total_pages": 1,
-            "title": "First",
-            "authors": [],
-            "abstract": None,
-            "pages": [{"page_number": 1, "markdown": "# First", "figures": [], "tables": []}],
-            "full_markdown": "# First",
-            "images": {},
-        }
-
-        with patch("rust_io.net.mineru_upload_local_files", new_callable=AsyncMock, return_value=upload_response), \
-             patch("rust_io.net.mineru_batch_result", new_callable=AsyncMock, return_value=status_response), \
-             patch.object(parser, "_download_and_parse_zip", new_callable=AsyncMock, return_value=raw):
-            result = await parser.parse_local_files([str(first), str(second)])
-
-        assert result.batch_id == "batch-1"
-        assert list(result.results.keys()) == ["first.pdf"]
-        assert result.results["first.pdf"].full_markdown == "# First"
-        assert result.failed_files == ["second.pdf"]
+[已省略 45 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Run test to verify it fails**
@@ -700,52 +339,8 @@ Import the contract in `mineru_parser.py`:
 Add this method to `MinerUParser` after `poll_batch_until_terminal()`:
 
 ```python
-    async def parse_local_files(
-        self,
-        file_paths: list[str],
-        *,
-        model_version: str = "vlm",
-        enable_formula: bool | None = True,
-        enable_table: bool | None = True,
-        language: str | None = "ch",
-        data_ids: list[str] | None = None,
-        is_ocr: bool | None = None,
-        page_ranges: str | None = None,
-        callback: str | None = None,
-        seed: str | None = None,
-        extra_formats: list[str] | None = None,
-        timeout_ms: int | None = None,
-        proxy: str | None = None,
-    ) -> MinerULocalBatchParseResult:
-        """Upload local files, wait for MinerU completion, and parse completed zips."""
-        upload = await self.upload_local_files(
-            file_paths,
-            model_version=model_version,
-            enable_formula=enable_formula,
-            enable_table=enable_table,
-            language=language,
-            data_ids=data_ids,
-            is_ocr=is_ocr,
-            page_ranges=page_ranges,
-            callback=callback,
-            seed=seed,
-            extra_formats=extra_formats,
-            timeout_ms=timeout_ms,
-            proxy=proxy,
-        )
-        status = await self.poll_batch_until_terminal(upload.batch_id, timeout_ms=timeout_ms, proxy=proxy)
-
-        parsed: dict[str, ParseResult] = {}
-        for item in status.extract_result:
-            if item.state != "done":
-                logger.warning(f"MinerU batch file failed or incomplete: {item.file_name}: {item.err_msg}")
-                continue
-            if not item.full_zip_url:
-                raise MinerUAPIError(f"Done batch item has no full_zip_url: {item.file_name}")
-            raw = await self._download_and_parse_zip(item.full_zip_url)
-            parsed[item.file_name] = self._build_result(raw)
-
-        return MinerULocalBatchParseResult(batch_id=upload.batch_id, status=status, results=parsed)
+[已省略 47 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：async def parse_local_files(
 ```
 
 **Step 5: Run targeted test**
@@ -916,35 +511,8 @@ git commit -m "feat: expose mineru local batch parsing service"
 Append this test to `TestParseDocumentService`:
 
 ```python
-    @pytest.mark.asyncio
-    async def test_parse_local_files_and_save_writes_each_completed_file(self, service, mock_orchestrator, tmp_path):
-        from src.core.ingest_and_digitize_data.parse_document.contracts import (
-            MinerUBatchFileResult,
-            MinerUBatchStatus,
-            MinerULocalBatchParseResult,
-        )
-
-        batch_result = MinerULocalBatchParseResult(
-            batch_id="batch-1",
-            status=MinerUBatchStatus(
-                batch_id="batch-1",
-                extract_result=[MinerUBatchFileResult(file_name="paper.pdf", state="done", full_zip_url="https://example.com/paper.zip")],
-            ),
-            results={
-                "paper.pdf": ParseResult(
-                    metadata=DocumentMetadata(total_pages=1, title="Paper"),
-                    pages=[PageContent(page_number=1, markdown="# Paper")],
-                    parser_used="mineru-remote",
-                )
-            },
-        )
-        mock_orchestrator.parse_local_files = AsyncMock(return_value=batch_result)
-
-        result = await service.parse_local_files_and_save(["/tmp/paper.pdf"], str(tmp_path))
-
-        assert result.batch_id == "batch-1"
-        assert "paper.pdf" in result.saved_files
-        assert result.saved_files["paper.pdf"].md_path.exists()
+[已省略 30 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Run test to verify it fails**

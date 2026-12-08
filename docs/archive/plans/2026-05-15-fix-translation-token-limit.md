@@ -49,55 +49,8 @@ Model-server returns 404 for `/v1/chat/completions`. The VLM service is not load
 **Step 1: Write the failing test**
 
 ```python
-# backend/tests/core/cross_lingual_process_and_extract_evidence/test_translator_segmentation.py
-"""Tests for MultiStageTranslator segmentation in all stages."""
-import pytest
-from unittest.mock import MagicMock, patch
-
-from src.core.cross_lingual_process_and_extract_evidence.cross_lingual.translate.translator import MultiStageTranslator
-from src.core.cross_lingual_process_and_extract_evidence.contracts import FormattedDocument
-
-
-@pytest.fixture
-def large_document():
-    """Create a document that exceeds 8192 tokens (~32000 chars of CJK)."""
-    # CJK chars are ~1 token each, so 10000 chars ≈ 10000 tokens
-    text = "这是一段测试文本。" * 1200  # ~10800 chars ≈ 10800 tokens
-    return FormattedDocument(
-        formatted_markdown=text,
-        source_language="zh",
-    )
-
-
-@pytest.fixture
-def mock_translator():
-    """Create a translator with mocked LLM."""
-    ctx = MagicMock()
-    ctx.model = "test-model"
-    ctx.api_key = "test-key"
-    ctx.base_url = "http://test"
-    ctx.temperature = 0.0
-
-    with patch("src.core.cross_lingual_process_and_extract_evidence.cross_lingual.translate.translator.ChatOpenAI"):
-        translator = MultiStageTranslator(ctx=ctx)
-
-    # Mock _invoke_with_retry to return simple responses
-    translator._invoke_with_retry = MagicMock(side_effect=lambda prompt, stage: f"result_for_{stage}")
-    return translator
-
-
-def test_extract_terminology_handles_large_document(mock_translator, large_document):
-    """extract_terminology should not fail on documents exceeding 8192 tokens."""
-    result = mock_translator.extract_terminology(large_document)
-    assert result is not None
-    assert "result_for_terminology" in result
-
-
-def test_plan_structure_handles_large_document(mock_translator, large_document):
-    """plan_structure should not fail on documents exceeding 8192 tokens."""
-    result = mock_translator.plan_structure(large_document)
-    assert result is not None
-    assert "result_for_structure" in result
+[已省略 50 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/tests/core/cross_lingual_process_and_extract_evidence/test_translator_segmentation.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -110,34 +63,8 @@ Expected: FAIL with `Range of input length should be [1, 8192]` or similar
 Modify `extract_terminology` to segment the document, extract terminology from each segment, then merge:
 
 ```python
-def extract_terminology(self, formatted: FormattedDocument) -> str:
-    logger.info("Stage: terminology")
-    text = formatted.formatted_markdown
-    overhead = estimate_tokens(get_terminology_prompt(""))
-    segments = segment_text(text, max_tokens=8192, prompt_overhead_tokens=overhead)
-
-    if len(segments) <= 1:
-        return self._invoke_with_retry(
-            get_terminology_prompt(text), "terminology",
-        )
-
-    all_terms: list[str] = []
-    for idx, segment in enumerate(segments, start=1):
-        prompt = get_terminology_prompt(segment)
-        terms = self._invoke_with_retry(prompt, f"terminology/{idx}")
-        all_terms.append(terms)
-        logger.info("Terminology segment {}/{} done", idx, len(segments))
-
-    # Merge: deduplicate by keeping unique source:target pairs
-    merged = "\n".join(all_terms)
-    seen: set[str] = set()
-    unique_lines: list[str] = []
-    for line in merged.splitlines():
-        key = line.strip().lower()
-        if key and key not in seen:
-            seen.add(key)
-            unique_lines.append(line.strip())
-    return "\n".join(unique_lines)
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def extract_terminology(self, formatted: FormattedDocument) -> str:
 ```
 
 **Step 4: Run test to verify it passes**
@@ -190,37 +117,8 @@ Expected: FAIL (called only once, not segmented)
 **Step 3: Implement segmentation for `plan_structure`**
 
 ```python
-def plan_structure(self, formatted: FormattedDocument) -> str:
-    logger.info("Stage: structure")
-    text = formatted.formatted_markdown
-    overhead = estimate_tokens(get_structure_prompt(""))
-    segments = segment_text(text, max_tokens=8192, prompt_overhead_tokens=overhead)
-
-    if len(segments) <= 1:
-        return self._invoke_with_retry(
-            get_structure_prompt(text), "structure",
-        )
-
-    plans: list[str] = []
-    for idx, segment in enumerate(segments, start=1):
-        prompt = get_structure_prompt(segment)
-        plan = self._invoke_with_retry(prompt, f"structure/{idx}")
-        plans.append(plan)
-        logger.info("Structure segment {}/{} done", idx, len(segments))
-
-    # Merge: concatenate structure plans
-    merged = "\n\n".join(plans)
-
-    # Final consolidation pass if merged result is still within limits
-    if estimate_tokens(merged) < 6000:
-        consolidation_prompt = (
-            "CONSOLIDATE_STRUCTURE\n"
-            "Merge the following structure plans into one coherent plan:\n\n"
-            f"{merged}"
-        )
-        return self._invoke_with_retry(consolidation_prompt, "structure/consolidate")
-
-    return merged
+[已省略 32 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def plan_structure(self, formatted: FormattedDocument) -> str:
 ```
 
 **Step 4: Run test to verify it passes**
@@ -344,38 +242,8 @@ Expected: FAIL
 **Step 3: Implement segmentation for `review`**
 
 ```python
-def review(self, source: str, translated: str) -> str:
-    logger.info("Stage: review")
-    if not translated:
-        return ""
-
-    # Review needs both source and translated, so budget is split
-    overhead = estimate_tokens(get_review_prompt("", ""))
-    max_per_part = (8192 - overhead) // 2
-
-    source_segments = segment_text(source, max_tokens=max_per_part)
-    translated_segments = segment_text(translated, max_tokens=max_per_part)
-
-    # If either needs segmentation, review segment-by-segment
-    if len(source_segments) <= 1 and len(translated_segments) <= 1:
-        return self._invoke_with_retry(
-            get_review_prompt(source, translated), "review",
-        )
-
-    # Align segments (use zip, review shorter set)
-    max_pairs = max(len(source_segments), len(translated_segments))
-    reviews: list[str] = []
-    for idx in range(max_pairs):
-        src = source_segments[idx] if idx < len(source_segments) else ""
-        tgt = translated_segments[idx] if idx < len(translated_segments) else ""
-        if not src or not tgt:
-            continue
-        prompt = get_review_prompt(src, tgt)
-        review = self._invoke_with_retry(prompt, f"review/{idx + 1}")
-        reviews.append(review)
-        logger.info("Review segment {}/{} done", idx + 1, max_pairs)
-
-    return "\n\n".join(reviews)
+[已省略 33 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def review(self, source: str, translated: str) -> str:
 ```
 
 **Step 4: Run test to verify it passes**

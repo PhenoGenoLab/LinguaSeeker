@@ -99,36 +99,8 @@ git mv cache_repo.py redis/cache_repo.py
 **Step 5: Create postgresql `__init__.py` with re-exports**
 
 ```python
-# backend/src/dao/postgresql/__init__.py
-"""PostgreSQL data access layer."""
-
-from src.dao.postgresql.connection import (
-    async_session_factory,
-    build_async_engine,
-    build_asyncpg_connect_args,
-    get_async_session,
-)
-from src.dao.postgresql.contracts import AsyncpgConnectArgs
-from src.dao.postgresql.models import (
-    Base,
-    CanonicalEvidenceItem,
-    EntityMergeEvent,
-    EvidenceEntityBinding,
-    NormalizedEntity,
-    PipelineRunState,
-    ProcessingRun,
-    ReviewAuditEvent,
-    RunEvidenceItem,
-    SourceDocument,
-    SourceDocumentIdentifier,
-    TerminologyAlias,
-    TerminologyEmbedding,
-    TerminologyEntry,
-    TerminologyRelationship,
-    User,
-)
-from src.dao.postgresql.search_index_repo import SearchIndexRepository, frontend_search_index
-from src.dao.postgresql.vector_repo import VectorRepository
+[已省略 31 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/src/dao/postgresql/__init__.py
 ```
 
 **Step 6: Create redis `__init__.py` with re-exports**

@@ -169,48 +169,8 @@ Index(
 Create `database/migrations/versions/2026-06-11_add_pipeline_run_leases.py`:
 
 ```python
-"""Add pipeline run worker leases.
-
-Revision ID: pipeline_run_leases_20260611
-Revises: add_created_at_search_idx
-Create Date: 2026-06-11
-"""
-from __future__ import annotations
-
-from alembic import op
-import sqlalchemy as sa
-
-revision = "pipeline_run_leases_20260611"
-down_revision = "add_created_at_search_idx"
-branch_labels = None
-depends_on = None
-
-
-def upgrade() -> None:
-    op.add_column("pipeline_run_states", sa.Column("source_key", sa.Text(), nullable=True))
-    op.add_column("pipeline_run_states", sa.Column("owner_worker_id", sa.String(length=128), nullable=True))
-    op.add_column("pipeline_run_states", sa.Column("heartbeat_at", sa.DateTime(timezone=True), nullable=True))
-    op.create_index(
-        "ix_pipeline_run_states_owner_heartbeat",
-        "pipeline_run_states",
-        ["owner_worker_id", "heartbeat_at"],
-        unique=False,
-    )
-    op.create_index(
-        "ux_pipeline_run_states_active_source_key",
-        "pipeline_run_states",
-        ["source_key"],
-        unique=True,
-        postgresql_where=sa.text("source_key IS NOT NULL AND pipeline_status IN ('pending', 'running')"),
-    )
-
-
-def downgrade() -> None:
-    op.drop_index("ux_pipeline_run_states_active_source_key", table_name="pipeline_run_states")
-    op.drop_index("ix_pipeline_run_states_owner_heartbeat", table_name="pipeline_run_states")
-    op.drop_column("pipeline_run_states", "heartbeat_at")
-    op.drop_column("pipeline_run_states", "owner_worker_id")
-    op.drop_column("pipeline_run_states", "source_key")
+[已省略 43 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Add pipeline run worker leases.
 ```
 
 **Step 4: Run tests to verify they pass**
@@ -274,41 +234,8 @@ async def test_get_last_state_does_not_fail_active_db_run_from_another_worker(
 Add a test that cancellation/error state is copied from the latest cached state, not `initial_state`:
 
 ```python
-@pytest.mark.asyncio
-async def test_runner_error_state_preserves_latest_phase_outputs(
-    sample_state, mock_semaphore, mock_persistence
-):
-    from src.agents.contracts import Phase1Output, PhaseStatus, PhaseStatusDetail
-
-    latest = sample_state.model_copy(deep=True)
-    latest.phase_1_status = PhaseStatusDetail(status=PhaseStatus.COMPLETED)
-    latest.phase_1_output = Phase1Output(
-        pdf_path="/tmp/a.pdf",
-        md_path="/tmp/a.md",
-        metadata_path="/tmp/a.json",
-        output_dir="/tmp",
-    )
-
-    orch = MagicMock()
-    orch.run = AsyncMock(side_effect=RuntimeError("boom"))
-
-    runner = PipelineRunner(
-        orchestrator=orch,
-        semaphore=mock_semaphore,
-        state_persistence=mock_persistence,
-        worker_id="worker-a",
-        heartbeat_interval_seconds=0.01,
-    )
-    runner.remember_state(sample_state.processing_run_id, latest)
-
-    task = await runner.start(sample_state)
-    await task
-
-    final_state = runner.get_last_state_cached(sample_state.processing_run_id)
-    assert final_state is not None
-    assert final_state.phase_1_output == latest.phase_1_output
-    assert final_state.phase_1_status.status == PhaseStatus.COMPLETED
-    assert final_state.pipeline_status == PipelineStatus.FAILED
+[已省略 36 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 Add a test for cross-worker source dedup through persistence:
@@ -760,35 +687,8 @@ git commit -m "fix: repair phase mode and review finalization"
 Add to `test_feedback_service.py`:
 
 ```python
-async def test_patch_preserves_field_level_active_payload_keys(self, db_session: AsyncSession) -> None:
-    evidence_id = await self._create_test_evidence(
-        db_session,
-        field_id="B.disease_diagnosis",
-        active_payload={
-            "field_id": "B.disease_diagnosis",
-            "field_name": "Disease diagnosis",
-            "value": "Fabry disease",
-            "group_id": "case-1",
-            "track": "original",
-            "source": {"text_snippet": "Fabry disease was diagnosed"},
-            "entity_id": "entity-1",
-        },
-    )
-
-    service = FeedbackService(db_session)
-    await service.patch_evidence(
-        canonical_evidence_id=evidence_id,
-        patch=EvidencePatchRequest(fields={"disease": "Fabry disease type I"}),
-        reviewer_id=None,
-    )
-
-    evidence = await db_session.get(CanonicalEvidenceItem, evidence_id)
-    assert evidence is not None
-    assert evidence.active_payload["group_id"] == "case-1"
-    assert evidence.active_payload["source"] == {"text_snippet": "Fabry disease was diagnosed"}
-    assert evidence.active_payload["track"] == "original"
-    assert evidence.active_payload["entity_id"] == "entity-1"
-    assert evidence.active_payload["value"] == "Fabry disease type I"
+[已省略 30 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：async def test_patch_preserves_field_level_active_payload_keys(self, db_session: AsyncSession) -> None:
 ```
 
 Update `_create_test_evidence()` to accept optional `field_id` and `active_payload`.
@@ -946,32 +846,8 @@ git commit -m "fix: preserve field-level evidence payloads"
 Add tests:
 
 ```python
-@pytest.mark.asyncio
-async def test_phase_3_does_not_skip_when_ambiguous_entities_exist(sample_state):
-    result_state = await _run_phase_3_with_counts(
-        sample_state,
-        match_count=1,
-        standardized_count=0,
-        ambiguous_count=1,
-        unmapped_count=0,
-    )
-
-    assert result_state.skip_phase_3_reason is None
-    assert result_state.phase_3_status.summary["ambiguous_count"] == 1
-
-
-@pytest.mark.asyncio
-async def test_phase_3_does_not_skip_when_unmapped_entities_exist(sample_state):
-    result_state = await _run_phase_3_with_counts(
-        sample_state,
-        match_count=1,
-        standardized_count=0,
-        ambiguous_count=0,
-        unmapped_count=1,
-    )
-
-    assert result_state.skip_phase_3_reason is None
-    assert result_state.phase_3_status.summary["unmapped_count"] == 1
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 Extract the existing mock setup into `_run_phase_3_with_counts(...)`.

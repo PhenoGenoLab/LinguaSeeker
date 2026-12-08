@@ -64,121 +64,8 @@ Confirm whether MSW (or a fetch-mock) is already wired up. If tests use `vi.stub
 **Step 2: Write the failing test**
 
 ```ts
-// frontend/tests/features/chat/sessionIsolation.test.tsx
-import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-
-import { ChatView } from "@/features/chat";
-
-vi.mock("@/lib/api/client", async () => {
-  const actual = await import("axios");
-  const instance = actual.default.create();
-  return { apiClient: instance, default: instance };
-});
-
-const sessions = new Map<string, Array<{ message_id: string; role: "user" | "assistant"; content: string; chat_session_id: string; created_at: string }>>();
-let nextSessionCounter = 1;
-
-const server = setupServer(
-  http.post("/api/v1/chat/sessions", async () => {
-    const id = `sess-${nextSessionCounter++}`;
-    sessions.set(id, []);
-    return HttpResponse.json({
-      chat_session_id: id,
-      processing_run_id: null,
-      created_at: new Date().toISOString(),
-      message_count: 0,
-    });
-  }),
-  http.post("/api/v1/chat/sessions/:id/messages", async ({ params, request }) => {
-    const body = (await request.json()) as { content: string; role: string };
-    const list = sessions.get(params.id as string) ?? [];
-    list.push({
-      message_id: `m-${list.length + 1}`,
-      role: body.role as "user",
-      content: body.content,
-      chat_session_id: params.id as string,
-      created_at: new Date().toISOString(),
-    });
-    return HttpResponse.json(list.at(-1));
-  }),
-  http.get("/api/v1/chat/sessions/:id/messages", ({ params }) => {
-    return HttpResponse.json(sessions.get(params.id as string) ?? []);
-  }),
-  http.get("/api/v1/chat/sessions/:id/stream", function* ({ params }) {
-    const target = params.id as string;
-    if (!sessions.has(target)) {
-      throw new HttpResponse(`data: ${JSON.stringify({ type: "error", message: "wrong session" })}\n\n`, { status: 500 });
-    }
-    yield `data: ${JSON.stringify({ type: "text", content: "reply-from-" })}\n\n`;
-    yield `data: ${JSON.stringify({ type: "text", content: target })}\n\n`;
-    yield `data: ${JSON.stringify({ type: "done" })}\n\n`;
-  }),
-);
-
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => {
-  server.resetHandlers();
-  sessions.clear();
-  nextSessionCounter = 1;
-  window.localStorage.clear();
-});
-afterAll(() => server.close());
-
-it("new session via + button is empty even after previous session had messages", async () => {
-  const user = userEvent.setup();
-  render(<ChatView />);
-
-  // Create first session and send a message.
-  await user.click(await screen.findByRole("button", { name: /new conversation/i }));
-  const input = await screen.findByPlaceholderText(/ask the cross evidence/i);
-  await user.type(input, "hello from session one");
-  await user.keyboard("{Enter}");
-
-  await waitFor(() => {
-    expect(screen.getByText(/reply-from-/i)).toBeInTheDocument();
-  });
-
-  // Click the + button again to create a SECOND session.
-  await user.click(screen.getByRole("button", { name: /new conversation/i }));
-
-  // The newly-active session MUST render no bubbles from the previous session.
-  await waitFor(() => {
-    expect(screen.queryByText(/hello from session one/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/reply-from-/i)).not.toBeInTheDocument();
-  });
-});
-
-it("switching back to an old session re-hydrates its messages, not another session's", async () => {
-  const user = userEvent.setup();
-  render(<ChatView />);
-
-  await user.click(await screen.findByRole("button", { name: /new conversation/i }));
-  const input = await screen.findByPlaceholderText(/ask the cross evidence/i);
-  await user.type(input, "session-A-content");
-  await user.keyboard("{Enter}");
-  await waitFor(() => expect(screen.getByText(/reply-from-sess-1/i)).toBeInTheDocument());
-
-  // Create session B, send a different message.
-  await user.click(screen.getByRole("button", { name: /new conversation/i }));
-  const inputB = await screen.findByPlaceholderText(/ask the cross evidence/i);
-  await user.type(inputB, "session-B-content");
-  await user.keyboard("{Enter}");
-  await waitFor(() => expect(screen.getByText(/reply-from-sess-2/i)).toBeInTheDocument());
-
-  // Switch back to session A via the sidebar item.
-  await user.click(await screen.findByText(/session-A-content/i, { selector: "span" }));
-
-  await waitFor(() => {
-    expect(screen.getByText(/session-A-content/i)).toBeInTheDocument();
-    expect(screen.getByText(/reply-from-sess-1/i)).toBeInTheDocument();
-    expect(screen.queryByText(/session-B-content/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/reply-from-sess-2/i)).not.toBeInTheDocument();
-  });
-});
+[已省略 116 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：// frontend/tests/features/chat/sessionIsolation.test.tsx
 ```
 
 > Note: selector text (`/new conversation/i`, sidebar labels) depends on the current `@ant-design/x` Conversations rendering. Inspect the actual DOM with Playwright or `screen.debug()` during the first run and adjust the role/name queries. The XPath the user reported (`/html/body/div[2]/div[2]/main/div/div/div/ul/li[1]`) targets the first `<li>` in the Conversations `<ul>` — which in `@ant-design/x` is the `+` (creation) item.
@@ -212,96 +99,15 @@ git commit -m "test(chat): add failing session-isolation integration test"
 **Step 1: Write the helper**
 
 ```ts
-// frontend/src/features/chat/utils/messageStore.ts
-import { chatMessagesStoreHelper } from "@ant-design/x-sdk/es/x-chat/store";
-
-/**
- * Drop the cached ChatMessagesStore for a single conversation key.
- *
- * The x-sdk keeps every conversation's messages in a module-level Map
- * for the lifetime of the tab. When we delete or reset a session we
- * must also drop the cached store, otherwise the next visit to the
- * same key rehydrates stale messages before `defaultMessages` resolves.
- */
-export function clearCachedMessages(conversationKey: string | undefined): void {
-  if (!conversationKey) return;
-  const store = chatMessagesStoreHelper.get(conversationKey);
-  if (!store) return;
-  // Best-effort: empty the in-place snapshot so any still-subscribed
-  // consumers render an empty list synchronously, then drop the entry.
-  if (typeof store.setMessages === "function") {
-    store.setMessages([]);
-  }
-  if (typeof store.destroy === "function") {
-    store.destroy();
-  }
-  chatMessagesStoreHelper.delete(conversationKey);
-}
-
-/**
- * Clear every cached conversation store. Used in tests and during
- * hard navigation events (e.g. full logout) where the tab survives
- * but user state must not.
- */
-export function clearAllCachedMessages(): void {
-  // chatMessagesStoreHelper exposes a .delete per key only — iterate
-  // a snapshot of keys so we don't mutate the map while walking it.
-  const keys: string[] = [];
-  // The helper's internal map is `_chatMessagesStores`. We iterate
-  // via the public get() to avoid depending on the private field.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const internal = (chatMessagesStoreHelper as any)._chatMessagesStores as
-    | Map<string, unknown>
-    | undefined;
-  if (internal) {
-    for (const k of internal.keys()) keys.push(k);
-  }
-  for (const k of keys) clearCachedMessages(k);
-}
+[已省略 47 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：// frontend/src/features/chat/utils/messageStore.ts
 ```
 
 **Step 2: Unit-test the helper**
 
 ```ts
-// frontend/tests/features/chat/messageStore.test.ts
-import { describe, expect, it } from "vitest";
-import { chatMessagesStoreHelper } from "@ant-design/x-sdk/es/x-chat/store";
-import { clearAllCachedMessages, clearCachedMessages } from "@/features/chat/utils/messageStore";
-
-describe("clearCachedMessages", () => {
-  it("empties and removes a specific store", () => {
-    const store = new (class {
-      destroyed = false;
-      messages = [{ id: "1" }, { id: "2" }];
-      setMessages(m: unknown[]) { this.messages = m; }
-      destroy() { this.destroyed = true; }
-    })();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (chatMessagesStoreHelper as any)._chatMessagesStores.set("k1", store);
-
-    clearCachedMessages("k1");
-
-    expect(store.destroyed).toBe(true);
-    expect(store.messages).toEqual([]);
-    expect(chatMessagesStoreHelper.get("k1")).toBeUndefined();
-  });
-
-  it("is a no-op for unknown keys", () => {
-    expect(() => clearCachedMessages("nope")).not.toThrow();
-    expect(() => clearCachedMessages(undefined)).not.toThrow();
-  });
-
-  it("clearAllCachedMessages wipes every entry", () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const map = (chatMessagesStoreHelper as any)._chatMessagesStores as Map<string, unknown>;
-    map.set("a", { setMessages: () => {}, destroy: () => {} });
-    map.set("b", { setMessages: () => {}, destroy: () => {} });
-
-    clearAllCachedMessages();
-
-    expect(map.size).toBe(0);
-  });
-});
+[已省略 40 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：// frontend/tests/features/chat/messageStore.test.ts
 ```
 
 **Step 3: Run**
@@ -364,53 +170,8 @@ const {
 Replace it with:
 
 ```ts
-const {
-  messages,
-  onRequest,
-  isRequesting,
-  abort,
-  setMessages,
-} = useXChat({
-  provider: activeProvider,
-  conversationKey: activeConversationKey,
-  defaultMessages: async () => [], // always start empty; hydration happens in the effect below
-});
-
-// Explicit, deterministic message hydration on session switch.
-// Runs on every `activeConversationKey` change — including the *second*
-// time we visit a session, where the SDK's cached store would otherwise
-// re-render stale bubbles until its async defaultMessages resolved.
-const [isHydrating, setIsHydrating] = useState(false);
-useEffect(() => {
-  let cancelled = false;
-  if (!activeConversationKey) {
-    setMessages([]);
-    return;
-  }
-
-  // Synchronously empty the visible list so no previous-session bubble
-  // can flash while the network call is in flight.
-  setMessages([]);
-  clearCachedMessages(activeConversationKey);
-  setIsHydrating(true);
-
-  listMessages(activeConversationKey)
-    .then((history) => {
-      if (cancelled) return;
-      setMessages(toXChatDefaultMessages(history));
-    })
-    .catch(() => {
-      if (cancelled) return;
-      setMessages([]);
-    })
-    .finally(() => {
-      if (!cancelled) setIsHydrating(false);
-    });
-
-  return () => {
-    cancelled = true;
-  };
-}, [activeConversationKey, setMessages]);
+[已省略 48 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：const {
 ```
 
 Import the helper at the top of the file:
@@ -513,76 +274,8 @@ const [pipelineStatus, setPipelineStatus] = useState<{
 With per-session keyed state:
 
 ```ts
-interface PerSessionUIState {
-  activeForm: ChatActionIntent | null;
-  activeFormSlots: ChatAction["slots"] | null;
-  dispatchedActions: Set<string>;
-  pipelineStatus: {
-    runId: string;
-    status: string;
-    phases?: Record<string, { status: string; duration_seconds?: number | null }>;
-  } | null;
-}
-
-const EMPTY_SESSION_UI: PerSessionUIState = {
-  activeForm: null,
-  activeFormSlots: null,
-  dispatchedActions: new Set<string>(),
-  pipelineStatus: null,
-};
-
-const [sessionUI, setSessionUI] = useState<Record<string, PerSessionUIState>>({});
-const [sessionLabels, setSessionLabels] = useState<Record<string, string>>({});
-
-const activeUI: PerSessionUIState = activeConversationKey
-  ? (sessionUI[activeConversationKey] ?? EMPTY_SESSION_UI)
-  : EMPTY_SESSION_UI;
-const { activeForm, activeFormSlots, dispatchedActions, pipelineStatus } = activeUI;
-
-const updateActiveUI = useCallback(
-  (updater: (prev: PerSessionUIState) => PerSessionUIState) => {
-    if (!activeConversationKey) return;
-    const key = activeConversationKey;
-    setSessionUI((prev) => ({
-      ...prev,
-      [key]: updater(prev[key] ?? EMPTY_SESSION_UI),
-    }));
-  },
-  [activeConversationKey],
-);
-
-const setActiveForm = useCallback(
-  (intent: ChatActionIntent | null) =>
-    updateActiveUI((p) => ({ ...p, activeForm: intent })),
-  [updateActiveUI],
-);
-const setActiveFormSlots = useCallback(
-  (slots: ChatAction["slots"] | null) =>
-    updateActiveUI((p) => ({ ...p, activeFormSlots: slots })),
-  [updateActiveUI],
-);
-const setPipelineStatus = useCallback(
-  (
-    status: PerSessionUIState["pipelineStatus"] | ((prev: PerSessionUIState["pipelineStatus"]) => PerSessionUIState["pipelineStatus"]),
-  ) =>
-    updateActiveUI((p) => ({
-      ...p,
-      pipelineStatus:
-        typeof status === "function" ? status(p.pipelineStatus) : status,
-    })),
-  [updateActiveUI],
-);
-const setDispatchedActions = useCallback(
-  (
-    next: Set<string> | ((prev: Set<string>) => Set<string>),
-  ) =>
-    updateActiveUI((p) => ({
-      ...p,
-      dispatchedActions:
-        typeof next === "function" ? next(p.dispatchedActions) : next,
-    })),
-  [updateActiveUI],
-);
+[已省略 71 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：interface PerSessionUIState {
 ```
 
 `sessionLabels` is intentionally **kept as a cross-session map** because the sidebar renders labels for every session simultaneously — it cannot be keyed to the active session.
@@ -625,31 +318,8 @@ git commit -m "fix(chat): key per-session UI state by conversation to prevent bl
 Append to `frontend/tests/features/chat/sessionIsolation.test.tsx`:
 
 ```ts
-it("sending a message immediately after clicking + targets the new session only", async () => {
-  const user = userEvent.setup();
-  render(<ChatView />);
-
-  // Create session A and send a message so a provider exists.
-  await user.click(await screen.findByRole("button", { name: /new conversation/i }));
-  let input = await screen.findByPlaceholderText(/ask the cross evidence/i);
-  await user.type(input, "A-message");
-  await user.keyboard("{Enter}");
-  await waitFor(() => expect(screen.getByText(/reply-from-sess-1/i)).toBeInTheDocument());
-
-  // Click + and IMMEDIATELY type+send in the fresh session.
-  await user.click(screen.getByRole("button", { name: /new conversation/i }));
-  input = await screen.findByPlaceholderText(/ask the cross evidence/i);
-  await user.type(input, "B-message");
-  await user.keyboard("{Enter}");
-
-  // The backend stream handler (in our MSW setup) embeds the target
-  // session ID in the reply. Verify only the new session's reply appears.
-  await waitFor(() => expect(screen.getByText(/reply-from-sess-2/i)).toBeInTheDocument());
-  expect(screen.queryByText(/reply-from-sess-1/i)).not.toBeInTheDocument();
-  // And the new session's user bubble is the only user bubble visible.
-  expect(screen.getByText(/B-message/i)).toBeInTheDocument();
-  expect(screen.queryByText(/A-message/i)).not.toBeInTheDocument();
-});
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：it("sending a message immediately after clicking + targets the new session only", async () => {
 ```
 
 Run:
@@ -665,46 +335,8 @@ Expected: FAIL — the reply from sess-1 leaks into the new session, or the mess
 Locate lines 412–447 and replace with:
 
 ```ts
-const handleSendMessage = useCallback(
-  async (content: string) => {
-    const trimmed = content.trim();
-    if (!trimmed) return;
-
-    setActiveForm(null);
-    setActiveFormSlots(null);
-
-    try {
-      // If we don't have a session yet, create one and WAIT for the
-      // activeConversationKey to settle before dispatching.
-      let sessionKey = activeConversationKey;
-      if (!sessionKey) {
-        sessionKey = await createAndActivateSession();
-        // createAndActivateSession() calls handleActiveConversationChange
-        // which triggers a React state update. The re-render updates
-        // `activeProvider`. Defer dispatch to the next microtask so the
-        // derived provider is the new session's provider.
-        await new Promise<void>((resolve) => {
-          // Double-rAF flushes both React state and the SDK's effect.
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-        });
-      }
-
-      await sendChatMessage(sessionKey, trimmed);
-      captureFirstMessageLabel(sessionKey, trimmed);
-      onRequest({ messages: [{ role: "user" as const, content: trimmed }] });
-    } catch {
-      antdMessage.error("Failed to send message");
-    }
-  },
-  [
-    activeConversationKey,
-    captureFirstMessageLabel,
-    createAndActivateSession,
-    onRequest,
-    setActiveForm,
-    setActiveFormSlots,
-  ],
-);
+[已省略 41 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：const handleSendMessage = useCallback(
 ```
 
 Key differences from the previous implementation:

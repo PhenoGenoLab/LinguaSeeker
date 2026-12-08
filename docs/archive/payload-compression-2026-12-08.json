@@ -1,0 +1,2780 @@
+{
+  "note": "Non-Markdown evidence payloads under each archive/papers/<dir> were packed into <dir>/payload.tar.zst (zstd -19). The .md records stay readable. Restore with: tar --use-compress-program=unzstd -xf payload.tar.zst -C <dir>",
+  "generated": "2026-12-08",
+  "dirs": [
+    {
+      "dir": "2026-09-22-npj-native-validation",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 2522,
+      "sha256": "e03061b72bffdb1d2df7c9efcd01a647e8f2f5942e316aa43a7818af34f50ed6"
+    },
+    {
+      "dir": "2026-09-22-npj-review",
+      "files": 19,
+      "raw_bytes": 286720,
+      "zst_bytes": 118552,
+      "sha256": "39b6c10ba291e3e93208785455ecd96a1faf7d03b0d8c668e413a7f60bc3d5a3"
+    },
+    {
+      "dir": "2026-09-24-bibm-research-redesign",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 2465,
+      "sha256": "ad254eee095f3fcbb174e06b280d19ec71f9136b1b569f090c9f1f0914085e93"
+    },
+    {
+      "dir": "2026-09-25-experiment-planning",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 1705,
+      "sha256": "87abe3c8f6acaefc88a8cbeda020f74cfeb22455266fa66505efd776482cf59f"
+    },
+    {
+      "dir": "2026-09-27-plan-progress-audit",
+      "files": 28,
+      "raw_bytes": 73000960,
+      "zst_bytes": 5198342,
+      "sha256": "1c2f38e8034c914ebeed09d7a413fd8eb8f8f8a16ab15df8fecc3e11edd9d298"
+    },
+    {
+      "dir": "2026-10-15-wp11-wp12-offline-inventory",
+      "files": 4,
+      "raw_bytes": 512000,
+      "zst_bytes": 78070,
+      "sha256": "88ac25e8a730ae162ec9968d48ced18056a16d1916e646609b1c74ce52af23dd"
+    },
+    {
+      "dir": "2026-10-16-aron-exposure-attestation",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 1384,
+      "sha256": "26773b062d377ff024c97e209ee3846d6af7edd4a8f3375ae0a46c11ff180a0f"
+    },
+    {
+      "dir": "2026-10-16-aron-exposure-correction",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 1057,
+      "sha256": "6fe4ae50323dbbc284aa6aa4b2dc2da1998967afa773653557058dd4cb5f4a01"
+    },
+    {
+      "dir": "2026-10-16-tmvar-runtime-probe",
+      "files": 17,
+      "raw_bytes": 112640,
+      "zst_bytes": 18963,
+      "sha256": "008af71736e013d2b8aac16ec4cd6b8307f01c50149962a3018e420963b69def"
+    },
+    {
+      "dir": "2026-10-16-wp11-wp12-readiness-update",
+      "files": 79,
+      "raw_bytes": 2549760,
+      "zst_bytes": 491508,
+      "sha256": "9b3359927f8c2016b38f6c944e7c029ccc1b74f129728a996509fefddc8c42c1"
+    },
+    {
+      "dir": "2026-10-17-native-v3-task-release-01",
+      "files": 16,
+      "raw_bytes": 245760,
+      "zst_bytes": 35165,
+      "sha256": "49b1d37c994cd7186218049e0dfbdf47b99022cfa1252ee0c8f9ce26f583106b"
+    },
+    {
+      "dir": "2026-10-18-native-v3-r1-independent-acceptance",
+      "files": 7,
+      "raw_bytes": 92160,
+      "zst_bytes": 15191,
+      "sha256": "ebec1f77a08fbc0efbdb06295bf692995c9b36d08dc8cf8d4c7b6e3fe1d746c6"
+    },
+    {
+      "dir": "2026-10-18-native-v3-task-release-02",
+      "files": 6,
+      "raw_bytes": 30720,
+      "zst_bytes": 7068,
+      "sha256": "e04193ef9742a069a9b022b9aa84975919f9a08571c9f0e27afa9209d223a005"
+    },
+    {
+      "dir": "2026-10-19-native-v3-c1-acceptance-and-release-03",
+      "files": 19,
+      "raw_bytes": 174080,
+      "zst_bytes": 26024,
+      "sha256": "6a961dd334525da948ef8e213710eeef1a0b6f6b402f6e143ae34a760a14e5c4"
+    },
+    {
+      "dir": "2026-10-19-native-v3-c1-continuation",
+      "files": 5,
+      "raw_bytes": 71680,
+      "zst_bytes": 11985,
+      "sha256": "4d4d4ae6b7bd822f59c0890c5446438f1ad6ea5517bcd6b5c7f8a167c5c3abd2"
+    },
+    {
+      "dir": "2026-10-19-native-v3-c1-delivery",
+      "files": 34,
+      "raw_bytes": 624640,
+      "zst_bytes": 94996,
+      "sha256": "c3f977011a452099e705a47fdae211adb658d3bc97a3a540beb354df5c6ec254"
+    },
+    {
+      "dir": "2026-10-19-native-v3-c1-source-and-resource-decision",
+      "files": 6,
+      "raw_bytes": 194560,
+      "zst_bytes": 29216,
+      "sha256": "6d1b5f17db6785cc5ccd98825b189a10a70412dcfaa91af575a65f3a727ffbfd"
+    },
+    {
+      "dir": "2026-10-19-native-v3-c2-delivery",
+      "files": 182,
+      "raw_bytes": 2897920,
+      "zst_bytes": 245926,
+      "sha256": "d4c8598947d82bb68f1b15fdfb18b49ee8901ff560a81c6d0b0c00a1c8867996"
+    },
+    {
+      "dir": "2026-10-19-wp12-r2-evidence-repair-release-04",
+      "files": 5,
+      "raw_bytes": 81920,
+      "zst_bytes": 9565,
+      "sha256": "e5988517036813281f622177269847ac0543481b06756274f376cc64378a6488"
+    },
+    {
+      "dir": "2026-10-20-g1-reconciliation-ledger-repair",
+      "files": 4,
+      "raw_bytes": 51200,
+      "zst_bytes": 6747,
+      "sha256": "30b478838ab3bd99560b7347c752fa45b6cd977a5af40fe6ce925fe284fce6e3"
+    },
+    {
+      "dir": "2026-10-20-wp11-wp12-offline-prep-review",
+      "files": 4,
+      "raw_bytes": 51200,
+      "zst_bytes": 6705,
+      "sha256": "f043480f8e16e230c37739b83a94c5ff6700539bcdac9f080b7e34f5fd8cd8f2"
+    },
+    {
+      "dir": "2026-10-20-wp12-r2-c1-refetch-review",
+      "files": 4,
+      "raw_bytes": 20480,
+      "zst_bytes": 2314,
+      "sha256": "717aebfe262fb7ad34f196589f8c3397d7efca4a56e8f9e31434e37930b19346"
+    },
+    {
+      "dir": "2026-10-20-wp12-r2-c1-register-review",
+      "files": 7,
+      "raw_bytes": 122880,
+      "zst_bytes": 15153,
+      "sha256": "136486f1a9f3232e3dd7f8863b6f09e6fad7e5423a347ed5fad3611cff30529b"
+    },
+    {
+      "dir": "2026-10-20-wp12-r2-c1-rev-followup",
+      "files": 12,
+      "raw_bytes": 133120,
+      "zst_bytes": 16763,
+      "sha256": "27d2f819c7a78f39f1c77c2f3765f9544fb1ea1249bd97119fe12380136d8845"
+    },
+    {
+      "dir": "2026-10-21-wp12-ab-reacceptance",
+      "files": 7,
+      "raw_bytes": 92160,
+      "zst_bytes": 11618,
+      "sha256": "b3009c23c7da944c75631b93a3e517ab9b27f3165b7fa7f0342cbaee82fdcd5c"
+    },
+    {
+      "dir": "2026-10-21-wp12-final-local-review",
+      "files": 4,
+      "raw_bytes": 71680,
+      "zst_bytes": 10268,
+      "sha256": "fdd8869d51cd5b098157fb3579b0bdd82766e755c8050a9c5bd9b391edab1561"
+    },
+    {
+      "dir": "2026-10-21-wp12-r1-r3-independent-acceptance",
+      "files": 6,
+      "raw_bytes": 92160,
+      "zst_bytes": 11046,
+      "sha256": "65b5070cd863026620efb5eb24cd3dbdb0960dc4c1bc682b6a8bf6b2157488da"
+    },
+    {
+      "dir": "2026-10-21-wp12-reseal-review",
+      "files": 5,
+      "raw_bytes": 61440,
+      "zst_bytes": 9473,
+      "sha256": "ac562bbd979dbb744ce34730268bd6dc997b4183253743b4a09f29fda00dc22d"
+    },
+    {
+      "dir": "2026-10-22-wp12-rev-local-acceptance",
+      "files": 6,
+      "raw_bytes": 92160,
+      "zst_bytes": 12348,
+      "sha256": "66e2f3562c49b04b6fe02a6b60e32b283cdc1874c0723475cc485bb8634b6c48"
+    },
+    {
+      "dir": "2026-10-23-native-v3-next-stage-delivery",
+      "files": 26,
+      "raw_bytes": 235520,
+      "zst_bytes": 30691,
+      "sha256": "0d12f4657b706a5c3bbfef03e2b64b38ea47d10731e3f75cd07c7b1f53c9430f"
+    },
+    {
+      "dir": "2026-10-23-native-v3-task-release-05",
+      "files": 6,
+      "raw_bytes": 71680,
+      "zst_bytes": 8089,
+      "sha256": "87b74f1fd6e157faa8a1d024341edd3ca74829a8ca83675ef2afe6459a6e03b5"
+    },
+    {
+      "dir": "2026-10-25-base-r1-clause-and-input-review",
+      "files": 5,
+      "raw_bytes": 81920,
+      "zst_bytes": 10268,
+      "sha256": "6519ce722407d295c0c3d7ce0fa39defd07d8817b35d58a9a6fa4b81ceede79e"
+    },
+    {
+      "dir": "2026-10-25-wp12-r3-backlink-review",
+      "files": 5,
+      "raw_bytes": 133120,
+      "zst_bytes": 15282,
+      "sha256": "58928b35c74c41836dcb5a8c51496d1efcb671273299e78979d7c03fdf7f2fb2"
+    },
+    {
+      "dir": "2026-10-25-wp12-r3-partial-acceptance",
+      "files": 6,
+      "raw_bytes": 92160,
+      "zst_bytes": 14539,
+      "sha256": "7a37fa409143876d60ad69b51e78f113230f988426d323140e7b78bbbbb79daa"
+    },
+    {
+      "dir": "2026-10-25-wp12-r3-progress-review",
+      "files": 6,
+      "raw_bytes": 71680,
+      "zst_bytes": 10068,
+      "sha256": "e743283b9a81404427c45f9169eaaaa56b5581ab594ee0a8acd36f7d7d9c23d6"
+    },
+    {
+      "dir": "2026-10-26-base-r1-evidence-map-review",
+      "files": 4,
+      "raw_bytes": 92160,
+      "zst_bytes": 12581,
+      "sha256": "afa700c107548a1299d2c00b4803571d4103fd8f82a9b87e5c294169b83a2c66"
+    },
+    {
+      "dir": "2026-10-26-base-r1-f1-f3-followup",
+      "files": 3,
+      "raw_bytes": 61440,
+      "zst_bytes": 10199,
+      "sha256": "596c1955328e3af3a8693eba30fd3f3b72199ce2f459f47d0881cc92a33d8dee"
+    },
+    {
+      "dir": "2026-10-26-base-r1-reference-boundary-review",
+      "files": 3,
+      "raw_bytes": 61440,
+      "zst_bytes": 9969,
+      "sha256": "78001ae7eab125efca5360e7da09b95ce7fafbec0700aa71aa7ff21b3d7dfaa1"
+    },
+    {
+      "dir": "2026-10-27-base-r1-sync-review",
+      "files": 9,
+      "raw_bytes": 122880,
+      "zst_bytes": 18724,
+      "sha256": "129b31b93dff4e80944a853456b3295d96fc5d4999cae22cf5690f68d50cbbef"
+    },
+    {
+      "dir": "2026-10-28-base-r1-clause-observations-review",
+      "files": 7,
+      "raw_bytes": 143360,
+      "zst_bytes": 20070,
+      "sha256": "1b962f2c5eeef6448940831d68b24acb7d5fbc4bd2b384ba9db78039928bfe7e"
+    },
+    {
+      "dir": "2026-10-28-base-r1-local-results-review",
+      "files": 5,
+      "raw_bytes": 153600,
+      "zst_bytes": 20139,
+      "sha256": "55316e3b5ad996a070089931b42245c3bee7cf6e44a986cc87009af4533361a0"
+    },
+    {
+      "dir": "2026-10-28-base-r1-origin-map-review",
+      "files": 5,
+      "raw_bytes": 153600,
+      "zst_bytes": 20791,
+      "sha256": "ee83394c4aa39ab73772a8a073dd06af1e02b20377ddca06bab3e52b5e81aa95"
+    },
+    {
+      "dir": "2026-10-28-base-r1-source-binding-review",
+      "files": 18,
+      "raw_bytes": 378880,
+      "zst_bytes": 91424,
+      "sha256": "2e4c1296545a43b3d3749992a5080f67d5f15eef4012fe0e738e4b88bf9e9d3e"
+    },
+    {
+      "dir": "2026-10-29-base-r1-binding-review",
+      "files": 7,
+      "raw_bytes": 174080,
+      "zst_bytes": 22597,
+      "sha256": "67e77c95ef261e0de7a13f07e7d666b469a66080452331b4e2206402db9e229b"
+    },
+    {
+      "dir": "2026-10-29-base-r1-binding-sync-acceptance",
+      "files": 15,
+      "raw_bytes": 204800,
+      "zst_bytes": 28513,
+      "sha256": "6cd34da65be741bb4f3487be1fd799a4860383066d86fd351119227de7aecff5"
+    },
+    {
+      "dir": "2026-10-29-base-r1-clause-mapping",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 3106,
+      "sha256": "618d8da891e51d5082a3dbdfb72f1c7ba4200f82d79afa43c914caf8ad1da09f"
+    },
+    {
+      "dir": "2026-10-29-base-r1-clause-mapping-review",
+      "files": 8,
+      "raw_bytes": 174080,
+      "zst_bytes": 26916,
+      "sha256": "d2144d0b6710de0808f4d033fbcb6822e4da7c49ea15356ade5dd4db4a0c8377"
+    },
+    {
+      "dir": "2026-10-29-base-r1-substantive-mapping-review",
+      "files": 15,
+      "raw_bytes": 133120,
+      "zst_bytes": 18943,
+      "sha256": "fd6e23831a7ccb45b25ac4cf09db05cf6e0ab6998b01e905b3bdf57fd40c1847"
+    },
+    {
+      "dir": "2026-10-29-native-source-delivery",
+      "files": 137,
+      "raw_bytes": 778240,
+      "zst_bytes": 101590,
+      "sha256": "d4255c722b1443253b20dc8dc5c6492cdb4b34e3b8bc469c82d604f376244132"
+    },
+    {
+      "dir": "2026-10-29-native-source-task-release-06",
+      "files": 9,
+      "raw_bytes": 184320,
+      "zst_bytes": 24384,
+      "sha256": "5d85a52cc211a8227fc70874141009d8a860549b16cd6b4b0bca0bdc15f7ebd6"
+    },
+    {
+      "dir": "2026-10-29-native-source-task-release-07",
+      "files": 9,
+      "raw_bytes": 163840,
+      "zst_bytes": 23371,
+      "sha256": "221485f8af4aab1f67ef2b14b99f9cd071088eabcb27d246fc9843794e19c8f5"
+    },
+    {
+      "dir": "2026-10-30-eval-c1-resume-reissue-10",
+      "files": 15,
+      "raw_bytes": 112640,
+      "zst_bytes": 16688,
+      "sha256": "b0cc5f210ec7a376d906e224f244ba84302babf9fc943c3f777ae640bc5988a4"
+    },
+    {
+      "dir": "2026-10-30-native-source-correction-delivery",
+      "files": 194,
+      "raw_bytes": 1546240,
+      "zst_bytes": 101921,
+      "sha256": "b8bcbc5229cf49f328547d31aff57862a4a73c8c0c508ad11d77b6a05f8de0d4"
+    },
+    {
+      "dir": "2026-10-30-native-source-review-and-design-delivery",
+      "files": 160,
+      "raw_bytes": 1853440,
+      "zst_bytes": 65254,
+      "sha256": "27fb61299a7d5f52e8fce7b66197d309d104ff13dee59626aa91d5155ea8950b"
+    },
+    {
+      "dir": "2026-10-30-native-source-task-release-08",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 2937,
+      "sha256": "4b84e791679dfe595b6949d7e9a6e5d45e0f7c2a0f6ca5f6e1dba3b76eb96db9"
+    },
+    {
+      "dir": "2026-10-30-native-source-task-release-09",
+      "files": 12,
+      "raw_bytes": 194560,
+      "zst_bytes": 24934,
+      "sha256": "d6e1b83ff63d9cc82062aa4c8e175064e7ed2299c369c294491c23c6f99753be"
+    },
+    {
+      "dir": "2026-10-30-release-07-independent-review",
+      "files": 36,
+      "raw_bytes": 337920,
+      "zst_bytes": 49524,
+      "sha256": "af1b6fe5772da67574fc1798e305a7a71787b6f31f92c48eaed483579a874412"
+    },
+    {
+      "dir": "2026-10-31-eval-c1-resume-c2-review",
+      "files": 14,
+      "raw_bytes": 245760,
+      "zst_bytes": 30203,
+      "sha256": "e6a0a14d5668a2d25d43d56ee690c2e6c2b5198dbf657a2fb164d7f3902f53f2"
+    },
+    {
+      "dir": "2026-10-31-eval-c1-resume-correction-review",
+      "files": 24,
+      "raw_bytes": 204800,
+      "zst_bytes": 30247,
+      "sha256": "27864750616122fee2a8cb5678e4d10d724ef9b24008af887d2538fe77962b9c"
+    },
+    {
+      "dir": "2026-10-31-eval-c1-resume-independent-review",
+      "files": 15,
+      "raw_bytes": 153600,
+      "zst_bytes": 22629,
+      "sha256": "fb71cbc9078fd81918d93876a9e0711a109b232f0d7ea716a1081133886d2103"
+    },
+    {
+      "dir": "2026-10-31-native-pilot-r1-delivery",
+      "files": 323,
+      "raw_bytes": 2631680,
+      "zst_bytes": 130041,
+      "sha256": "05ac4ff31f2da06852004b923ee096fe442c0705bbefd6def0907f1fa275ebb7"
+    },
+    {
+      "dir": "2026-10-31-native-pilot-readiness-review",
+      "files": 9,
+      "raw_bytes": 133120,
+      "zst_bytes": 22147,
+      "sha256": "08f0dd99b6a26939200783c60c6475c6a99cc6d3e6ff4faa6dbe85c5947d1d56"
+    },
+    {
+      "dir": "2026-10-31-native-pilot-ready-acceptance",
+      "files": 6,
+      "raw_bytes": 143360,
+      "zst_bytes": 24356,
+      "sha256": "65f226b1d98a688fd2677a75b8655816c9376ed46cf6f080599060e7b68fba03"
+    },
+    {
+      "dir": "2026-10-31-native-pilot-run-r1-review",
+      "files": 5,
+      "raw_bytes": 153600,
+      "zst_bytes": 24763,
+      "sha256": "f8cd0430f1d9a7f8740264f898d567abd7b3bcfe63b19b4ec36ab9e66805f97b"
+    },
+    {
+      "dir": "2026-10-31-native-source-task-release-11",
+      "files": 11,
+      "raw_bytes": 194560,
+      "zst_bytes": 24255,
+      "sha256": "c7ef273beb0c376f9248539f4ae9f9fd6fa6c593e6330eda0f369f79b165347b"
+    },
+    {
+      "dir": "2026-10-31-native-source-task-release-12",
+      "files": 7,
+      "raw_bytes": 112640,
+      "zst_bytes": 19071,
+      "sha256": "a9fd54df4478ee30138ea6197a2df7554459de1aef05e18471e48b08a794c803"
+    },
+    {
+      "dir": "2026-10-31-omp-eval-c3-delivery",
+      "files": 8,
+      "raw_bytes": 61440,
+      "zst_bytes": 11614,
+      "sha256": "7f73b9f7144cd0b7a01a640e907f2e2627fe492a83eb66369ca46750ca2e8d8a"
+    },
+    {
+      "dir": "2026-10-31-omp-eval-c4-followup",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 5420,
+      "sha256": "3802a1814c41b435a2c565f3b0cdda380730bd9e3a2d1cbfe831d9634d846a7e"
+    },
+    {
+      "dir": "2026-10-31-omp-eval-delivery-review",
+      "files": 10,
+      "raw_bytes": 143360,
+      "zst_bytes": 23415,
+      "sha256": "78e4a313c5101a8d9b1e245245a8d97e771c3096ebee4447cb7556a02ee094e0"
+    },
+    {
+      "dir": "2026-10-31-omp-eval-final-review",
+      "files": 13,
+      "raw_bytes": 204800,
+      "zst_bytes": 28795,
+      "sha256": "d2c56a263bb4a1f5522e162239e92d15a4f7869b8ee0613a17bf110e41f8ed30"
+    },
+    {
+      "dir": "2026-11-01-native-pilot-ops-c1-review",
+      "files": 14,
+      "raw_bytes": 194560,
+      "zst_bytes": 31712,
+      "sha256": "24a1543cd562bba122a7e40d9cac6afc97ecf6979fb83d611513ec5bef72bc7e"
+    },
+    {
+      "dir": "2026-11-01-native-pilot-ops-final-review",
+      "files": 24,
+      "raw_bytes": 235520,
+      "zst_bytes": 36415,
+      "sha256": "eac9b157b542b205f34ef6bd89836b5f60df987d246ee361c6a1cb3ce4602f8a"
+    },
+    {
+      "dir": "2026-11-01-native-pilot-recovery-delivery",
+      "files": 15,
+      "raw_bytes": 71680,
+      "zst_bytes": 14126,
+      "sha256": "b3d57bf547b60e1c8749230076aaf9db65d26d51063c3497565b55cc13b83d46"
+    },
+    {
+      "dir": "2026-11-01-native-pilot-recovery-prep-review",
+      "files": 8,
+      "raw_bytes": 184320,
+      "zst_bytes": 30383,
+      "sha256": "fe38c9788c9ae6c2fbed749c9ad3492054641c283c3b4c180c25fa1bc3f50da6"
+    },
+    {
+      "dir": "2026-11-01-native-pilot-recovery-ready-review",
+      "files": 13,
+      "raw_bytes": 204800,
+      "zst_bytes": 32989,
+      "sha256": "a29c88fd82ed7106a4b9f17239e42bdd988b2fa27c6ddb7b7b2c837c99b1144e"
+    },
+    {
+      "dir": "2026-11-01-native-source-task-release-13",
+      "files": 4,
+      "raw_bytes": 174080,
+      "zst_bytes": 28396,
+      "sha256": "244f43604309a771621d1047a588258649c7729c8e8f122f175e3d90a3ca66cd"
+    },
+    {
+      "dir": "2026-11-02-native-base-c1-coordinator-review",
+      "files": 41,
+      "raw_bytes": 133120,
+      "zst_bytes": 18361,
+      "sha256": "c6d30895425c5f8486a755bc48439cccb7dbc33b53cc3e1d410b71ed8d3088a0"
+    },
+    {
+      "dir": "2026-11-02-native-local-gap-delivery",
+      "files": 63,
+      "raw_bytes": 389120,
+      "zst_bytes": 45381,
+      "sha256": "1bd7f36966ec36c67d23e2532d0be39657b05eedcdaad6bead3bf034aa5fbffa"
+    },
+    {
+      "dir": "2026-11-02-native-local-r1-review",
+      "files": 23,
+      "raw_bytes": 296960,
+      "zst_bytes": 49586,
+      "sha256": "619ff1a80fb4bd78869a439390515dcc287b486d4da345d51abb7ec72d85cb3e"
+    },
+    {
+      "dir": "2026-11-02-native-pilot-model-switch-delivery",
+      "files": 13,
+      "raw_bytes": 51200,
+      "zst_bytes": 9753,
+      "sha256": "cbae94f25bc935c712d6ed3ea7e40bd12c5a18086d857f01f13ae3eec55c13a2"
+    },
+    {
+      "dir": "2026-11-02-native-pilot-qwen-review",
+      "files": 14,
+      "raw_bytes": 235520,
+      "zst_bytes": 37839,
+      "sha256": "a3db6d6a08aa5a86f666b44405895722418ba1c32ebad7fa0cc151732f757db8"
+    },
+    {
+      "dir": "2026-11-02-native-source-review-followup-delivery",
+      "files": 10,
+      "raw_bytes": 40960,
+      "zst_bytes": 6985,
+      "sha256": "26b1d005d23b33768b89e6e2aaf1b881a427e5353617098ccaf09918709e4e7d"
+    },
+    {
+      "dir": "2026-11-02-native-source-task-release-14",
+      "files": 6,
+      "raw_bytes": 194560,
+      "zst_bytes": 31741,
+      "sha256": "aa425b60022cc3b9e8b1e761fa79bd1ab4542872b3e01276ac3300c69ef38c54"
+    },
+    {
+      "dir": "2026-11-02-native-source-task-release-15",
+      "files": 5,
+      "raw_bytes": 194560,
+      "zst_bytes": 32406,
+      "sha256": "f42f91a3d90e287e6d5a669599ad193cefe099274364aef5a635852e112a68ac"
+    },
+    {
+      "dir": "2026-11-02-native-source-task-release-16",
+      "files": 8,
+      "raw_bytes": 225280,
+      "zst_bytes": 37316,
+      "sha256": "47b0cf127ec3c4e71c7646d4a9c4825eb6a671de455b0d89ce0140eecbbc75d0"
+    },
+    {
+      "dir": "2026-11-03-native-design-delivery",
+      "files": 47,
+      "raw_bytes": 399360,
+      "zst_bytes": 43569,
+      "sha256": "87e08ff28e42375c6e52c6e08744e7af87e7d3a7b4e3cb83111f4022b5e6885c"
+    },
+    {
+      "dir": "2026-11-03-native-design-r2-review",
+      "files": 61,
+      "raw_bytes": 450560,
+      "zst_bytes": 66187,
+      "sha256": "c1421b9137acd1cfd108e6cb98dbfdd2feff8aa57f6ebec84303f7a4402ea20e"
+    },
+    {
+      "dir": "2026-11-03-native-eval-core-r1-review",
+      "files": 54,
+      "raw_bytes": 409600,
+      "zst_bytes": 56403,
+      "sha256": "877273c2ae605704eda2cb24ede17ff274a2c69a0142396ac5b7dbef464d95bd"
+    },
+    {
+      "dir": "2026-11-03-native-evaluation-delivery",
+      "files": 117,
+      "raw_bytes": 901120,
+      "zst_bytes": 56861,
+      "sha256": "974ed39cab82aa7e9708f3abc38c1839595b8fb066378e95fc558b748222ad50"
+    },
+    {
+      "dir": "2026-11-03-native-paired-delivery",
+      "files": 64,
+      "raw_bytes": 327680,
+      "zst_bytes": 36451,
+      "sha256": "0c1ab636ed88a2f195115716c40f1004ca03efdd04ecfbf879d07cbc6e72b41e"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 704,
+      "sha256": "d67335f913ec265b9404e5a409d66bbd82b5e6039cac6fc48d710c110e82a396"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review-corrected",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 704,
+      "sha256": "42e60bc912f96bf031e81f056634c660d80f4548a9e8e7111ec0f25571d99b75"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review-final",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 703,
+      "sha256": "5b73a1fbbcb580184cdf48f1ea7a6fd3286eae14f0861fcc882a3110c90fd1fb"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review-final2",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 704,
+      "sha256": "a3c345fa4846f402942df60e4761294a7d2da16119b153f93394ec9dbb9d4ea6"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review-final3",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 703,
+      "sha256": "6239cc0919cd52e3e42503b2e76d05ff1a6db48c0b7f9d77946f6b8a4938a7ca"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review-final4",
+      "files": 1,
+      "raw_bytes": 10240,
+      "zst_bytes": 701,
+      "sha256": "0a103dad2de2ba1a10bc73147445da01b781bedf5da5b56e62b7a96429f8d770"
+    },
+    {
+      "dir": "2026-11-03-native-paired-r1-review-final5",
+      "files": 7,
+      "raw_bytes": 20480,
+      "zst_bytes": 2262,
+      "sha256": "283072c6f5791a8c6c0b7fbc92fa33e8d1450165dc4073d71df53ded527ed1de"
+    },
+    {
+      "dir": "2026-11-03-native-reference-delivery",
+      "files": 105,
+      "raw_bytes": 798720,
+      "zst_bytes": 47622,
+      "sha256": "41c5d60884e1d29050c77f14d30b82eae8d74e178c3f370260b25c4b598986b5"
+    },
+    {
+      "dir": "2026-11-03-native-reference-r1-c1-review",
+      "files": 33,
+      "raw_bytes": 399360,
+      "zst_bytes": 56502,
+      "sha256": "115b816b4b8ec4079c8f175599f6d2acb675a25caac7867ef588a8b844604008"
+    },
+    {
+      "dir": "2026-11-03-native-reference-r1-c2-review",
+      "files": 53,
+      "raw_bytes": 317440,
+      "zst_bytes": 35582,
+      "sha256": "c7df352ad6526f59d315d1006a3d8ab0cf912c45e4fe8e87e9eb9d7be3c74270"
+    },
+    {
+      "dir": "2026-11-03-native-reference-r1-content-review",
+      "files": 47,
+      "raw_bytes": 399360,
+      "zst_bytes": 56338,
+      "sha256": "bd37d7e45a8bab455dea2b270f95535c1651137dfba98c407cce923726281ac5"
+    },
+    {
+      "dir": "2026-11-03-native-reference-r1-review",
+      "files": 10,
+      "raw_bytes": 20480,
+      "zst_bytes": 4619,
+      "sha256": "7d46c7fd9db236e17b75df6ef1c7c0bd659af6e2165ab0e4d9c8b20d3ac793c0"
+    },
+    {
+      "dir": "2026-11-03-native-source-task-release-17",
+      "files": 8,
+      "raw_bytes": 245760,
+      "zst_bytes": 41688,
+      "sha256": "fb96c7533be7158e73c71f2b8e23bfe35a83e1615d43653acc930e1bd73498ce"
+    },
+    {
+      "dir": "2026-11-03-native-source-task-release-18",
+      "files": 6,
+      "raw_bytes": 245760,
+      "zst_bytes": 41376,
+      "sha256": "b9ac1aa4fa5c95cbed8c15c61c1013189a0fdd9ca2641eb05bde78f6e0c3071c"
+    },
+    {
+      "dir": "2026-11-03-native-source-task-release-19",
+      "files": 6,
+      "raw_bytes": 266240,
+      "zst_bytes": 46350,
+      "sha256": "935f4e365c6d8253cffe652d485edef58041d3842aef845965baa095c2e40c32"
+    },
+    {
+      "dir": "2026-11-03-native-source-task-release-20",
+      "files": 7,
+      "raw_bytes": 30720,
+      "zst_bytes": 4241,
+      "sha256": "f507c7f72a099c563ff1b3ecf1b7333e14918f90a21eca7d665cdc0a6c1e6157"
+    },
+    {
+      "dir": "2026-11-04-base-c1-dispatch-incident",
+      "files": 25,
+      "raw_bytes": 143360,
+      "zst_bytes": 23097,
+      "sha256": "34933905014bc0bf73a84fb4439e1c038d0483093ae55bd993d4a23d071e83f7"
+    },
+    {
+      "dir": "2026-11-04-eval-release22-duplicate-review",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 2216,
+      "sha256": "b51f6c11a549a64d305e76d3b1a7e050603c1ae3372b10801176ba79ccdfe8d2"
+    },
+    {
+      "dir": "2026-11-04-eval-release22-duplicate-review-final",
+      "files": 11,
+      "raw_bytes": 61440,
+      "zst_bytes": 8758,
+      "sha256": "00f796b47a62ba328a2df2b6fb5e258d7e438942e9dc5ddebc0cdc4117f692ea"
+    },
+    {
+      "dir": "2026-11-04-native-frozen-input-delivery",
+      "files": 149,
+      "raw_bytes": 1361920,
+      "zst_bytes": 98307,
+      "sha256": "e7c020995e019f3e12ae4ea6d1153a284ff4142311d05d38d17e3d5082a3b7a3"
+    },
+    {
+      "dir": "2026-11-04-native-frozen-input-r1-c1-review",
+      "files": 5,
+      "raw_bytes": 348160,
+      "zst_bytes": 60571,
+      "sha256": "38016ad517ec2b1025a856356bd842da777e6737f7579a4ba4eecd53148107a9"
+    },
+    {
+      "dir": "2026-11-04-native-frozen-input-r1-c3-independent-review",
+      "files": 11,
+      "raw_bytes": 30720,
+      "zst_bytes": 5925,
+      "sha256": "a4d5094fd7427fe4abe8e28ca62bffcee796d902ca6fb6e5d55f0ca6f0a6b0b3"
+    },
+    {
+      "dir": "2026-11-04-native-frozen-input-r1-c3-review",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 530,
+      "sha256": "f74b94159a171a0110cd90ab4277becf66537a547ae39140c4060498f24c1c5f"
+    },
+    {
+      "dir": "2026-11-04-native-frozen-input-r1-review",
+      "files": 13,
+      "raw_bytes": 368640,
+      "zst_bytes": 65049,
+      "sha256": "f72af7a34294662aa14bfa71a7aa8f070679b8a80042121462401be0c6f26d0f"
+    },
+    {
+      "dir": "2026-11-04-native-source-access-delivery",
+      "files": 117,
+      "raw_bytes": 655360,
+      "zst_bytes": 50417,
+      "sha256": "e20d158370a95968485bb16314222e92ad15063020cbc7d5fcb7e043a369ab55"
+    },
+    {
+      "dir": "2026-11-04-native-source-access-r1-c1-interruption",
+      "files": 18,
+      "raw_bytes": 184320,
+      "zst_bytes": 28888,
+      "sha256": "c61be94bfb8d5c19c3a9cc8ff28efc505c609ee502215c9617e6e38c759b6b72"
+    },
+    {
+      "dir": "2026-11-04-native-source-access-r1-c1-resume-check",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 947,
+      "sha256": "7aa087bcffd2df39784858ac060eb95e3d3e07d500e4941af9c43989252d95f4"
+    },
+    {
+      "dir": "2026-11-04-native-source-access-r1-c1-review",
+      "files": 18,
+      "raw_bytes": 71680,
+      "zst_bytes": 12311,
+      "sha256": "32d99a9c99eee532cf916cba900827b5ff767c82fbd243432c4f4104f831bb98"
+    },
+    {
+      "dir": "2026-11-04-native-source-access-r1-review",
+      "files": 14,
+      "raw_bytes": 440320,
+      "zst_bytes": 75677,
+      "sha256": "93a87ee58d225a90f19fd585d309de24e738f4635b8b6a5e8bd97aa2e91efc48"
+    },
+    {
+      "dir": "2026-11-04-native-source-task-release-21",
+      "files": 7,
+      "raw_bytes": 337920,
+      "zst_bytes": 57902,
+      "sha256": "6069214a4f3e4fa2062e9e9e85297df430cbde7595b257e00a71d09d19259c6b"
+    },
+    {
+      "dir": "2026-11-04-native-source-task-release-23",
+      "files": 7,
+      "raw_bytes": 399360,
+      "zst_bytes": 65129,
+      "sha256": "0ebe81780355c737276e6c499d9a62102cb4bc72d82cb24dab82ace936bafb6e"
+    },
+    {
+      "dir": "2026-11-05-native-atomicity-delivery",
+      "files": 28,
+      "raw_bytes": 225280,
+      "zst_bytes": 26433,
+      "sha256": "d060856e06650590e3559965eb07fa952221b253aa320665bf00ae65bef90b22"
+    },
+    {
+      "dir": "2026-11-05-native-atomicity-r1-interruption",
+      "files": 6,
+      "raw_bytes": 10240,
+      "zst_bytes": 2031,
+      "sha256": "b301f8c8823ad831c8b9097bafaabfd5764ccfa6cefc19d8be44806b9529ed3f"
+    },
+    {
+      "dir": "2026-11-05-native-atomicity-r1-review",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 836,
+      "sha256": "f219ed44a1544f61fc140d288a236e38ecfeffa462eb3339b42713dd7848d293"
+    },
+    {
+      "dir": "2026-11-05-native-contract-coverage-delivery",
+      "files": 38,
+      "raw_bytes": 614400,
+      "zst_bytes": 43482,
+      "sha256": "d3d2c9d46b5cd2dc61433fb7411fda2a33082afeee239d33c5acc94c3a28f864"
+    },
+    {
+      "dir": "2026-11-05-native-contract-coverage-r1-c1-review",
+      "files": 20,
+      "raw_bytes": 81920,
+      "zst_bytes": 15397,
+      "sha256": "cf166eb164a626645455d39281dd639a4802829b150e933d8ec95fe117867483"
+    },
+    {
+      "dir": "2026-11-05-native-contract-coverage-r1-review",
+      "files": 14,
+      "raw_bytes": 481280,
+      "zst_bytes": 82653,
+      "sha256": "4b04afd5eda2d248b8a6a03d7d7fe8909acab7d218d98aca50ae729599ee71c9"
+    },
+    {
+      "dir": "2026-11-05-native-eval-task-release-22",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1358,
+      "sha256": "ee3fea9f548a36383382c9052b8a4e13722756b1be0f32b6dabc0d2442928151"
+    },
+    {
+      "dir": "2026-11-05-native-nfkc-expansion-delivery",
+      "files": 65,
+      "raw_bytes": 614400,
+      "zst_bytes": 34847,
+      "sha256": "4a088230cce143ade59c51617a8f88d6c768f6583889506daa10cead030a4dbb"
+    },
+    {
+      "dir": "2026-11-05-native-nfkc-expansion-r1-review",
+      "files": 25,
+      "raw_bytes": 81920,
+      "zst_bytes": 10705,
+      "sha256": "e350c3aa131e1dc8c5b4ae4ee7c29850e17e275a08eb4d819ee7dfd5aced215f"
+    },
+    {
+      "dir": "2026-11-05-native-source-task-release-24",
+      "files": 7,
+      "raw_bytes": 450560,
+      "zst_bytes": 71853,
+      "sha256": "0d1328f65d7ccabf018ea58f231afc975d9883aacbee383b732854480a48b58f"
+    },
+    {
+      "dir": "2026-11-05-native-source-task-release-25",
+      "files": 7,
+      "raw_bytes": 471040,
+      "zst_bytes": 75013,
+      "sha256": "f314b91ee004f6e88ee48154ba749abf421a27c1e77ba94bf04e1443129a84c0"
+    },
+    {
+      "dir": "2026-11-05-native-source-task-release-26",
+      "files": 8,
+      "raw_bytes": 501760,
+      "zst_bytes": 78414,
+      "sha256": "edcdb58b4890a47876341c62b3555a0aa9a76896c693a5f667dbb9294a28977a"
+    },
+    {
+      "dir": "2026-11-06-native-constructor-path-delivery",
+      "files": 132,
+      "raw_bytes": 1218560,
+      "zst_bytes": 73130,
+      "sha256": "c7df091eb2570c2e1a7606e300765f96f96f4db0e421205208921138fd2023b0"
+    },
+    {
+      "dir": "2026-11-06-native-constructor-path-r1-review",
+      "files": 9,
+      "raw_bytes": 30720,
+      "zst_bytes": 4235,
+      "sha256": "d952ea9960fa2a8257d062a98551c19d6cd15a152a33a84e4ef8553c1f303ea7"
+    },
+    {
+      "dir": "2026-11-06-native-nfkc-expansion-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1301,
+      "sha256": "29d7d39b71c6007ac5d9a60b9872c2871f8ecbea6722c3413e447bff8e4ee214"
+    },
+    {
+      "dir": "2026-11-06-native-source-task-release-27",
+      "files": 8,
+      "raw_bytes": 522240,
+      "zst_bytes": 82577,
+      "sha256": "2dbb794e266a243387e3f81dde6e35bfb7677e5e8e48fb5937ec15c48e1757fb"
+    },
+    {
+      "dir": "2026-11-07-native-source-task-release-28",
+      "files": 8,
+      "raw_bytes": 552960,
+      "zst_bytes": 85564,
+      "sha256": "a3d06143639f62028d9817434ecf3434c1ee750c4c319322bea740b8875624ff"
+    },
+    {
+      "dir": "2026-11-07-native-subject-id-delivery",
+      "files": 33,
+      "raw_bytes": 1280000,
+      "zst_bytes": 121987,
+      "sha256": "66a550a5372f3925709dcaa4e73d2eb2a0381717e7aecd9d6a4ab1982fed0713"
+    },
+    {
+      "dir": "2026-11-07-native-subject-id-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1281,
+      "sha256": "6d625a772e614e266888f965fa910c7a798d5056f8c299340da97848b5ced516"
+    },
+    {
+      "dir": "2026-11-07-native-subject-id-r1-review",
+      "files": 20,
+      "raw_bytes": 1064960,
+      "zst_bytes": 97465,
+      "sha256": "e8f3fd88f9ce7df7c607c58bdf3d9f39712d6f77779d4d5f28213dc36d0d9a0c"
+    },
+    {
+      "dir": "2026-11-08-native-array-boundary-delivery",
+      "files": 36,
+      "raw_bytes": 1361920,
+      "zst_bytes": 129569,
+      "sha256": "82ffcfc4a45e8fc9084f6c00ec5bc10e2202505a6f60b2a56e7eb7db5e800d2f"
+    },
+    {
+      "dir": "2026-11-08-native-array-boundary-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1821,
+      "sha256": "04767f0fe8314bf505b0fda4826f1ab56bccc63da4d466f4267808ecc93e9b61"
+    },
+    {
+      "dir": "2026-11-08-native-array-boundary-r1-review",
+      "files": 25,
+      "raw_bytes": 1116160,
+      "zst_bytes": 100780,
+      "sha256": "2637016e0c94f9661ca3d56838aee0255de20becf5b76a5fafc35b3634e740c3"
+    },
+    {
+      "dir": "2026-11-08-native-constructor-seal-delivery",
+      "files": 74,
+      "raw_bytes": 512000,
+      "zst_bytes": 62583,
+      "sha256": "0d724a4b109ae49dfe3b983eceb7d5839f395061ed7d8114bb28a58456a39745"
+    },
+    {
+      "dir": "2026-11-08-native-constructor-seal-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1292,
+      "sha256": "c264dd4261780cd0fc1ddadc29e7521f218a730fd59e865183773a3671ff09ce"
+    },
+    {
+      "dir": "2026-11-08-native-constructor-seal-r1-review",
+      "files": 52,
+      "raw_bytes": 184320,
+      "zst_bytes": 13288,
+      "sha256": "7dcbcc0aba182645825032bae6db8110d0c47f2f3e86880364f75559b1831863"
+    },
+    {
+      "dir": "2026-11-08-native-evidence-role-design-delivery",
+      "files": 31,
+      "raw_bytes": 317440,
+      "zst_bytes": 41735,
+      "sha256": "a26e78abcbcf42d3a00d95622b35255946b57864281fd8a91c98a41381bfe99b"
+    },
+    {
+      "dir": "2026-11-08-native-evidence-role-design-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1252,
+      "sha256": "2d018596a84488c291bdc383b97a90116f6fa31f1861ac2dc6b291dee48a8885"
+    },
+    {
+      "dir": "2026-11-08-native-evidence-role-design-r1-review",
+      "files": 22,
+      "raw_bytes": 61440,
+      "zst_bytes": 9981,
+      "sha256": "27fb7a5700fe9f8e9d885a273ab9779235fd26cc0b686d90b3758d344c28b5b8"
+    },
+    {
+      "dir": "2026-11-08-native-remaining-work-ledger-delivery",
+      "files": 74,
+      "raw_bytes": 614400,
+      "zst_bytes": 43232,
+      "sha256": "de455b47b35f76cd29bb3d351181cd095a7b77cf242f50266e311790b6496cb9"
+    },
+    {
+      "dir": "2026-11-08-native-remaining-work-ledger-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1641,
+      "sha256": "7c28416f24b36ba0fabb6e495141f5ca4d4601a58af4d78dd7048ee8ba358b4d"
+    },
+    {
+      "dir": "2026-11-08-native-remaining-work-ledger-r1-review",
+      "files": 20,
+      "raw_bytes": 71680,
+      "zst_bytes": 10047,
+      "sha256": "420527eb1ac315abee34f07f21124349d62a37bc1941db0b00a6983c0084289a"
+    },
+    {
+      "dir": "2026-11-08-native-source-task-release-29",
+      "files": 8,
+      "raw_bytes": 573440,
+      "zst_bytes": 88801,
+      "sha256": "636786a1ef082b9187ec536c32583a0b9fa491c4e97b40220ccdc7748dddcec2"
+    },
+    {
+      "dir": "2026-11-08-native-source-task-release-30",
+      "files": 8,
+      "raw_bytes": 604160,
+      "zst_bytes": 91824,
+      "sha256": "7ff028e5e5b20c875f87ad1d4cf69e2730b6ad27fa214590714f5498c6709c18"
+    },
+    {
+      "dir": "2026-11-08-native-source-task-release-31",
+      "files": 8,
+      "raw_bytes": 634880,
+      "zst_bytes": 95749,
+      "sha256": "05a0ab2797edeedff92a238fabde7ad6291d41caded9a751713def3361d58666"
+    },
+    {
+      "dir": "2026-11-08-native-source-task-release-32",
+      "files": 8,
+      "raw_bytes": 634880,
+      "zst_bytes": 95773,
+      "sha256": "1e126ca60377d580f7072b9ef94b818614d38861db2a870a043bc255e865e4cc"
+    },
+    {
+      "dir": "2026-11-08-native-source-task-release-33",
+      "files": 8,
+      "raw_bytes": 634880,
+      "zst_bytes": 95672,
+      "sha256": "7c192b546b0091725afd3d68163c3d134195f3b3c6284d044f622152f16b4cae"
+    },
+    {
+      "dir": "2026-11-08-native-three-queue-design-delivery",
+      "files": 19,
+      "raw_bytes": 71680,
+      "zst_bytes": 11503,
+      "sha256": "6a637b51fce7c800cfba800c95e42811d1293a83c15e5afd833f63dfc5c56919"
+    },
+    {
+      "dir": "2026-11-08-native-three-queue-design-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1339,
+      "sha256": "ff68d2b8552159ef4bd1de1f9697cc353249c22a5ce40189d76214a9d8cf02f4"
+    },
+    {
+      "dir": "2026-11-08-native-three-queue-design-r1-review",
+      "files": 16,
+      "raw_bytes": 40960,
+      "zst_bytes": 6103,
+      "sha256": "a43cf6495c0b3d82c97ab9e2d3f74403be2fd687f5dc45c9ef8f7676de318a6b"
+    },
+    {
+      "dir": "2026-11-09-native-display-norm-design-delivery",
+      "files": 33,
+      "raw_bytes": 327680,
+      "zst_bytes": 41536,
+      "sha256": "e9323c4e62e382640b81049b57365179d8110ce51d05b191a8cf75d5676d2815"
+    },
+    {
+      "dir": "2026-11-09-native-display-norm-design-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1088,
+      "sha256": "7951d954fa926b0867c4723e7ed16a4f53892136bba546c28ed978f0f7e7eab9"
+    },
+    {
+      "dir": "2026-11-09-native-display-norm-design-r1-review",
+      "files": 26,
+      "raw_bytes": 81920,
+      "zst_bytes": 12062,
+      "sha256": "9b9dc4c930e80c9ad05923b2e9d5adc40388da9c0af44871d6095f074ad60bda"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-gpt6-luna-prep-coordinator-acceptance",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 883,
+      "sha256": "8fe421d2b82374fcac8ed52e7c5dc401525ebb321de5d0c104c380f59ae8d956"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-model-switch-delivery",
+      "files": 26,
+      "raw_bytes": 71680,
+      "zst_bytes": 11813,
+      "sha256": "f1794b1cf2749c596a0a5fcc3d942147efa67844f847c4d8b77677a292cc32f0"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-r1-delivery",
+      "files": 140,
+      "raw_bytes": 1136640,
+      "zst_bytes": 102916,
+      "sha256": "94b565ced62ccafcd636e83c75a6ab693d2e062aff47be51e2defbf33817117e"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-r1-gpt6-luna-run-r4-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1045,
+      "sha256": "21efcc8138915bbf5b98454105240cc448dad608fa307f89362bc8e69bdb2887"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-r1-gpt6-luna-run-r5-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1039,
+      "sha256": "75fb0def76bb1892513df4ec2ac836fb53891d68d05a382b9f4da03214980a27"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-r1-gpt6-luna-run-r6-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1248,
+      "sha256": "9065edbbb2f8ca8a98760f88eab2d5662b4aede7da1672700ad4e4e715da3c24"
+    },
+    {
+      "dir": "2026-11-09-native-pilot-r1-gpt6-luna-run-r6-review",
+      "files": 2,
+      "raw_bytes": 20480,
+      "zst_bytes": 4045,
+      "sha256": "98e8842ed4d14ed7903f67de317b45b04d3485ce2f08b0015dcfe7fc7e1ec026"
+    },
+    {
+      "dir": "2026-11-09-native-remaining-work-ledger-delivery",
+      "files": 186,
+      "raw_bytes": 1515520,
+      "zst_bytes": 69048,
+      "sha256": "b55133c393814660ea0c59fabc3677230ccb54a7cd093b4591cc95f2f05eb8a9"
+    },
+    {
+      "dir": "2026-11-09-native-remaining-work-ledger-r2-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1127,
+      "sha256": "bb0d6a8cd5925893f0bd587cf4708847786dbb99ea4a176eb7facc081b47c61e"
+    },
+    {
+      "dir": "2026-11-09-native-remaining-work-ledger-r2-review",
+      "files": 22,
+      "raw_bytes": 71680,
+      "zst_bytes": 8012,
+      "sha256": "106e4da3e794d27bbe05f93af9d77208d9cf3f844831da0faa6384bc09af5fa7"
+    },
+    {
+      "dir": "2026-11-09-native-remaining-work-ledger-r3-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1184,
+      "sha256": "c0e8b97a65a42c797a1be5da7f09851a4b57ea31490633503ab65b0aca00b28a"
+    },
+    {
+      "dir": "2026-11-09-native-remaining-work-ledger-r3-review",
+      "files": 23,
+      "raw_bytes": 81920,
+      "zst_bytes": 9808,
+      "sha256": "9f1eedb855f623665a5d89034aa8861d058259f64a1764c852de734872978100"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-34",
+      "files": 8,
+      "raw_bytes": 686080,
+      "zst_bytes": 98999,
+      "sha256": "4e93f0020a29159d892789f2584f47a0e7fdd2aa43684c9b8dbeb0c37bc1d288"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-35",
+      "files": 8,
+      "raw_bytes": 686080,
+      "zst_bytes": 98920,
+      "sha256": "003d9651c43668b9a20d4cc0f768b14cb612ed1150c700405a34833bb542576c"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-36",
+      "files": 8,
+      "raw_bytes": 686080,
+      "zst_bytes": 98915,
+      "sha256": "1d2be5ecd984f9254858715b842dc3db33572dc0f29eaf8031e65fc0bff71549"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-37",
+      "files": 7,
+      "raw_bytes": 194560,
+      "zst_bytes": 32745,
+      "sha256": "e316399fd74920112b0cd5c68a085f78a5b3d85e306d8518bfb3c9d80be4a236"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-38",
+      "files": 7,
+      "raw_bytes": 20480,
+      "zst_bytes": 3347,
+      "sha256": "100ef0d65c715b19b1b1986d7782790c5c567dd92312e0106e2cdaf88d0dd72d"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-39",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 3877,
+      "sha256": "2c2cd2fd8942b20380746cf925ead6273892880b4e102ebfbeb5ca0abc341c49"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-40",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 2790,
+      "sha256": "99c69429a86f989ad8cd05415f7e7f3758333aea711335f86f3f0400eaf5945a"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-41",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 2660,
+      "sha256": "23cba8c0be9d00dee78b6c13cd9e536cefe3fd4d7f7e5df9697b0ae8ec1b9eab"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-42",
+      "files": 6,
+      "raw_bytes": 10240,
+      "zst_bytes": 1775,
+      "sha256": "05377dba06733ef98db6e12ee5e2142146fd71aed69f108a3ef1c70a17e9ad3e"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-43",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 3849,
+      "sha256": "63c8e95ca9158f721e93579f93c6c3995b38764952809d845bbf395be1d8d76f"
+    },
+    {
+      "dir": "2026-11-09-native-source-task-release-44",
+      "files": 8,
+      "raw_bytes": 102400,
+      "zst_bytes": 15474,
+      "sha256": "8ae3d42e0fd5ce26ea499f81d0edb1456759a63b556e9237e6118df5192748cf"
+    },
+    {
+      "dir": "2026-11-09-native-subject-crossdoc-delivery",
+      "files": 33,
+      "raw_bytes": 1566720,
+      "zst_bytes": 139371,
+      "sha256": "741cf45ea9352ccdb4c288d67f60586d63a1dcb47d405ab7fd30fb9f0b288bbb"
+    },
+    {
+      "dir": "2026-11-09-native-subject-crossdoc-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1101,
+      "sha256": "2244e173e95bce652909be519911bfe90f7f38d5b7d5c6811d27bd77469dfb70"
+    },
+    {
+      "dir": "2026-11-09-native-subject-crossdoc-r1-review",
+      "files": 35,
+      "raw_bytes": 1351680,
+      "zst_bytes": 114734,
+      "sha256": "a9d07a70d0f927d53c55775efddddd1d90331fa0cf4a54f6563e2c89e8778fde"
+    },
+    {
+      "dir": "2026-11-10-native-remaining-work-ledger-delivery",
+      "files": 45,
+      "raw_bytes": 399360,
+      "zst_bytes": 48799,
+      "sha256": "32fb008457c5f5c9c8b853b9d29d483fdc4eb6403a8c4f0558223ecd3ee3fbe7"
+    },
+    {
+      "dir": "2026-11-10-native-remaining-work-ledger-r4-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1224,
+      "sha256": "f135dfdfee134db7babe7aeb3dd21cfc898b052e9005653329d5df69e0bb00f4"
+    },
+    {
+      "dir": "2026-11-10-native-remaining-work-ledger-r4-review",
+      "files": 25,
+      "raw_bytes": 102400,
+      "zst_bytes": 12245,
+      "sha256": "20a0ddce982401d4ffc1cc1be5a78d20e48b07a699e7550f64d68a2df28eb78f"
+    },
+    {
+      "dir": "2026-11-10-native-source-task-release-45",
+      "files": 9,
+      "raw_bytes": 102400,
+      "zst_bytes": 14636,
+      "sha256": "4d6f39a5123a95d998acfbb74ab8e812056bd01810e9092e37155a451ae193f3"
+    },
+    {
+      "dir": "2026-11-10-native-source-task-release-46",
+      "files": 9,
+      "raw_bytes": 112640,
+      "zst_bytes": 14337,
+      "sha256": "1339e6b01e7e8d81a40203cd6052a88cab8962e0ffe5ac7cac18e515adf1fa5a"
+    },
+    {
+      "dir": "2026-11-10-native-source-task-release-47",
+      "files": 9,
+      "raw_bytes": 153600,
+      "zst_bytes": 19192,
+      "sha256": "d061983d46142028571e386849fe189e4bf9259409202970964ee535235c883b"
+    },
+    {
+      "dir": "2026-11-10-native-three-queue-impl-delivery",
+      "files": 247,
+      "raw_bytes": 1085440,
+      "zst_bytes": 66268,
+      "sha256": "22a606a134f1ee109bf54bef049f2db99b48c09220581a066b13e7cb8178b697"
+    },
+    {
+      "dir": "2026-11-10-native-three-queue-impl-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1215,
+      "sha256": "7229d72361652e6257bf55c0cc94351fb8ee20501a0029b40f60c88c053acc01"
+    },
+    {
+      "dir": "2026-11-10-native-three-queue-impl-r1-review",
+      "files": 22,
+      "raw_bytes": 61440,
+      "zst_bytes": 7991,
+      "sha256": "8d50370ce8ccaa7ebbaf1a7d36cb389c386b50f2616717ed94dcecced86aeff5"
+    },
+    {
+      "dir": "2026-11-10-native-three-queue-impl-r2-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1276,
+      "sha256": "0a7f630f044c11e3dfe2aef871e3d488c44e1f1a964dae1704677294c575de64"
+    },
+    {
+      "dir": "2026-11-10-native-three-queue-impl-r2-review",
+      "files": 25,
+      "raw_bytes": 61440,
+      "zst_bytes": 8675,
+      "sha256": "b3cc5cd6afc1444e73d4318277a5b7508b28e85e080c3b7e35e1b74c9a90667c"
+    },
+    {
+      "dir": "2026-11-11-native-evidence-role-impl-delivery",
+      "files": 127,
+      "raw_bytes": 378880,
+      "zst_bytes": 30586,
+      "sha256": "821ae738f2f6c9e710eb96c6aecb8807686e77c450e5eece2e94ef08c9150575"
+    },
+    {
+      "dir": "2026-11-11-native-evidence-role-impl-r1-coordinator-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1416,
+      "sha256": "2586e345f42b34a5bd48a064c1b0cb1cfd470e2403224918eb5ebadf2bb4978a"
+    },
+    {
+      "dir": "2026-11-11-native-evidence-role-impl-r1-review",
+      "files": 22,
+      "raw_bytes": 61440,
+      "zst_bytes": 8343,
+      "sha256": "92cdc935d153b2718cb2f6b1a6fc605e5d1e13c7f42fc90813b859c69536a917"
+    },
+    {
+      "dir": "2026-11-11-native-remaining-work-ledger-delivery",
+      "files": 43,
+      "raw_bytes": 399360,
+      "zst_bytes": 49026,
+      "sha256": "e2624613083b0b10a978bf7e05fce2aafa910b65c7a02b029d6aea75aa4b6e26"
+    },
+    {
+      "dir": "2026-11-11-native-remaining-work-ledger-r5-host-handoff",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 389,
+      "sha256": "95de4c82f9b219a856762943ff02a027127584ef480ef2a449ff2a2f9a507559"
+    },
+    {
+      "dir": "2026-11-11-native-remaining-work-ledger-r5-review",
+      "files": 25,
+      "raw_bytes": 122880,
+      "zst_bytes": 14447,
+      "sha256": "5eb6e5a865279b81bfb00dc87cf7f646b121173b45cf949fb6045ff0219d40b0"
+    },
+    {
+      "dir": "2026-11-11-native-source-task-release-48",
+      "files": 9,
+      "raw_bytes": 122880,
+      "zst_bytes": 16842,
+      "sha256": "baa14755970f5f39c4223d88b921c21771a3172f8db5594674bef47fdf28345f"
+    },
+    {
+      "dir": "2026-11-11-native-source-task-release-49",
+      "files": 9,
+      "raw_bytes": 133120,
+      "zst_bytes": 17017,
+      "sha256": "c8522c4531c3958f15dc6084d5e3570f499d9451e603c3bcc40c4765822515b5"
+    },
+    {
+      "dir": "2026-11-12-c04-clean-integration-audit",
+      "files": 22,
+      "raw_bytes": 368640,
+      "zst_bytes": 41000,
+      "sha256": "e32a8a20dbb27d07ca2edae611c7b53876cf27ca6797516602789d0d11898ea4"
+    },
+    {
+      "dir": "2026-11-12-c04-clean-integration-human-acceptance",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1086,
+      "sha256": "dc385ce3ebd9f586e0f169624139c1f14cdcdc7573ffa5e3563860cb33ce59aa"
+    },
+    {
+      "dir": "2026-11-12-native-acl-baseline-evidence-r1",
+      "files": 10,
+      "raw_bytes": 40960,
+      "zst_bytes": 8290,
+      "sha256": "4a45e41ea97ddabb77dfa1f73faff2bffbedfd13c0d10dd5e2fa5c7d31f165a6"
+    },
+    {
+      "dir": "2026-11-12-native-baseline-composition-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 860,
+      "sha256": "d4b490dd3eebe03339e45cac74908504ea5f21f926715f98cbf79fcd9d9b74b3"
+    },
+    {
+      "dir": "2026-11-12-native-baseline-evidence-r1",
+      "files": 22,
+      "raw_bytes": 419840,
+      "zst_bytes": 93879,
+      "sha256": "bdd06664e80931aeea95086ec4a0bac88ea8c45f7077c1efeffd7282b0229da0"
+    },
+    {
+      "dir": "2026-11-12-native-baseline-repository-audit-r2",
+      "files": 13,
+      "raw_bytes": 92160,
+      "zst_bytes": 12626,
+      "sha256": "3dfca992fd7244732e23b813cfe903a1a4f39f0fa05df5c19ad7e2daf1557036"
+    },
+    {
+      "dir": "2026-11-12-native-bilingual-review-design-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 4505,
+      "sha256": "5b3fa382e6995412823c145b6da698474f681d86579b00dde4242e07530a73d1"
+    },
+    {
+      "dir": "2026-11-12-native-budget-reply-preservation-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1261,
+      "sha256": "b5c255c122153fb3621a78f3367707cb2fdc9abc67faa3ff6db208d8fede5212"
+    },
+    {
+      "dir": "2026-11-12-native-budget-reservation-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1251,
+      "sha256": "0176b04e1d9ebb06d66298d95176c9eeb25f33c28b642542eac4bfad07debdd1"
+    },
+    {
+      "dir": "2026-11-12-native-chd-baseline-code-audit-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 4651,
+      "sha256": "8f737296b52e1eae7aa6d7befc96be54cb1c05e551093314f4d0ac0a3283880c"
+    },
+    {
+      "dir": "2026-11-12-native-cluster-inference-audit-r1",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 3192,
+      "sha256": "60de5819533c00b4f2deddb08531ee7f0a05e6c7c1e31688a61b33a776eb257b"
+    },
+    {
+      "dir": "2026-11-12-native-context-preflight-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1169,
+      "sha256": "d05ceb49de90492afaf9a011a4cf1d1b5f581d6f9aa840784d84140eeae8d04b"
+    },
+    {
+      "dir": "2026-11-12-native-context-request-binding-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1049,
+      "sha256": "98f0843875352732745322cf15f9a51123f9e9a025a53482a77d9a2fc6af6892"
+    },
+    {
+      "dir": "2026-11-12-native-critical-path-audit-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1922,
+      "sha256": "ad6fc49144969ff4cc73b7f05e5eea6a5a5800fcc88b97b4e89e76a4c6c620cd"
+    },
+    {
+      "dir": "2026-11-12-native-display-norm-impl-delivery",
+      "files": 21,
+      "raw_bytes": 81920,
+      "zst_bytes": 15994,
+      "sha256": "ba6dd211162010fce2617e48990043dec9cfe84b3a2bf33495b165ba83cc176a"
+    },
+    {
+      "dir": "2026-11-12-native-display-norm-impl-r1-human-acceptance",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 946,
+      "sha256": "36a340a285b9a35f7cb7060a6d131f94995f405f48ebd4c2abcf02f604640ad0"
+    },
+    {
+      "dir": "2026-11-12-native-independent-unit-audit-r1",
+      "files": 6,
+      "raw_bytes": 51200,
+      "zst_bytes": 5467,
+      "sha256": "b2436dadcf9d1ef73bede39f8936845c4f8a3e1629f1496087675e9524279523"
+    },
+    {
+      "dir": "2026-11-12-native-knowcoder-admission-r1",
+      "files": 12,
+      "raw_bytes": 153600,
+      "zst_bytes": 39815,
+      "sha256": "fcb574de64992a3ff2ca20354229aab56c89daacca4f7428f4ca31e74199e6cb"
+    },
+    {
+      "dir": "2026-11-12-native-knowcoder-fulltext-r1",
+      "files": 5,
+      "raw_bytes": 61440,
+      "zst_bytes": 16641,
+      "sha256": "066ccbfd526a5ec7afe9619649c8dac494cdd24122201b813b8db3257a5fb965"
+    },
+    {
+      "dir": "2026-11-12-native-knowcoder-runtime-audit-r1",
+      "files": 8,
+      "raw_bytes": 51200,
+      "zst_bytes": 8107,
+      "sha256": "754b350e84b3dd462fe49688f48b1136ab3ddbc536d66976696591cd7e06da8b"
+    },
+    {
+      "dir": "2026-11-12-native-matching-sensitivity-r1",
+      "files": 4,
+      "raw_bytes": 20480,
+      "zst_bytes": 2560,
+      "sha256": "73dee9dd5eeeb2e53deb10cd384a7efe7a6f8595f127433e7a7caff245ee1630"
+    },
+    {
+      "dir": "2026-11-12-native-matching-validity-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 2179,
+      "sha256": "b2a83b352d0372822e0df0849cc39c5aac174f9d6371a33df66d384452976df5"
+    },
+    {
+      "dir": "2026-11-12-native-paired-design-sensitivity-r1",
+      "files": 5,
+      "raw_bytes": 10240,
+      "zst_bytes": 1660,
+      "sha256": "85725596b9768f01beefb8277d1b330058b134bd102094d5343d4aaaeb3baef9"
+    },
+    {
+      "dir": "2026-11-12-native-reference-exposure-audit-r1",
+      "files": 6,
+      "raw_bytes": 30720,
+      "zst_bytes": 4100,
+      "sha256": "6d85bc5f1f2390902ca4cd1401df5c83e8f40748518e6a0dee5f483a8c65bc0d"
+    },
+    {
+      "dir": "2026-11-12-native-remaining-work-ledger-delivery",
+      "files": 4,
+      "raw_bytes": 20480,
+      "zst_bytes": 3403,
+      "sha256": "cd1cc8531c5dcc07122788634bff588fcf67bc1ca35b5f2f4f430fd895011faa"
+    },
+    {
+      "dir": "2026-11-12-native-remaining-work-ledger-r5-coordinator-acceptance",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 898,
+      "sha256": "ed50e483708751a87a23a17e86ef1feeaaa99687284fa8785778b216424e133c"
+    },
+    {
+      "dir": "2026-11-12-native-source-lineage-r1",
+      "files": 7,
+      "raw_bytes": 30720,
+      "zst_bytes": 6080,
+      "sha256": "c90a2af150ce15c0a5e51e0ba5ea3f3dae35effc5b15b514939aeb292335e686"
+    },
+    {
+      "dir": "2026-11-12-native-source-replay-r1",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 2083,
+      "sha256": "30d96910a8b2474b1548f71336ffcc24fc21ae4f5fe5060c24baecb3c1903ad0"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-50",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 3443,
+      "sha256": "606a7c6ecace10304548c8922b7403da41d2c89d78cc2be691625303cbda76c0"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-51",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 647,
+      "sha256": "50aaf74e0aaf9a899d2cf1c1dd79e6a7a8b4dda7a1aab5348ffd645a5ac02806"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-52",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 3398,
+      "sha256": "5f73bc7a73cb5a3832bde7fb625a35da8323a8ec28aba38f0b4b8376bb414ba2"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-53",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1898,
+      "sha256": "a0f4aae462e29b79f8df4fecbf9cd22baa689c842fa41394d9d073450514ae5a"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-54",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2149,
+      "sha256": "2f3ddba7a8e0a87eeff5242d5934a7a8575390566beac1e6882f8c228e25d8a6"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-55",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2449,
+      "sha256": "5a2f4be28ab1523a74e662e7e801d286daa60492d9b5cd2ebca8aad56017029d"
+    },
+    {
+      "dir": "2026-11-12-native-source-task-release-56",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2509,
+      "sha256": "304b889ac28db67a82ca01112ea8e97e5184537a864240b9f6c2f6ca56604611"
+    },
+    {
+      "dir": "2026-11-12-native-strong-prompt-boundary-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 874,
+      "sha256": "534084e9725019b75441eb5fd1ff12f9df3a72a15071cab785c2cac78e97684a"
+    },
+    {
+      "dir": "2026-11-12-native-strong-prompt-document-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1031,
+      "sha256": "5f334b3c3114dd428e66d2d915ba3dba04d014922e6d12ebe8b1b968bb3fb427"
+    },
+    {
+      "dir": "2026-11-12-native-strong-prompt-receipts-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1093,
+      "sha256": "df4ab2bd716658a63542819df6188da91defc02e2e7c290207d24939875b76e2"
+    },
+    {
+      "dir": "2026-11-12-native-strong-prompt-review-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1118,
+      "sha256": "186eec5325e068f7b5a8db3f4a0a9d4ca2ffbd7dc26fcb263b1b56caeb1fb6b2"
+    },
+    {
+      "dir": "2026-11-12-native-strong-prompt-subject-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1131,
+      "sha256": "5d162466c36f8aa4994cac547534f37dceaf6e2fc60a70a760d2621bbf04e5db"
+    },
+    {
+      "dir": "2026-11-13-native-candidate-anchor-packets-r1",
+      "files": 6,
+      "raw_bytes": 30720,
+      "zst_bytes": 4235,
+      "sha256": "2c188f5a06db316b7ab828980d2ce814bf9675ef132c1d0341f09040be988885"
+    },
+    {
+      "dir": "2026-11-13-native-candidate-gain-audit-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1315,
+      "sha256": "f2cac4cdfe83e551a0342d77e9756bf74c179c940369f754b71dcaed3c800ae3"
+    },
+    {
+      "dir": "2026-11-13-native-direction-consistency-check-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 850,
+      "sha256": "335f0043417ea84079a524c6add72a4f94fb6aef7faf7159ce74243ffd1091b2"
+    },
+    {
+      "dir": "2026-11-13-native-english-abstract-retry-audit-r1",
+      "files": 10,
+      "raw_bytes": 327680,
+      "zst_bytes": 66313,
+      "sha256": "c26a027eb1f393fcbf7dfff566cd266be6369e043a93546fd1a223cde9dfacd6"
+    },
+    {
+      "dir": "2026-11-13-native-english-atypical-mecp2-abstract-r1",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 2696,
+      "sha256": "6e323a205fc287ae206f77d7ecb11f449055734c52030c7b081bfa1f38075c22"
+    },
+    {
+      "dir": "2026-11-13-native-english-baseline-freeze-kit-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 1836,
+      "sha256": "dfb1196a307c565bba706d4e9af475a18976ce6d25645e1d74a6e5bc40f242a7"
+    },
+    {
+      "dir": "2026-11-13-native-english-baseline-gate-r1",
+      "files": 4,
+      "raw_bytes": 30720,
+      "zst_bytes": 3916,
+      "sha256": "a3694bf8f0fc94d887c56ae0b7a7dd7473bfee7d96af0bcc7e501fb25cfa0c1f"
+    },
+    {
+      "dir": "2026-11-13-native-english-hmg2000-abstract-r1",
+      "files": 4,
+      "raw_bytes": 20480,
+      "zst_bytes": 2739,
+      "sha256": "d2a299bfecbeef51d4665ecd0add976e8cea84b9d91b41c943c7152f997e921f"
+    },
+    {
+      "dir": "2026-11-13-native-english-inventory-title-audit-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1274,
+      "sha256": "cfebf3e72dc6654d92cb5a6fac94f6a7e45c76a126752439da5cda82497e009b"
+    },
+    {
+      "dir": "2026-11-13-native-english-iranian-sfja-metadata-r1",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 2834,
+      "sha256": "653a37e3218faf11d1605ac2030173dea6b3e8a1ac9088978aed32adaed73ada"
+    },
+    {
+      "dir": "2026-11-13-native-english-metadata-eligibility-r1",
+      "files": 4,
+      "raw_bytes": 30720,
+      "zst_bytes": 3695,
+      "sha256": "dada7d5a76ef26b3cb53c5250858c291b22bad41f4dbb7419dc1441526221e73"
+    },
+    {
+      "dir": "2026-11-13-native-english-pakistani-case-r1",
+      "files": 6,
+      "raw_bytes": 1873920,
+      "zst_bytes": 1721906,
+      "sha256": "f738acc4273c40e99832256bccb11e13d85a6501ccbd13ff8c6df2b630215198"
+    },
+    {
+      "dir": "2026-11-13-native-english-pdf8-eligibility-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 844,
+      "sha256": "f33033fc41b38028b3723d66268868aaa5e6245194a10595e6d45eacdf1752b1"
+    },
+    {
+      "dir": "2026-11-13-native-english-selfinjury-abstract-r1",
+      "files": 5,
+      "raw_bytes": 10240,
+      "zst_bytes": 2705,
+      "sha256": "a7e41e31a5eaf15bd5cfc33bb498f82f2c4b08c88ea68b19be658fad47e29708"
+    },
+    {
+      "dir": "2026-11-13-native-english-swedish-rett-abstract-r1",
+      "files": 5,
+      "raw_bytes": 10240,
+      "zst_bytes": 2541,
+      "sha256": "c978ba30d51d94cc8569172e0858331a0b8292707b0880eb9d9ae6b79c5315a2"
+    },
+    {
+      "dir": "2026-11-13-native-english-taiwan-stereotypies-r1",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 3354,
+      "sha256": "c1a0aaab877d7cb303bda98e7eae30a484399766b7e6b3ec5365d82c63f45a1f"
+    },
+    {
+      "dir": "2026-11-13-native-english23-abstract-screen-r1",
+      "files": 33,
+      "raw_bytes": 174080,
+      "zst_bytes": 22278,
+      "sha256": "0ee66471689740935b120ded9dc0a342d93a22034229fdc02ae7ccd4a4580f26"
+    },
+    {
+      "dir": "2026-11-13-native-english23-provider-resolution-r1",
+      "files": 38,
+      "raw_bytes": 819200,
+      "zst_bytes": 116756,
+      "sha256": "fb1f1df9e8053bd39efb106d2f202a9bb0925369bcc82f379cf44fcfee175672"
+    },
+    {
+      "dir": "2026-11-13-native-english9-clinical-facts-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1258,
+      "sha256": "364dc4e83b7999d7e50351b3ed5c6da057cb88c029aa4b34f82c8a74bb9a48a3"
+    },
+    {
+      "dir": "2026-11-13-native-evidence-status-r1",
+      "files": 6,
+      "raw_bytes": 30720,
+      "zst_bytes": 7431,
+      "sha256": "5a878f92d4ec7758d7dbd5b0f34af6af0e3cb3cc827b68efba10bf67b0abfeaa"
+    },
+    {
+      "dir": "2026-11-13-native-existing-candidate-inventory-r1",
+      "files": 6,
+      "raw_bytes": 92160,
+      "zst_bytes": 7701,
+      "sha256": "9d3e9ff6a23758ec17240b3b3b1d895ab537265d9d2d51a6e5d04319ec63dfee"
+    },
+    {
+      "dir": "2026-11-13-native-incremental-evidence-decision-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1337,
+      "sha256": "73629be131b086496a9b26ab625d4634e70a1e6f0ac0c297796b9b7ba28a501b"
+    },
+    {
+      "dir": "2026-11-13-native-independent-audit-addendum-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 702,
+      "sha256": "2888aedbaf6525ad12c06f30d7786339bf8b53870a3426312eee3bf8bebf8f2e"
+    },
+    {
+      "dir": "2026-11-13-native-multilingual-croatian-mecp2-r1",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 3250,
+      "sha256": "48b58b3e5c27349c20c9948a93e30a8cf6b6422fc4a3a0e881a752cfbd28de81"
+    },
+    {
+      "dir": "2026-11-13-native-pmc-body-review-r1",
+      "files": 19,
+      "raw_bytes": 778240,
+      "zst_bytes": 181274,
+      "sha256": "ec92d33adb9611d7e7213f9ae2dd65a95054700dff9b148153649da210b6ce8d"
+    },
+    {
+      "dir": "2026-11-13-native-protected-filename-metadata-r1",
+      "files": 3,
+      "raw_bytes": 30720,
+      "zst_bytes": 5548,
+      "sha256": "6379463d9f9e4c5ddc25f771f93fc3d4f17e8fd175b91a98b93ba4eab4500694"
+    },
+    {
+      "dir": "2026-11-13-native-protected-selection-metadata-r1",
+      "files": 37,
+      "raw_bytes": 174080,
+      "zst_bytes": 18589,
+      "sha256": "a2f70127b6fb35eb9102feb337943f2fea60fbe07ce1efeb460f8f9fea1ed9a3"
+    },
+    {
+      "dir": "2026-11-13-native-protected-title-reconciliation-r1",
+      "files": 3,
+      "raw_bytes": 20480,
+      "zst_bytes": 4301,
+      "sha256": "fe4b17eb1eaf621f56311ab9f711b7a0e64750d8e1b54a5bca9f973fe3e41e7d"
+    },
+    {
+      "dir": "2026-11-13-native-rett-bibliographic-audit-r1",
+      "files": 26,
+      "raw_bytes": 307200,
+      "zst_bytes": 59729,
+      "sha256": "1a37c3e044f1b398a6801aeda6d55eda62b67a9367ec005a8ca5a9580fd877ce"
+    },
+    {
+      "dir": "2026-11-13-native-rett-english-candidate-baseline-r1",
+      "files": 32,
+      "raw_bytes": 1044480,
+      "zst_bytes": 318831,
+      "sha256": "a7c74fba5d9119b6abc7bd0fd57433f5ce746cdf69b551675de7fdb1f7e0d9e1"
+    },
+    {
+      "dir": "2026-11-13-native-rett-exploratory-scope-r1",
+      "files": 5,
+      "raw_bytes": 10240,
+      "zst_bytes": 1770,
+      "sha256": "3d2353b4daed04e8dbb4ddd4ccbd02a7b596fee81c2a33f9e541bb6da6182292"
+    },
+    {
+      "dir": "2026-11-13-native-rett001-frozen-identity-resolution-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 974,
+      "sha256": "ecd169811ac7198ce9faf35e306c8d91e2aed4e46a022b378cf0f33e7447d4df"
+    },
+    {
+      "dir": "2026-11-13-native-rett007-evidence-audit-r1",
+      "files": 6,
+      "raw_bytes": 10240,
+      "zst_bytes": 1811,
+      "sha256": "9b1fea89b70cf633b9a29836b1fc9d81deaac93da6232a6b4fb3587ba2a91a02"
+    },
+    {
+      "dir": "2026-11-13-native-rett007-variant-metadata-r1",
+      "files": 11,
+      "raw_bytes": 71680,
+      "zst_bytes": 7919,
+      "sha256": "5df5306fb8cf5cceaf3fe1a74e73806c77bcdc740243ab8fa0f4330bc61788f3"
+    },
+    {
+      "dir": "2026-11-13-native-rett011-evidence-audit-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1377,
+      "sha256": "172df76565e21def31d711a86d7bbe6a20ff8c55bf131075ce16a8359abbe2af"
+    },
+    {
+      "dir": "2026-11-13-native-rett011-variant-metadata-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 835,
+      "sha256": "36c9e5643efca1e8f46f781c700b73fe354f81c480241c0ae7f28f9c3115440a"
+    },
+    {
+      "dir": "2026-11-13-native-rett066-publisher-lookup-r1",
+      "files": 8,
+      "raw_bytes": 419840,
+      "zst_bytes": 275635,
+      "sha256": "5b26f194d8e23076090308da453347e2e09c8f8ffaed7d0bf629d998f508c06c"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-2006-fulltext-r1",
+      "files": 8,
+      "raw_bytes": 1812480,
+      "zst_bytes": 1729380,
+      "sha256": "f67b0663793c728b58f2e5d70f01c5ede304f2f3ded37244e4abe08c8c969621"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-clinical-correspondence-r1",
+      "files": 11,
+      "raw_bytes": 1689600,
+      "zst_bytes": 220558,
+      "sha256": "4f3f4a0e3ad799e5edceaf31d11f01c0be8d6cebf24ae8e66f968f09f5c4fe28"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-cohort-search-r1",
+      "files": 9,
+      "raw_bytes": 512000,
+      "zst_bytes": 62337,
+      "sha256": "b3f337d44e1d6f2dd40b1a3354939a3d7030226678e5fd4a0e1fb1084d153a08"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-counterpart-access-r1",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 5096,
+      "sha256": "099d828bedacb37f6b0a3fea5ca92013c1473030e8343d36a74cf8ca49bd2e58"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-english-page-audit-r1",
+      "files": 5,
+      "raw_bytes": 40960,
+      "zst_bytes": 9371,
+      "sha256": "804d2a0abc5d2b151d7565b64e515553eec2675a56152a5e6097fee5d446abc3"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-english20-abstract-r1",
+      "files": 4,
+      "raw_bytes": 20480,
+      "zst_bytes": 2666,
+      "sha256": "7fbcbf00ab7c215aad03beeb4510f9150d1ca831cadde3531bdfd251a7bd7164"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-fact-audit-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1489,
+      "sha256": "1ec44d837f8768bc0428945a885189387c011e20eac25888e63d9093a43bf18d"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-fact-correspondence-matrix-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1069,
+      "sha256": "72dff79a37ce46a2bd52bf1905625acc0150f25e50ad01e80390699f457a07be"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-journal-lookup-r2",
+      "files": 7,
+      "raw_bytes": 2570240,
+      "zst_bytes": 876077,
+      "sha256": "380b9d2a4e4013d4faea0b0adc2d3549df575f6363f3d575cc72b8e25f5360b2"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-l100v-counterevidence-r1",
+      "files": 3,
+      "raw_bytes": 20480,
+      "zst_bytes": 2461,
+      "sha256": "1bfa5e535eb757653ab36da508f56ca319c56602c6c91d7191d629d0f7f6655c"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-openalex-counterpart-r1",
+      "files": 6,
+      "raw_bytes": 30720,
+      "zst_bytes": 5618,
+      "sha256": "e964f248184af7150d74a760315a54416dbd89e4cccfb0decc77c0e7320cfaa6"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-pdf-provenance-r1",
+      "files": 3,
+      "raw_bytes": 20480,
+      "zst_bytes": 4210,
+      "sha256": "32f970892db90b6de90e574fbbe13e51cad7a24911853f4913aec57d570b86a5"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-pmc-retrieval-r1",
+      "files": 24,
+      "raw_bytes": 2304000,
+      "zst_bytes": 328368,
+      "sha256": "f834cd8f506895e8455a343605e91a6b82a968407de9b2039bf8a36528e641fd"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-pmc-validation-r1",
+      "files": 3,
+      "raw_bytes": 20480,
+      "zst_bytes": 2861,
+      "sha256": "eac8bc122038021ebb75aa21fb111c2e6a8a3054474f9f7717d8b83ed31c1eaa"
+    },
+    {
+      "dir": "2026-11-13-native-rett067-variant-counterpart-r1",
+      "files": 5,
+      "raw_bytes": 20480,
+      "zst_bytes": 2997,
+      "sha256": "9fb3daf83bbcc7584e1b56be7cf67a51e70c5797da171d657b5bbb6eda8ca947"
+    },
+    {
+      "dir": "2026-11-13-native-rett069-clinical-detail-candidate-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1173,
+      "sha256": "ff184e2e6f73bfbbedbe47e014323f95205dc5993eee2b1993c357dc93e3aed3"
+    },
+    {
+      "dir": "2026-11-13-native-rett069-publisher-metadata-r1",
+      "files": 8,
+      "raw_bytes": 194560,
+      "zst_bytes": 120615,
+      "sha256": "228b0d42a3a2e0430de2799646db816afdbbcb7ff926df0be1bb88334647b795"
+    },
+    {
+      "dir": "2026-11-13-native-rett078-archive-search-r1",
+      "files": 4,
+      "raw_bytes": 81920,
+      "zst_bytes": 14524,
+      "sha256": "bb479723441e10daaf041ce159c7e994212e87b994d7b16837226c24cf30b0d2"
+    },
+    {
+      "dir": "2026-11-13-native-rett078-fact-audit-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2248,
+      "sha256": "3160c8b2bf36875c1e86621d6654cf2528519f74e5e6de32ee8bd78abb0d18f6"
+    },
+    {
+      "dir": "2026-11-13-native-rett078-identity-correction-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1369,
+      "sha256": "b10ab6aa2ea47448597f9599f39e862cdfda283b4df181b11b52adfbb53d637f"
+    },
+    {
+      "dir": "2026-11-13-native-rett078-original-source-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 2963,
+      "sha256": "ccb62c92311fc10bf4c68e68565133c75bd1ac69fdf4368eb319deac9f346029"
+    },
+    {
+      "dir": "2026-11-13-native-six-source-identity-ledger-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1546,
+      "sha256": "fec6fc7925b5080714b427730b5b3d7f20ac6eb99af5e0b8be6446dd09fd99a5"
+    },
+    {
+      "dir": "2026-11-13-native-source-review-packet-r1",
+      "files": 5,
+      "raw_bytes": 10240,
+      "zst_bytes": 1864,
+      "sha256": "78b18727a2cd26e948697d89641e1ce235114245c075a36e15edc8e1949bd669"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-57",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2475,
+      "sha256": "f5bc865b62ca9faf78b99bcfee137826f3c410eee7996a9a2b69aa5a8d664c2d"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-58",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2606,
+      "sha256": "bd7df83aae03a6ffa79fcbfc6e80517df4294c5225ba8081ff12ea36cf539f3b"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-59",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2696,
+      "sha256": "63f21cb6f1d8a73f4899fb42fd40cb50475e3c9a7c2d6c6a0a51040cc65f6e6b"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-60",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2820,
+      "sha256": "d8c558d244fe716cda3be50983820cc66bf597156dfe442832fe019d70db1304"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-61",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2923,
+      "sha256": "338e1546ed1d715f8ec0895fa6875e5c419f89062444e936d852374238759733"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-62",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2884,
+      "sha256": "316c28322e2617ce35b9dbcfde18d78a9b11bd0b780c765d290c73cf8008dc2c"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-63",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 2833,
+      "sha256": "4be8f79029a50b4f381c794b7ac94a33a895786344ed791bb04f18f39694436c"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-64",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 980,
+      "sha256": "51cdaa18e678257220b3320da0ade844b2ea2fc5377dffba322980468132daff"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-65",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 896,
+      "sha256": "02cc84214fbaa9ea73c44fd5717a9f7ba63bebae375ba2cb643c3a6bc7d9d553"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-66",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 902,
+      "sha256": "cf35abafb7fd29ad4d7b306fb136f55bee80a89934043bc441ffae6771587222"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-67",
+      "files": 9,
+      "raw_bytes": 266240,
+      "zst_bytes": 54086,
+      "sha256": "75336b48917ae43ebad8041df00cc762f2f15ccce54a953e84f1e9d828c1e1e4"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-68",
+      "files": 11,
+      "raw_bytes": 276480,
+      "zst_bytes": 35513,
+      "sha256": "9a8538a2d15875c66295ea21f49096b8d4f59005ab773d3a3c2cb0f42a5384b6"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-69",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1707,
+      "sha256": "4af1ea45e4eea702b95afeb67937b517bd22e5fe0db890a817e58e2389421e52"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-70",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1377,
+      "sha256": "4c927525ca1b7b1ff6fe0fe5fbd9a3c37d166fafbe1dcea836c06613dc0af87b"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-71",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 964,
+      "sha256": "d3f333ba2ac0d29af4c3f1e4cb698f7aceb3a470b2d78a2dd7ff9d68dfeac134"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-72",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 910,
+      "sha256": "554a762dcc460c6c95dbb2f919b7ee5256e145ed37aa0108db14524d78538397"
+    },
+    {
+      "dir": "2026-11-13-native-source-task-release-73",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1011,
+      "sha256": "abed9ebef9a02e57175e9655ca3c08bff33fb847668e9509cfe625a1f0b367c0"
+    },
+    {
+      "dir": "2026-11-14-chinese-crossgene-correspondence-r1",
+      "files": 13,
+      "raw_bytes": 450560,
+      "zst_bytes": 61589,
+      "sha256": "06e6c0bf357db9097bfdf6d9e4eb5c2b5ad7002882be713c7d710dc193d96620"
+    },
+    {
+      "dir": "2026-11-14-chinese-crossgene-family-candidates-r1",
+      "files": 5,
+      "raw_bytes": 204800,
+      "zst_bytes": 42265,
+      "sha256": "18095001914f6f610ac16692b05f36a2ed0e74b05225ba759efa39d72d17af16"
+    },
+    {
+      "dir": "2026-11-14-crossgene-abstract-body-comparison-r1",
+      "files": 2,
+      "raw_bytes": 20480,
+      "zst_bytes": 4501,
+      "sha256": "02d1646c04f5bab69d6dc9a3b614393adc501cd2566c460a5c301e75cd6a9c27"
+    },
+    {
+      "dir": "2026-11-14-crossgene-deep-fact-comparison-r1",
+      "files": 5,
+      "raw_bytes": 245760,
+      "zst_bytes": 44671,
+      "sha256": "32695a00f5d3f2731120d204e363af489d6a26ce5863a921d9907f0c028309db"
+    },
+    {
+      "dir": "2026-11-14-crossgene-query-retry-r1",
+      "files": 5,
+      "raw_bytes": 51200,
+      "zst_bytes": 10683,
+      "sha256": "94818829f0485fb393b7ee55e790672c347a24dba8b6f3b5a6506e7c05205b7a"
+    },
+    {
+      "dir": "2026-11-14-multilingual-evidence-dashboard-r1",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 732,
+      "sha256": "6a7dc174c86c88796161d1b0e36a1fa4d19e13dc87c730f59942b3bb27932ac7"
+    },
+    {
+      "dir": "2026-11-14-multilingual-overall-evidence-synthesis-r1",
+      "files": 2,
+      "raw_bytes": 10240,
+      "zst_bytes": 724,
+      "sha256": "18b87e6edab12e56b68b112a89774a9d9ac4607648bea0ee3ff7fae2f7d7217a"
+    },
+    {
+      "dir": "2026-11-14-native-claim-ladder-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 2342,
+      "sha256": "69f8e94b45d7d45d5bb83600d0c6eab6158fdfe480dac77edb627ebb8493fe94"
+    },
+    {
+      "dir": "2026-11-14-native-english-baseline-conference-addendum-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1194,
+      "sha256": "1b162129892a9c59dfdd8a19c7e070b1a0356e2e4f07ee483cd277a1f61e080e"
+    },
+    {
+      "dir": "2026-11-14-native-english-baseline-eligibility-addendum-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1137,
+      "sha256": "4462715129f9295212cc7761ecd8de6516ea63100faa2eb443fbbd846de980a0"
+    },
+    {
+      "dir": "2026-11-14-native-english-baseline-eligibility-matrix-r1",
+      "files": 4,
+      "raw_bytes": 30720,
+      "zst_bytes": 5101,
+      "sha256": "f6319df5635eac3eb74305a7cb9fbf181c7ef6444179d57403548f62bb111c8b"
+    },
+    {
+      "dir": "2026-11-14-native-english-birmingham-access-recheck-r1",
+      "files": 9,
+      "raw_bytes": 20480,
+      "zst_bytes": 4103,
+      "sha256": "5e1ac49ab4f127a683f0c782e1a931ade6764ccd06244c5d3c922e954c50aa92"
+    },
+    {
+      "dir": "2026-11-14-native-english-direct-textmining-access-audit-r1",
+      "files": 17,
+      "raw_bytes": 61440,
+      "zst_bytes": 11989,
+      "sha256": "a320834cff03c9c935159fcf248cb4b65aba5d870799126d63ed0c05d3d40c4b"
+    },
+    {
+      "dir": "2026-11-14-native-english-elsevier-1985-behavior-access-audit-r2",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1475,
+      "sha256": "bb197cd108e21d7ab2b4734285944efe0d6a8c5c079ab3d54a3cc6582c8fc03f"
+    },
+    {
+      "dir": "2026-11-14-native-english-elsevier-legacy-access-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 851,
+      "sha256": "0a1b722c0feacfcee356bcd3b6dedbbbdd72ee888038ed1859721b3325b93478"
+    },
+    {
+      "dir": "2026-11-14-native-english-esgh-2018-2019-audit-r1",
+      "files": 8,
+      "raw_bytes": 6656000,
+      "zst_bytes": 1347008,
+      "sha256": "a09539914a05c17b5b2fee4099fa3d0e88beff9c02cc3f8468bbb16a52f49b67"
+    },
+    {
+      "dir": "2026-11-14-native-english-esgh-conference-abstract-audit-r1",
+      "files": 8,
+      "raw_bytes": 10301440,
+      "zst_bytes": 2069036,
+      "sha256": "676c0e2031b290f372d4390cf7c1cdcce07358e8e41df69eee36d29be1568509"
+    },
+    {
+      "dir": "2026-11-14-native-english-mecp2-mouse-spotlight-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 908,
+      "sha256": "269073ec0c0ee21a40d5269fb727e271079fb9c1e6a4ca4bc26ecbbb1b6c8283"
+    },
+    {
+      "dir": "2026-11-14-native-english-mecp2-spotlight-body-audit-r1",
+      "files": 5,
+      "raw_bytes": 92160,
+      "zst_bytes": 78683,
+      "sha256": "83850b5769ca4011a3c9fc3d734f403f890502ca1418b132dbec4807d1950d23"
+    },
+    {
+      "dir": "2026-11-14-native-english-missing-type-resolution-r1",
+      "files": 8,
+      "raw_bytes": 40960,
+      "zst_bytes": 2716,
+      "sha256": "0803192ffceb5db2a41422ea205c4f9a9b84b21d5f20b1eae541c9dbcda4e389"
+    },
+    {
+      "dir": "2026-11-14-native-english-openalex-access-audit-r1",
+      "files": 7,
+      "raw_bytes": 419840,
+      "zst_bytes": 46317,
+      "sha256": "f62b54e19f06b6c666da99311622e9a83309501c28d986b4ead2c78f0793158c"
+    },
+    {
+      "dir": "2026-11-14-native-english-sage-rett-access-audit-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1490,
+      "sha256": "30ea3b149f4b3289c1a1f70611fe7df1d70d9b0f9086a3a4fcaac1fc679babde"
+    },
+    {
+      "dir": "2026-11-14-native-english-sweden-abstract-access-audit-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1410,
+      "sha256": "30bda3de7eea071dff0a753b7da463a26e0cb870041a8b53e3952f5ac7cf0be7"
+    },
+    {
+      "dir": "2026-11-14-native-english-taiwan-wiley-access-audit-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1398,
+      "sha256": "dad9013c29e65228a21569854d3b61a65a10d34b8a1bd867d0b020c08913718f"
+    },
+    {
+      "dir": "2026-11-14-native-english23-pmc-access-recheck-r1",
+      "files": 4,
+      "raw_bytes": 20480,
+      "zst_bytes": 2206,
+      "sha256": "935ee82813c94e5bd83bcc570415f9be1e38430a096c3c8ef9d098d9044cc408"
+    },
+    {
+      "dir": "2026-11-14-native-esgh-2025-ledger-addendum-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1686,
+      "sha256": "1e3cfa500ae188e8ce9d98ff39148b79356ab36b7418067230589335d8574adc"
+    },
+    {
+      "dir": "2026-11-14-native-estimand-bounds-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 976,
+      "sha256": "84b6ecf80a2c3505ddda533b70ca0af87737256125c56af45a90ebe62d387f0d"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-equivalence-adjudication-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1542,
+      "sha256": "bacfe913633c009ba4757e8de8e80adedd066feafffac6815dee65ec51472048"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r10",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 949,
+      "sha256": "addf5c93d345fd1384284033f2d0ae8d4d6fea5a0c2c4dd7ae69d2ee20b9ccc3"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r11",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 940,
+      "sha256": "547ec0b47ec904a0de76db09f5b14d971ed8a767d76eb2f9b3c786ac62375c3d"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r12",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 927,
+      "sha256": "54886cd6196b3cbade54114935ee128d6ce74e749da63348842ec07dd5d898f2"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r13",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 941,
+      "sha256": "2a3ff24ba49d5db5fa3517069eb05ecd587f46051f0399690e990805d1efe5c3"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r2",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1156,
+      "sha256": "1019eeab9234f1b95f2ee7acf49569acc56d7f2187b101b1f29d8507ee7a2112"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r3",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 937,
+      "sha256": "1b842c53bf2457c2de6ff176ab9a80a357f936fd9d70603ec234a6c2ae79f122"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r4",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 918,
+      "sha256": "6539ac2f0d52ce2ab0b0692a570305eac708325abf38bff931484a3b8dd4ec7a"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r5",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 923,
+      "sha256": "dd28be5248f8ac69401746ac4dbf75429237d642d5ff61aaf8753a59cc26f354"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r6",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 884,
+      "sha256": "87a2a2164dd2c5db758c66ae682d55ea5451286829dfe357e6699f7b48b8ade0"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r7",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 904,
+      "sha256": "dd89eba99abe011baef114eb2f48bf409dadacb7ea8648072edddd994c76c15c"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r8",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 918,
+      "sha256": "017a9638f0fd54a5b7c6d0abf9c2c457f014b95583b54b4b0162f370beb13ac0"
+    },
+    {
+      "dir": "2026-11-14-native-evidence-status-addendum-r9",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 879,
+      "sha256": "49f6626e0b7b3c42e853f349276477176480dcfa82de25174a9b23613dbe905c"
+    },
+    {
+      "dir": "2026-11-14-native-legacy-source-audit-r1",
+      "files": 5,
+      "raw_bytes": 30720,
+      "zst_bytes": 5459,
+      "sha256": "c074866679091804cfbf8cdd909024f170fe46bac619af03d5f96924fe69fa28"
+    },
+    {
+      "dir": "2026-11-14-native-manuscript-claim-wording-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1210,
+      "sha256": "5aafd3320229450c57811290f56eaf75dd4c8b1f15156063652b45ba6db0f11e"
+    },
+    {
+      "dir": "2026-11-14-native-multilingual-correspondence-r2",
+      "files": 8,
+      "raw_bytes": 481280,
+      "zst_bytes": 73234,
+      "sha256": "a0b17f724bd6b391a159c25b742a87d43b4451c01308cfba74e0a19e57e28115"
+    },
+    {
+      "dir": "2026-11-14-native-multilingual-variant-cases-r1",
+      "files": 46,
+      "raw_bytes": 1996800,
+      "zst_bytes": 101612,
+      "sha256": "e7a060f7dad49c73c7560cd70bfb6a8b9d8083f4cad4d395f1d2e730a0b3d037"
+    },
+    {
+      "dir": "2026-11-14-native-rett006-chinese-cohort-candidate-audit-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 2571,
+      "sha256": "63c9c9edcfd1f4fa4014599c41d62a04c8290f98528e201556fc7f9fc15b02cb"
+    },
+    {
+      "dir": "2026-11-14-native-rett007-esgh-crosswalk-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1137,
+      "sha256": "b293a8b21dfe084a2db7196d06712a13460a3a0192c30dbe580125d5b4c21ce5"
+    },
+    {
+      "dir": "2026-11-14-native-rett041-elsevier-identity-linkage-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 3768,
+      "sha256": "be5b3bcb21b04560278669f6adee170ce347e6efc48ba05e6cb59176183e74b9"
+    },
+    {
+      "dir": "2026-11-14-native-rett067-bounded-expansion-r1",
+      "files": 5,
+      "raw_bytes": 10240,
+      "zst_bytes": 1869,
+      "sha256": "3d2855042a147528843f85a7ed0f62b2c4a7548c8c6f5daaff303cd6a89aa193"
+    },
+    {
+      "dir": "2026-11-14-native-rett067-semantic-extension-audit-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1236,
+      "sha256": "b8459ca658aba0f82d6aac108bf560955c05e33042dee0ab50016e4cc134e8bf"
+    },
+    {
+      "dir": "2026-11-14-native-rett067-snu-archive-search-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 870,
+      "sha256": "40acba54b43946b54077d7bd36f92d095135c780a7a7860dac63bd790fa6d1c7"
+    },
+    {
+      "dir": "2026-11-14-native-rett067-snu-oai-access-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1050,
+      "sha256": "67439a96997053ba0edc05cbf18f3717d725eefb51047a8e2a848fea926042c7"
+    },
+    {
+      "dir": "2026-11-14-native-rett078-access-metadata-r2",
+      "files": 6,
+      "raw_bytes": 30720,
+      "zst_bytes": 3714,
+      "sha256": "4a5356030698a9b8b775a4ff9620d925912d314060b9df26e24fe54bcbbf24b2"
+    },
+    {
+      "dir": "2026-11-14-native-rett078-access-retry-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 818,
+      "sha256": "621a6aa34470dc0a88e3483a0dcf256b55d77d6abee6fd81cb14939c3085370e"
+    },
+    {
+      "dir": "2026-11-14-native-rett079-issn-identity-audit-r1",
+      "files": 9,
+      "raw_bytes": 81920,
+      "zst_bytes": 12106,
+      "sha256": "d2f755fe3aa641c80d99d4d26caa4bfc7e51e8c032b23b9c7eb5492c81091182"
+    },
+    {
+      "dir": "2026-11-14-native-rett081-wanfang-route-audit-r1",
+      "files": 10,
+      "raw_bytes": 358400,
+      "zst_bytes": 38998,
+      "sha256": "c4bcccbd13ce9c9a5d99f4c81f377150686925b8f8584ed966f9243db5e14264"
+    },
+    {
+      "dir": "2026-11-14-native-rett084-male-case-candidate-audit-r1",
+      "files": 7,
+      "raw_bytes": 327680,
+      "zst_bytes": 65210,
+      "sha256": "4fa251d6ad03bd826e8d68884373a62451e008d5084c0c32e6bbd9bfb48b32db"
+    },
+    {
+      "dir": "2026-11-14-native-rett085-candidate-fact-audit-r1",
+      "files": 8,
+      "raw_bytes": 20480,
+      "zst_bytes": 2055,
+      "sha256": "f01a74c6e3f172b86d711ebe64e283b9e3229ada41f859dea69ae63b34fcf762"
+    },
+    {
+      "dir": "2026-11-14-native-rett088-089-bilingual-source-audit-addendum-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1872,
+      "sha256": "ea24aabcd6c706b828cbbd53853f131d09464ca3dd308a38b96cf4b7f2b12be5"
+    },
+    {
+      "dir": "2026-11-14-native-rett088-089-bilingual-source-audit-r1",
+      "files": 7,
+      "raw_bytes": 20480,
+      "zst_bytes": 4732,
+      "sha256": "9dddad3ff5459a71f54177a1bb8880f161eef34a67a9a791d83f8263c998e39b"
+    },
+    {
+      "dir": "2026-11-14-native-source-unit-linkage-audit-r1",
+      "files": 3,
+      "raw_bytes": 10240,
+      "zst_bytes": 1592,
+      "sha256": "e23714fa223a99c3a15d9c67837948c439b45b89a02645c0af210b4645c39e0d"
+    },
+    {
+      "dir": "2026-11-14-native-variant-body-recurrence-scan-r1",
+      "files": 4,
+      "raw_bytes": 10240,
+      "zst_bytes": 1191,
+      "sha256": "6ad1255093a07ab620963268bb1e1cbc3f0d518ce6bee7b52d3e2e59b1822555"
+    },
+    {
+      "dir": "2026-11-14-native-variant-body-recurrence-scan-r2",
+      "files": 6,
+      "raw_bytes": 20480,
+      "zst_bytes": 3206,
+      "sha256": "be8e610e601575f877b8efda1e6c288c19af84189fb3ee03e37cf36e157d3920"
+    },
+    {
+      "dir": "2026-11-14-native-variant-case-registry-r1",
+      "files": 40,
+      "raw_bytes": 911360,
+      "zst_bytes": 113788,
+      "sha256": "373aa12c806cb1b4a5088569e053c5a1c9620cc4c783d8e09282823b6f45ab43"
+    },
+    {
+      "dir": "2026-11-14-rps6ka3-alternative-access-r1",
+      "files": 4,
+      "raw_bytes": 143360,
+      "zst_bytes": 21869,
+      "sha256": "486d2e946e58dea8fc70d2971023dcde2738b4b5fbbfb77268955582711e37e1"
+    },
+    {
+      "dir": "2026-11-14-rps6ka3-broad-hit-triage-r1",
+      "files": 6,
+      "raw_bytes": 378880,
+      "zst_bytes": 69269,
+      "sha256": "4b32cdf17a32ad7281e162c04a6f1d318c36cf74b16fcce829d3eb0bfc1203e2"
+    },
+    {
+      "dir": "2026-11-14-rps6ka3-conditional-mapping-r1",
+      "files": 16,
+      "raw_bytes": 112640,
+      "zst_bytes": 14357,
+      "sha256": "d7e410ee2d3f08a60354a624288fcfd92f22a037ca6e25a37cd3162d958df301"
+    },
+    {
+      "dir": "2026-11-14-spanish-cross-gene-cases-r1",
+      "files": 8,
+      "raw_bytes": 163840,
+      "zst_bytes": 30700,
+      "sha256": "24e1f6df57f0a3ea3c97a11f051af6f789b9117284cfb711385f50c38b2ce4e6"
+    },
+    {
+      "dir": "2026-11-14-spanish-language-correction-r1",
+      "files": 11,
+      "raw_bytes": 1228800,
+      "zst_bytes": 280403,
+      "sha256": "418b498fcac6bced7fd7972ca70bbd2b3ba647e8d8ace265aaf8ca7584b8b3f4"
+    },
+    {
+      "dir": "2026-11-14-spanish-new-crossgene-cases-r1",
+      "files": 7,
+      "raw_bytes": 153600,
+      "zst_bytes": 31438,
+      "sha256": "0742f88b24c491ec51fc54b6882bc25c533a126cc848073395938f04ae442931"
+    },
+    {
+      "dir": "2026-11-14-spanish-new-fact-comparison-r1",
+      "files": 4,
+      "raw_bytes": 122880,
+      "zst_bytes": 25646,
+      "sha256": "3a3461406f9905d842fcc136420249a25afaa464290952debefab92183852822"
+    }
+  ],
+  "raw_bytes_total": 178298880,
+  "zst_bytes_total": 23692077
+}

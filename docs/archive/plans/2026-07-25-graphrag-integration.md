@@ -32,33 +32,8 @@
 ### 3.1 后端
 
 ```
-backend/src/core/graph_rag/
-├── contracts.py                  # 领域契约 + API 响应模型
-├── api.py                        # GraphRagService 公共接口
-├── providers.py                  # PostgresGraphProvider
-└── core/
-    ├── builder.py                # EvidenceGraphBuilder
-    ├── retrieval.py              # SubgraphRetriever
-    ├── context_formatter.py      # ContextFormatter
-    └── qa_engine.py              # GraphRagQaEngine
-
-backend/src/dao/postgresql/
-├── graph_repository.py           # PostgresGraphRepository
-└── models.py                     # graph_nodes / graph_edges tables
-
-backend/src/core/evidence_extraction/
-├── config_context.py             # graph_rag_enabled / hops / mode
-├── contracts.py                  # EvidenceExtractionState.graph_context
-├── workflow.py                   # 插入 graph_context_retrieval 节点
-├── stages/graph_context_retrieval.py
-├── stages/primary_broad_extraction.py  # 接收 graph_context
-├── stages/catalog_extraction.py        # 接收 graph_context
-└── prompts/catalog.py            # 可选 graph_context 块
-
-backend/src/api/v1/graph_rag.py   # POST /query, GET /graph
-backend/src/api/v1/router.py      # 注册 /graphrag 路由
-backend/src/api/wiring.py         # 注入 GraphRagService
-backend/src/core/config.py        # GraphRagConfig + 扁平字段
+[已省略 28 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：backend/src/core/graph_rag/
 ```
 
 ### 3.2 前端

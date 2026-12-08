@@ -153,77 +153,8 @@ use crate::types::{MinerUBatchFileEntry, MinerUBatchUploadUrlRequest, MinerULoca
 Add these tests:
 
 ```rust
-#[test]
-fn test_build_batch_upload_url_body() {
-    let req = MinerUBatchUploadUrlRequest {
-        files: vec![
-            MinerULocalFileEntry {
-                name: "paper.pdf".into(),
-                data_id: Some("paper-1".into()),
-                is_ocr: None,
-                page_ranges: None,
-            },
-            MinerULocalFileEntry {
-                name: "table.xlsx".into(),
-                data_id: None,
-                is_ocr: Some(true),
-                page_ranges: Some("1-2".into()),
-            },
-        ],
-        model_version: Some("vlm".into()),
-        enable_formula: Some(true),
-        enable_table: Some(false),
-        language: Some("en".into()),
-        callback: Some("https://example.com/callback".into()),
-        seed: Some("seed_1".into()),
-        extra_formats: Some(vec!["docx".into(), "html".into()]),
-    };
-
-    let body = build_batch_upload_url_body(&req);
-
-    let files = body["files"].as_array().unwrap();
-    assert_eq!(files.len(), 2);
-    assert_eq!(files[0]["name"], "paper.pdf");
-    assert_eq!(files[0]["data_id"], "paper-1");
-    assert!(files[0].get("is_ocr").is_none());
-    assert_eq!(files[1]["name"], "table.xlsx");
-    assert_eq!(files[1]["is_ocr"], true);
-    assert_eq!(files[1]["page_ranges"], "1-2");
-    assert_eq!(body["model_version"], "vlm");
-    assert_eq!(body["enable_formula"], true);
-    assert_eq!(body["enable_table"], false);
-    assert_eq!(body["language"], "en");
-    assert_eq!(body["callback"], "https://example.com/callback");
-    assert_eq!(body["seed"], "seed_1");
-    assert_eq!(body["extra_formats"], serde_json::json!(["docx", "html"]));
-}
-
-#[test]
-fn test_build_batch_upload_url_body_omits_unset_options() {
-    let req = MinerUBatchUploadUrlRequest {
-        files: vec![MinerULocalFileEntry {
-            name: "demo.html".into(),
-            data_id: None,
-            is_ocr: None,
-            page_ranges: None,
-        }],
-        model_version: Some("MinerU-HTML".into()),
-        enable_formula: None,
-        enable_table: None,
-        language: None,
-        callback: None,
-        seed: None,
-        extra_formats: None,
-    };
-
-    let body = build_batch_upload_url_body(&req);
-
-    assert_eq!(body["files"][0]["name"], "demo.html");
-    assert_eq!(body["model_version"], "MinerU-HTML");
-    assert!(body.get("enable_formula").is_none());
-    assert!(body.get("callback").is_none());
-    assert!(body.get("extra_formats").is_none());
-}
+[已省略 72 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：#[test]
 ```
 
 **Step 2: Run tests to verify failure**
@@ -288,50 +219,8 @@ pub async fn create_batch_upload_urls(
 Near the existing body-builder helpers, add:
 
 ```rust
-fn build_batch_upload_url_body(request: &MinerUBatchUploadUrlRequest) -> Value {
-    let files: Vec<Value> = request
-        .files
-        .iter()
-        .map(build_local_file_entry)
-        .collect();
-    let mut body = serde_json::json!({ "files": files });
-    if let Some(ref v) = request.model_version {
-        body["model_version"] = Value::String(v.clone());
-    }
-    if let Some(v) = request.enable_formula {
-        body["enable_formula"] = Value::Bool(v);
-    }
-    if let Some(v) = request.enable_table {
-        body["enable_table"] = Value::Bool(v);
-    }
-    if let Some(ref v) = request.language {
-        body["language"] = Value::String(v.clone());
-    }
-    if let Some(ref v) = request.callback {
-        body["callback"] = Value::String(v.clone());
-    }
-    if let Some(ref v) = request.seed {
-        body["seed"] = Value::String(v.clone());
-    }
-    if let Some(ref v) = request.extra_formats {
-        body["extra_formats"] = serde_json::json!(v);
-    }
-    body
-}
-
-fn build_local_file_entry(file: &MinerULocalFileEntry) -> Value {
-    let mut entry = serde_json::json!({ "name": file.name });
-    if let Some(ref v) = file.data_id {
-        entry["data_id"] = Value::String(v.clone());
-    }
-    if let Some(v) = file.is_ocr {
-        entry["is_ocr"] = Value::Bool(v);
-    }
-    if let Some(ref v) = file.page_ranges {
-        entry["page_ranges"] = Value::String(v.clone());
-    }
-    entry
-}
+[已省略 45 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：fn build_batch_upload_url_body(request: &MinerUBatchUploadUrlRequest) -> Value {
 ```
 
 **Step 4: Run tests to verify pass**
@@ -480,82 +369,8 @@ git commit -m "feat: upload mineru local files"
 Add after `mineru_create_upload_url()`:
 
 ```rust
-#[pyfunction]
-#[pyo3(signature = (files, token, model_version=None, enable_formula=None, enable_table=None, language=None, callback=None, seed=None, extra_formats=None, timeout_ms=None, proxy=None))]
-pub fn mineru_create_batch_upload_urls<'py>(
-    py: Python<'py>,
-    files: Vec<Bound<'py, PyDict>>,
-    token: String,
-    model_version: Option<String>,
-    enable_formula: Option<bool>,
-    enable_table: Option<bool>,
-    language: Option<String>,
-    callback: Option<String>,
-    seed: Option<String>,
-    extra_formats: Option<Vec<String>>,
-    timeout_ms: Option<u64>,
-    proxy: Option<String>,
-) -> PyResult<Bound<'py, PyAny>> {
-    let client = HttpClient::new(timeout_ms, None, proxy.as_deref())?;
-
-    let mut entries = Vec::with_capacity(files.len());
-    for file_dict in &files {
-        let name = file_dict
-            .get_item("name")
-            .map_err(py_err)?
-            .ok_or_else(|| GatewayError::Other("file entry missing 'name'".into()))
-            .and_then(|v| {
-                v.extract::<String>()
-                    .map_err(|e| GatewayError::Other(e.to_string()))
-            })?;
-        let data_id = file_dict
-            .get_item("data_id")
-            .map_err(py_err)?
-            .map(|v| v.extract::<String>())
-            .transpose()
-            .map_err(py_err)?;
-        let is_ocr = file_dict
-            .get_item("is_ocr")
-            .map_err(py_err)?
-            .map(|v| v.extract::<bool>())
-            .transpose()
-            .map_err(py_err)?;
-        let page_ranges = file_dict
-            .get_item("page_ranges")
-            .map_err(py_err)?
-            .map(|v| v.extract::<String>())
-            .transpose()
-            .map_err(py_err)?;
-        entries.push(crate::types::MinerULocalFileEntry {
-            name,
-            data_id,
-            is_ocr,
-            page_ranges,
-        });
-    }
-
-    let request = crate::types::MinerUBatchUploadUrlRequest {
-        files: entries,
-        model_version,
-        enable_formula,
-        enable_table,
-        language,
-        callback,
-        seed,
-        extra_formats,
-    };
-
-    pyo3_async_runtimes::tokio::future_into_py(py, async move {
-        let result = crate::mineru::create_batch_upload_urls(&client, &token, &request)
-            .await
-            .map_err(PyErr::from)?;
-        Python::attach(|py| {
-            pythonize::pythonize(py, &result)
-                .map(|obj| obj.unbind())
-                .map_err(PyErr::from)
-        })
-    })
-}
+[已省略 77 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：#[pyfunction]
 ```
 
 **Step 2: Add `mineru_upload_local_files` wrapper**
@@ -563,77 +378,8 @@ pub fn mineru_create_batch_upload_urls<'py>(
 Add before the single-file `mineru_upload_local_file()` wrapper:
 
 ```rust
-#[pyfunction]
-#[pyo3(signature = (file_paths, token, model_version=None, enable_formula=None, enable_table=None, language=None, data_ids=None, is_ocr=None, page_ranges=None, callback=None, seed=None, extra_formats=None, timeout_ms=None, proxy=None))]
-pub fn mineru_upload_local_files<'py>(
-    py: Python<'py>,
-    file_paths: Vec<String>,
-    token: String,
-    model_version: Option<String>,
-    enable_formula: Option<bool>,
-    enable_table: Option<bool>,
-    language: Option<String>,
-    data_ids: Option<Vec<String>>,
-    is_ocr: Option<bool>,
-    page_ranges: Option<String>,
-    callback: Option<String>,
-    seed: Option<String>,
-    extra_formats: Option<Vec<String>>,
-    timeout_ms: Option<u64>,
-    proxy: Option<String>,
-) -> PyResult<Bound<'py, PyAny>> {
-    let client = HttpClient::new(timeout_ms, None, proxy.as_deref())?;
-    if let Some(ref ids) = data_ids {
-        if ids.len() != file_paths.len() {
-            return Err(PyErr::from(GatewayError::Other(format!(
-                "data_ids length {} does not match file_paths length {}",
-                ids.len(),
-                file_paths.len()
-            ))));
-        }
-    }
-
-    let entries = file_paths
-        .iter()
-        .enumerate()
-        .map(|(idx, path)| {
-            let name = std::path::Path::new(path)
-                .file_name()
-                .and_then(|value| value.to_str())
-                .ok_or_else(|| GatewayError::Other(format!("local file path has no valid filename: {path}")))?
-                .to_owned();
-            let data_id = data_ids.as_ref().map(|ids| ids[idx].clone());
-            Ok(crate::types::MinerULocalFileEntry {
-                name,
-                data_id,
-                is_ocr,
-                page_ranges: page_ranges.clone(),
-            })
-        })
-        .collect::<Result<Vec<_>, GatewayError>>()?;
-
-    let request = crate::types::MinerUBatchUploadUrlRequest {
-        files: entries,
-        model_version,
-        enable_formula,
-        enable_table,
-        language,
-        callback,
-        seed,
-        extra_formats,
-    };
-
-    pyo3_async_runtimes::tokio::future_into_py(py, async move {
-        let result = crate::mineru::upload_local_files(&client, &token, &request, &file_paths)
-            .await
-            .map_err(PyErr::from)?;
-        Python::attach(|py| {
-            pythonize::pythonize(py, &result)
-                .map(|obj| obj.unbind())
-                .map_err(PyErr::from)
-        })
-    })
-}
+[已省略 72 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：#[pyfunction]
 ```
 
 **Step 3: Format and compile**
@@ -754,36 +500,8 @@ git commit -m "feat: export mineru local upload facade"
 Add these signatures under `### MinerU Document Parsing`:
 
 ```python
-async def mineru_create_batch_upload_urls(
-    files: list[dict],                     # each: {"name": str, "data_id"?, "is_ocr"?, "page_ranges"?}
-    token: str,
-    model_version: str | None = None,
-    enable_formula: bool | None = None,
-    enable_table: bool | None = None,
-    language: str | None = None,
-    callback: str | None = None,
-    seed: str | None = None,               # required by MinerU when callback is set
-    extra_formats: list[str] | None = None, # MinerU supports: "docx", "html", "latex"
-    timeout_ms: int | None = None,
-    proxy: str | None = None,
-) -> dict
-
-async def mineru_upload_local_files(
-    file_paths: list[str],
-    token: str,
-    model_version: str | None = None,
-    enable_formula: bool | None = None,
-    enable_table: bool | None = None,
-    language: str | None = None,
-    data_ids: list[str] | None = None,     # must match file_paths length when provided
-    is_ocr: bool | None = None,
-    page_ranges: str | None = None,
-    callback: str | None = None,
-    seed: str | None = None,
-    extra_formats: list[str] | None = None,
-    timeout_ms: int | None = None,
-    proxy: str | None = None,
-) -> dict
+[已省略 31 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：async def mineru_create_batch_upload_urls(
 ```
 
 Add usage example:

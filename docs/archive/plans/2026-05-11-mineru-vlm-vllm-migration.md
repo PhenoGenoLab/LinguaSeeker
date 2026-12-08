@@ -143,58 +143,8 @@ git commit -m "feat(model-server): add VLM and vllm config fields"
 **Step 1: Write test for VLM schemas**
 
 ```python
-# backend/services/model-server/tests/test_vlm_schemas.py
-from app.models import (
-    VLMExtractRequest,
-    VLMExtractResponse,
-    VLMPageContent,
-    VLMDocumentMetadata,
-)
-
-
-def test_vlm_extract_request_text_only():
-    req = VLMExtractRequest(
-        model="opendatalab/MinerU2.5-Pro-2604-1.2B",
-        messages=[{"role": "user", "content": "Extract this document."}],
-    )
-    assert req.model == "opendatalab/MinerU2.5-Pro-2604-1.2B"
-
-
-def test_vlm_extract_request_with_image():
-    req = VLMExtractRequest(
-        model="opendatalab/MinerU2.5-Pro-2604-1.2B",
-        messages=[
-            {"role": "user", "content": [
-                {"type": "text", "text": "Extract this document."},
-                {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBOR..."}},
-            ]},
-        ],
-    )
-    content = req.messages[0]["content"]
-    assert isinstance(content, list)
-    assert content[1]["type"] == "image_url"
-
-
-def test_vlm_page_content():
-    page = VLMPageContent(
-        page_number=1,
-        markdown="# Title\n\nContent here.",
-        figures=[],
-        tables=[],
-    )
-    assert page.page_number == 1
-
-
-def test_vlm_extract_response():
-    resp = VLMExtractResponse(
-        id="vlm-abc123",
-        model="opendatalab/MinerU2.5-Pro-2604-1.2B",
-        metadata=VLMDocumentMetadata(total_pages=1),
-        pages=[VLMPageContent(page_number=1, markdown="test")],
-        full_markdown="test",
-        choices=[],
-    )
-    assert resp.object == "vlm.extraction"
+[已省略 53 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/services/model-server/tests/test_vlm_schemas.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -210,72 +160,8 @@ Expected: FAIL — cannot import VLMExtractRequest.
 在 `backend/services/model-server/app/models/schemas.py` 末尾追加：
 
 ```python
-# ── VLM / MinerU Extraction ─────────────────────────────────────────────
-
-
-class VLMDocumentMetadata(BaseModel):
-    """Document-level metadata from VLM extraction."""
-
-    total_pages: int = 1
-    title: str | None = None
-    authors: list[str] = Field(default_factory=list)
-    abstract_text: str | None = None
-
-
-class VLMFigurePosition(BaseModel):
-    """Position of a figure within the document."""
-
-    page: int = Field(ge=1)
-    index: int = Field(ge=1)
-    caption: str | None = None
-
-
-class VLMTableStructure(BaseModel):
-    """Structured table data extracted by VLM."""
-
-    page: int = Field(ge=1)
-    index: int = Field(ge=1)
-    headers: list[str] = Field(default_factory=list)
-    rows: list[list[str]] = Field(default_factory=list)
-
-
-class VLMPageContent(BaseModel):
-    """Content of a single page extracted by VLM."""
-
-    page_number: int = Field(ge=1)
-    markdown: str
-    figures: list[VLMFigurePosition] = Field(default_factory=list)
-    tables: list[VLMTableStructure] = Field(default_factory=list)
-
-
-class VLMExtractRequest(BaseModel):
-    """OpenAI-compatible multimodal chat request for VLM extraction."""
-
-    model: str = ""
-    messages: list[dict]  # OpenAI multimodal message format
-    max_tokens: int = 4096
-    temperature: float = 0.0
-
-
-class VLMUsage(BaseModel):
-    """Token usage for VLM extraction."""
-
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    total_tokens: int = 0
-
-
-class VLMExtractResponse(BaseModel):
-    """Structured extraction response from VLM."""
-
-    id: str = ""
-    object: str = "vlm.extraction"
-    model: str
-    metadata: VLMDocumentMetadata = Field(default_factory=VLMDocumentMetadata)
-    pages: list[VLMPageContent] = Field(default_factory=list)
-    full_markdown: str = ""
-    choices: list[dict] = Field(default_factory=list)
-    usage: VLMUsage = Field(default_factory=VLMUsage)
+[已省略 67 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# ── VLM / MinerU Extraction ─────────────────────────────────────────────
 ```
 
 **Step 4: Update models/__init__.py**
@@ -355,41 +241,8 @@ git commit -m "feat(model-server): add VLM to ModelType enum"
 **Step 1: Write test for vllm-based embedding**
 
 ```python
-# backend/services/model-server/tests/test_embedding_vllm.py
-from unittest.mock import MagicMock, patch
-
-
-def test_embedding_service_load_vllm():
-    """Verify EmbeddingService._load() creates vllm.LLM with correct params."""
-    with patch("app.domain.embedding._require_cuda", return_value="cuda"):
-        from app.domain.embedding import EmbeddingService
-        svc = EmbeddingService(
-            model_id="Qwen/Qwen3-Embedding-0.6B",
-            gpu_memory_utilization=0.5,
-        )
-        assert svc.model_id == "Qwen/Qwen3-Embedding-0.6B"
-        assert svc.ready is False
-
-
-def test_embedding_service_infer():
-    """Verify infer() calls vllm embed and returns tensors."""
-    import numpy as np
-
-    mock_output = MagicMock()
-    mock_output.outputs.embedding = [0.1, 0.2, 0.3]
-
-    with patch("app.domain.embedding._require_cuda", return_value="cuda"):
-        with patch("app.domain.embedding.vllm.LLM") as mock_llm_cls:
-            mock_llm = MagicMock()
-            mock_llm.embed.return_value = [mock_output]
-            mock_llm_cls.return_value = mock_llm
-
-            from app.domain.embedding import EmbeddingService
-            svc = EmbeddingService(model_id="Qwen/Qwen3-Embedding-0.6B")
-            result = svc.infer(["hello world"])
-
-            mock_llm.embed.assert_called_once_with(["hello world"])
-            assert result.shape == (1, 3)
+[已省略 36 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/services/model-server/tests/test_embedding_vllm.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -423,46 +276,8 @@ class BaseModelService(ABC):
 将 `backend/services/model-server/app/domain/embedding.py` 整体重写：
 
 ```python
-"""Embedding inference service via vllm."""
-
-from __future__ import annotations
-
-import numpy as np
-import vllm
-
-from app.domain.base import BaseModelService
-from app.utils.logger import get_logger
-
-logger = get_logger()
-
-
-class EmbeddingService(BaseModelService):
-    """Qwen3-Embedding-0.6B via vllm engine."""
-
-    def __init__(
-        self,
-        model_id: str = "Qwen/Qwen3-Embedding-0.6B",
-        gpu_memory_utilization: float = 0.9,
-    ) -> None:
-        super().__init__(model_id, gpu_memory_utilization)
-
-    def _load(self) -> None:
-        logger.info("Loading embedding model via vllm: {id}", id=self._model_id)
-        self._model = vllm.LLM(
-            model=self._model_id,
-            task="embed",
-            gpu_memory_utilization=self._gpu_memory_utilization,
-            trust_remote_code=True,
-        )
-
-    def infer(self, texts: list[str], normalize: bool = True) -> np.ndarray:
-        self.ensure_loaded()
-        outputs = self._model.embed(texts)
-        embeddings = np.array([o.outputs.embedding for o in outputs])
-        if normalize:
-            norms = np.linalg.norm(embeddings, axis=1, keepdims=True)
-            embeddings = embeddings / norms
-        return embeddings
+[已省略 41 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Embedding inference service via vllm."""
 ```
 
 **Step 5: Run test to verify it passes**
@@ -527,43 +342,8 @@ Expected: FAIL — RerankService doesn't use vllm.
 将 `backend/services/model-server/app/domain/rerank.py` 整体重写：
 
 ```python
-"""Rerank inference service via vllm."""
-
-from __future__ import annotations
-
-import numpy as np
-import vllm
-
-from app.domain.base import BaseModelService
-from app.utils.logger import get_logger
-
-logger = get_logger()
-
-
-class RerankService(BaseModelService):
-    """BAAI/bge-reranker-v2-m3 via vllm engine."""
-
-    def __init__(
-        self,
-        model_id: str = "BAAI/bge-reranker-v2-m3",
-        gpu_memory_utilization: float = 0.9,
-    ) -> None:
-        super().__init__(model_id, gpu_memory_utilization)
-
-    def _load(self) -> None:
-        logger.info("Loading rerank model via vllm: {id}", id=self._model_id)
-        self._model = vllm.LLM(
-            model=self._model_id,
-            task="score",
-            gpu_memory_utilization=self._gpu_memory_utilization,
-            trust_remote_code=True,
-        )
-
-    def infer(self, query: str, documents: list[str]) -> np.ndarray:
-        self.ensure_loaded()
-        pairs = [[query, doc] for doc in documents]
-        outputs = self._model.score(pairs)
-        return np.array([o.outputs.score for o in outputs])
+[已省略 38 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Rerank inference service via vllm."""
 ```
 
 **Step 4: Run test to verify it passes**
@@ -591,66 +371,8 @@ git commit -m "refactor(model-server): migrate RerankService from sentence-trans
 **Step 1: Write test for VLM service**
 
 ```python
-# backend/services/model-server/tests/test_vlm_service.py
-from unittest.mock import MagicMock, patch, PropertyMock
-
-import pytest
-from PIL import Image
-
-
-def _make_mock_vlm_service():
-    """Helper to create a VLMService with mocked vllm."""
-    with patch("app.domain.llm._require_cuda", return_value="cuda"):
-        with patch("app.domain.llm.vllm.LLM") as mock_llm_cls:
-            mock_llm = MagicMock()
-            mock_llm_cls.return_value = mock_llm
-
-            with patch("app.domain.llm.MinerUClient") as mock_client_cls:
-                mock_client = MagicMock()
-                mock_client_cls.return_value = mock_client
-
-                from app.domain.llm import LLMService
-                svc = LLMService(
-                    model_id="opendatalab/MinerU2.5-Pro-2604-1.2B",
-                    gpu_memory_utilization=0.5,
-                    image_analysis=False,
-                )
-                return svc, mock_llm, mock_client
-
-
-def test_vlm_service_init():
-    svc, _, _ = _make_mock_vlm_service()
-    assert svc.model_id == "opendatalab/MinerU2.5-Pro-2604-1.2B"
-    assert svc.ready is False
-
-
-def test_vlm_service_load():
-    svc, mock_llm, mock_client = _make_mock_vlm_service()
-    svc.ensure_loaded()
-
-    assert svc.ready is True
-    # Verify vllm.LLM created with correct params
-    from app.domain.llm import vllm as vllm_mod
-    # Verify MinerUClient created
-    mock_client.__class__.assert_called_once
-
-
-def test_vlm_service_infer_returns_pages():
-    """Verify infer() returns structured page data."""
-    svc, _, mock_client = _make_mock_vlm_service()
-
-    mock_client.two_step_extract.return_value = (
-        "# Title\n\nContent",
-        [{"page_number": 1, "markdown": "# Title\n\nContent", "figures": [], "tables": []}],
-    )
-
-    svc.ensure_loaded()
-    img = Image.new("RGB", (100, 100))
-    result = svc.infer(image=img)
-
-    mock_client.two_step_extract.assert_called_once()
-    assert "full_markdown" in result
-    assert "pages" in result
+[已省略 61 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/services/model-server/tests/test_vlm_service.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -666,85 +388,8 @@ Expected: FAIL — LLMService doesn't support vllm or MinerUClient.
 将 `backend/services/model-server/app/domain/llm.py` 整体重写：
 
 ```python
-"""MinerU VLM inference service via vllm + MinerUClient."""
-
-from __future__ import annotations
-
-import uuid
-from typing import Any
-
-import vllm
-from mineru_vl_utils import MinerUClient, MinerULogitsProcessor
-from PIL import Image
-
-from app.domain.base import BaseModelService
-from app.utils.logger import get_logger
-
-logger = get_logger()
-
-
-class LLMService(BaseModelService):
-    """MinerU2.5-Pro VLM via vllm engine + MinerUClient.
-
-    Provides document extraction from images using MinerU's two-step process:
-    1. Structure detection (layout, tables, figures)
-    2. Content extraction (markdown, structured data)
-    """
-
-    def __init__(
-        self,
-        model_id: str = "opendatalab/MinerU2.5-Pro-2604-1.2B",
-        gpu_memory_utilization: float = 0.9,
-        image_analysis: bool = False,
-    ) -> None:
-        super().__init__(model_id, gpu_memory_utilization)
-        self._image_analysis = image_analysis
-        self._client: MinerUClient | None = None
-
-    def _load(self) -> None:
-        logger.info("Loading VLM model via vllm: {id}", id=self._model_id)
-        self._model = vllm.LLM(
-            model=self._model_id,
-            gpu_memory_utilization=self._gpu_memory_utilization,
-            logits_processors=[MinerULogitsProcessor],
-            trust_remote_code=True,
-        )
-        self._client = MinerUClient(
-            backend="vllm-engine",
-            vllm_llm=self._model,
-            image_analysis=self._image_analysis,
-        )
-        logger.info("MinerUClient initialized (image_analysis={flag})", flag=self._image_analysis)
-
-    def infer(self, image: Image.Image, **kwargs: Any) -> dict[str, Any]:
-        """Extract structured content from an image.
-
-        Args:
-            image: PIL Image to extract from.
-
-        Returns:
-            Dict with 'full_markdown', 'pages', and 'metadata' keys.
-        """
-        self.ensure_loaded()
-        assert self._client is not None
-
-        logger.info("Running MinerU two_step_extract")
-        result = self._client.two_step_extract(image)
-
-        # MinerU returns (full_markdown, pages_data)
-        if isinstance(result, tuple) and len(result) == 2:
-            full_markdown, pages_data = result
-        else:
-            # Handle case where result is a single object
-            full_markdown = str(result)
-            pages_data = []
-
-        return {
-            "id": f"vlm-{uuid.uuid4().hex[:12]}",
-            "full_markdown": full_markdown,
-            "pages": pages_data,
-            "metadata": {"total_pages": len(pages_data) if pages_data else 1},
-        }
+[已省略 80 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""MinerU VLM inference service via vllm + MinerUClient."""
 ```
 
 **Step 4: Run test to verify it passes**
@@ -773,76 +418,8 @@ git commit -m "feat(model-server): implement MinerU VLM service with vllm + Mine
 **Step 1: Write test for VLM API endpoint**
 
 ```python
-# backend/services/model-server/tests/test_vlm_api.py
-import base64
-from unittest.mock import MagicMock, patch
-
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
-
-def _make_test_client():
-    """Create a test client with VLM route wired up."""
-    with patch("app.domain.llm._require_cuda", return_value="cuda"):
-        with patch("app.domain.llm.vllm.LLM"):
-            with patch("app.domain.llm.MinerUClient"):
-                from app.domain.llm import LLMService
-                from app.api import vlm
-
-                svc = LLMService(model_id="test-model")
-                svc._ready = True  # Skip actual loading
-                svc._client = MagicMock()
-                svc._client.two_step_extract.return_value = (
-                    "# Test\n\nContent",
-                    [{"page_number": 1, "markdown": "# Test\n\nContent", "figures": [], "tables": []}],
-                )
-                vlm.bind(svc)
-
-                app = FastAPI()
-                app.include_router(vlm.router)
-                return TestClient(app), svc
-
-
-def test_vlm_extract_text_only():
-    client, _ = _make_test_client()
-    resp = client.post("/v1/chat/completions", json={
-        "model": "opendatalab/MinerU2.5-Pro-2604-1.2B",
-        "messages": [{"role": "user", "content": "Extract this document."}],
-    })
-    assert resp.status_code == 200
-    data = resp.json()
-    assert "pages" in data
-    assert "full_markdown" in data
-
-
-def test_vlm_extract_with_image():
-    client, svc = _make_test_client()
-    img_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100).decode()
-    resp = client.post("/v1/chat/completions", json={
-        "model": "opendatalab/MinerU2.5-Pro-2604-1.2B",
-        "messages": [{"role": "user", "content": [
-            {"type": "text", "text": "Extract."},
-            {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_b64}"}},
-        ]}],
-    })
-    assert resp.status_code == 200
-    svc._client.two_step_extract.assert_called_once()
-
-
-def test_vlm_not_available():
-    """Test 503 when VLM service not configured."""
-    from app.api import vlm as vlm_mod
-    vlm_mod._service = None
-
-    app = FastAPI()
-    app.include_router(vlm_mod.router)
-    client = TestClient(app)
-
-    resp = client.post("/v1/chat/completions", json={
-        "model": "test",
-        "messages": [{"role": "user", "content": "test"}],
-    })
-    assert resp.status_code == 503
+[已省略 71 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/services/model-server/tests/test_vlm_api.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -858,110 +435,8 @@ Expected: FAIL — `app.api.vlm` module doesn't exist.
 创建 `backend/services/model-server/app/api/vlm.py`：
 
 ```python
-"""VLM / MinerU extraction API route — OpenAI-compatible multimodal endpoint."""
-
-from __future__ import annotations
-
-import base64
-import io
-import re
-from typing import TYPE_CHECKING
-
-from fastapi import APIRouter, HTTPException
-from PIL import Image
-
-from app.models import (
-    VLMExtractRequest,
-    VLMExtractResponse,
-    VLMPageContent,
-    VLMDocumentMetadata,
-    VLMUsage,
-)
-from app.utils.logger import get_logger
-
-if TYPE_CHECKING:
-    from app.domain.llm import LLMService
-
-logger = get_logger()
-router = APIRouter(tags=["vlm"])
-
-_service: LLMService | None = None
-
-
-def bind(service: LLMService) -> None:
-    global _service
-    _service = service
-
-
-def _extract_images_from_messages(messages: list[dict]) -> list[Image.Image]:
-    """Extract PIL Images from OpenAI multimodal message format."""
-    images = []
-    for msg in messages:
-        content = msg.get("content", "")
-        if not isinstance(content, list):
-            continue
-        for part in content:
-            if part.get("type") != "image_url":
-                continue
-            url = part["image_url"]["url"]
-            if url.startswith("data:"):
-                # data:image/png;base64,<data>
-                match = re.match(r"data:image/\w+;base64,(.+)", url)
-                if match:
-                    img_bytes = base64.b64decode(match.group(1))
-                    images.append(Image.open(io.BytesIO(img_bytes)))
-            else:
-                raise HTTPException(status_code=400, detail="Only base64 data URIs are supported for image input.")
-    return images
-
-
-def _build_pages(pages_data: list[dict]) -> list[VLMPageContent]:
-    """Convert raw page dicts to VLMPageContent list."""
-    pages = []
-    for i, page in enumerate(pages_data, start=1):
-        page_number = page.get("page_number", i)
-        pages.append(VLMPageContent(
-            page_number=page_number,
-            markdown=page.get("markdown", ""),
-            figures=page.get("figures", []),
-            tables=page.get("tables", []),
-        ))
-    return pages
-
-
-@router.post("/v1/chat/completions", response_model=VLMExtractResponse)
-def chat_completions(req: VLMExtractRequest):
-    """OpenAI-compatible multimodal extraction endpoint.
-
-    Accepts text and/or image inputs in OpenAI chat format.
-    Returns structured extraction results as ParseResult-style JSON.
-    """
-    if _service is None or not _service.ready:
-        raise HTTPException(status_code=503, detail="VLM service not available. Configure VLM_MODEL_ID to enable.")
-
-    images = _extract_images_from_messages(req.messages)
-    if not images:
-        raise HTTPException(status_code=400, detail="No image found in messages. Provide an image via image_url content part.")
-
-    # Use first image for extraction
-    result = _service.infer(image=images[0])
-
-    metadata = result.get("metadata", {})
-    pages_data = result.get("pages", [])
-
-    return VLMExtractResponse(
-        id=result.get("id", ""),
-        model=req.model or _service.model_id,
-        metadata=VLMDocumentMetadata(
-            total_pages=metadata.get("total_pages", len(pages_data)),
-            title=metadata.get("title"),
-            authors=metadata.get("authors", []),
-            abstract_text=metadata.get("abstract_text"),
-        ),
-        pages=_build_pages(pages_data),
-        full_markdown=result.get("full_markdown", ""),
-        usage=VLMUsage(),
-    )
+[已省略 105 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""VLM / MinerU extraction API route — OpenAI-compatible multimodal endpoint."""
 ```
 
 **Step 4: Run test to verify it passes**

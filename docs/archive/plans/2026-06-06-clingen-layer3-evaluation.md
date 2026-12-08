@@ -43,37 +43,8 @@ ClinGen CSV (3,592 条评审)
 每条 ClinGen 评审对应一个 `expected.json`:
 
 ```json
-{
-  "clingen_id": "CGGV:assertion_xxx",
-  "gene_symbol": "AARS1",
-  "hgnc_id": "HGNC:20",
-  "disease_label": "Charcot-Marie-Tooth disease axonal type 2N",
-  "mondo_id": "MONDO:0013212",
-  "moi": "AD",
-  "classification": "Definitive",
-  "gcep": "Charcot-Marie-Tooth Disease Gene Curation Expert Panel",
-
-  "expected_evidence": [
-    {"field_id": "A.gene_symbol", "value": "AARS1"},
-    {"field_id": "B.disease_diagnosis", "value": "Charcot-Marie-Tooth"},
-    {"field_id": "A.gene_disease_relationship", "value": "causative"},
-    {"field_id": "B.diagnosis_sufficiency", "value": "definitive"}
-  ],
-
-  "expected_entities": {
-    "gene": {"text": "AARS1", "hgnc_id": "HGNC:20"},
-    "disease": {"text": "Charcot-Marie-Tooth disease", "mondo_id": "MONDO:0013212"}
-  },
-
-  "expected_standardization": {
-    "gene": "HGNC:20",
-    "disease": "MONDO:0013212"
-  },
-
-  "source_pmid": null,
-  "source_pmc": null,
-  "notes": "To be filled after literature lookup"
-}
+[已省略 32 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：{
 ```
 
 ### 1.3 文献获取

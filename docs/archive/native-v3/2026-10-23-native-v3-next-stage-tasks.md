@@ -5,7 +5,7 @@
 **Updated:** 2026-10-31
 **PR:** not created
 
-[发布快照与剩余工作盘点](../archive/papers/2026-10-23-native-v3-task-release-05/README.md) · [工作包状态](../planned/2026-09-25-native-evidence-experiments/work-packages.csv) · [前期活动计划](2026-10-15-native-v3-bio-and-test-readiness.md)
+[发布快照与剩余工作盘点](../archive/papers/2026-10-23-native-v3-task-release-05/README.md) · [工作包状态](../research-2026-11/2026-09-25-native-evidence-experiments/work-packages.csv) · [前期活动计划](2026-10-15-native-v3-bio-and-test-readiness.md)
 
 ## 2026-10-31 发布11：omp实现与独立验收分工（当前）
 

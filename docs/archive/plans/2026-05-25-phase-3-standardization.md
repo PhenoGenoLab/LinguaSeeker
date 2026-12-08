@@ -106,74 +106,8 @@ Expected: FAIL because the terminology models do not exist.
 Add to `backend/src/dao/models.py`:
 
 ```python
-class TerminologyEntry(Base, TimestampMixin):
-    """Unified reference entity imported from terminology databases."""
-
-    __tablename__ = "terminology_entries"
-    __table_args__ = (
-        UniqueConstraint("source_db", "external_id", name="uq_terminology_entries_source_external_id"),
-        Index("ix_terminology_entries_entity_type_normalized_name", "entity_type", "normalized_name"),
-        Index("ix_terminology_entries_source_db", "source_db"),
-    )
-
-    entry_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    source_db: Mapped[str] = mapped_column(String(64), nullable=False)
-    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
-    display_name: Mapped[str] = mapped_column(Text, nullable=False)
-    normalized_name: Mapped[str] = mapped_column(Text, nullable=False)
-    aliases: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
-    raw_payload: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False, default=dict)
-    version: Mapped[str] = mapped_column(String(128), nullable=False)
-
-
-class TerminologyAlias(Base, TimestampMixin):
-    """Indexed lookup alias for terminology matching."""
-
-    __tablename__ = "terminology_aliases"
-    __table_args__ = (
-        UniqueConstraint("entry_id", "normalized_alias", "alias_type", name="uq_terminology_aliases_entry_alias_type"),
-        Index("ix_terminology_aliases_lookup", "entity_type", "normalized_alias"),
-        Index("ix_terminology_aliases_entry_id", "entry_id"),
-    )
-
-    alias_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    entry_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("terminology_entries.entry_id"),
-        nullable=False,
-    )
-    entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    alias_text: Mapped[str] = mapped_column(Text, nullable=False)
-    normalized_alias: Mapped[str] = mapped_column(Text, nullable=False)
-    alias_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    source_db: Mapped[str] = mapped_column(String(64), nullable=False)
-
-
-class TerminologyRelationship(Base, TimestampMixin):
-    """Structured relationship between terminology entries or scalar assertions."""
-
-    __tablename__ = "terminology_relationships"
-    __table_args__ = (
-        Index("ix_terminology_relationships_subject_type", "subject_entry_id", "relationship_type"),
-        Index("ix_terminology_relationships_object_type", "object_entry_id", "relationship_type"),
-    )
-
-    relationship_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    subject_entry_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("terminology_entries.entry_id"),
-        nullable=False,
-    )
-    object_entry_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("terminology_entries.entry_id"),
-        nullable=True,
-    )
-    relationship_type: Mapped[str] = mapped_column(String(96), nullable=False)
-    source_db: Mapped[str] = mapped_column(String(64), nullable=False)
-    evidence_level: Mapped[str | None] = mapped_column(String(96), nullable=True)
-    raw_payload: Mapped[dict[str, object]] = mapped_column(JSONB, nullable=False, default=dict)
+[已省略 69 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class TerminologyEntry(Base, TimestampMixin):
 ```
 
 **Step 4: Run test to verify it passes**
@@ -207,34 +141,8 @@ git commit -m "feat(standardization): add terminology reference models"
 Add tests that load the new revision and capture terminology table columns:
 
 ```python
-def _load_terminology_revision_module():
-    import importlib.util
-
-    revision_paths = list(VERSIONS_DIR.glob("*add_terminology_reference_tables.py"))
-    assert len(revision_paths) == 1
-    spec = importlib.util.spec_from_file_location("add_terminology_reference_tables", revision_paths[0])
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_terminology_migration_relationship_object_nullable(monkeypatch) -> None:
-    module = _load_terminology_revision_module()
-    captured: list[object] = []
-
-    def fake_create_table(name: str, *items, **_kwargs) -> None:
-        if name == "terminology_relationships":
-            captured.extend(items)
-
-    monkeypatch.setattr(module.op, "create_table", fake_create_table)
-    monkeypatch.setattr(module.op, "create_index", lambda *args, **kwargs: None)
-    monkeypatch.setattr(module.op, "f", lambda name: name)
-    module.upgrade()
-
-    columns = {item.name: item for item in captured if isinstance(item, sa.Column)}
-    assert columns["object_entry_id"].nullable is True
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _load_terminology_revision_module():
 ```
 
 **Step 2: Run test to verify it fails**
@@ -253,95 +161,8 @@ Expected: FAIL because the revision file does not exist.
 Create a revision with:
 
 ```python
-"""add terminology reference tables
-
-Revision ID: add_terminology_20260525
-Revises: 4a82b5793055
-Create Date: 2026-05-25
-"""
-from typing import Sequence, Union
-
-from alembic import op
-import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
-
-revision: str = "add_terminology_20260525"
-down_revision: Union[str, None] = "4a82b5793055"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
-
-
-def upgrade() -> None:
-    op.create_table(
-        "terminology_entries",
-        sa.Column("entry_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("entity_type", sa.String(64), nullable=False),
-        sa.Column("source_db", sa.String(64), nullable=False),
-        sa.Column("external_id", sa.String(255), nullable=False),
-        sa.Column("display_name", sa.Text(), nullable=False),
-        sa.Column("normalized_name", sa.Text(), nullable=False),
-        sa.Column("aliases", postgresql.JSONB(), nullable=False, server_default=sa.text("'[]'::jsonb")),
-        sa.Column("raw_payload", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
-        sa.Column("version", sa.String(128), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.PrimaryKeyConstraint("entry_id", name=op.f("pk_terminology_entries")),
-        sa.UniqueConstraint("source_db", "external_id", name=op.f("uq_terminology_entries_source_external_id")),
-    )
-    op.create_index(
-        "ix_terminology_entries_entity_type_normalized_name",
-        "terminology_entries",
-        ["entity_type", "normalized_name"],
-    )
-    op.create_index("ix_terminology_entries_source_db", "terminology_entries", ["source_db"])
-
-    op.create_table(
-        "terminology_aliases",
-        sa.Column("alias_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("entry_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("entity_type", sa.String(64), nullable=False),
-        sa.Column("alias_text", sa.Text(), nullable=False),
-        sa.Column("normalized_alias", sa.Text(), nullable=False),
-        sa.Column("alias_type", sa.String(64), nullable=False),
-        sa.Column("source_db", sa.String(64), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.PrimaryKeyConstraint("alias_id", name=op.f("pk_terminology_aliases")),
-        sa.ForeignKeyConstraint(["entry_id"], ["terminology_entries.entry_id"], name=op.f("fk_terminology_aliases_entry_id")),
-        sa.UniqueConstraint("entry_id", "normalized_alias", "alias_type", name=op.f("uq_terminology_aliases_entry_alias_type")),
-    )
-    op.create_index("ix_terminology_aliases_lookup", "terminology_aliases", ["entity_type", "normalized_alias"])
-    op.create_index("ix_terminology_aliases_entry_id", "terminology_aliases", ["entry_id"])
-
-    op.create_table(
-        "terminology_relationships",
-        sa.Column("relationship_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("subject_entry_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("object_entry_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("relationship_type", sa.String(96), nullable=False),
-        sa.Column("source_db", sa.String(64), nullable=False),
-        sa.Column("evidence_level", sa.String(96), nullable=True),
-        sa.Column("raw_payload", postgresql.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.PrimaryKeyConstraint("relationship_id", name=op.f("pk_terminology_relationships")),
-        sa.ForeignKeyConstraint(["subject_entry_id"], ["terminology_entries.entry_id"], name=op.f("fk_terminology_relationships_subject_entry_id")),
-        sa.ForeignKeyConstraint(["object_entry_id"], ["terminology_entries.entry_id"], name=op.f("fk_terminology_relationships_object_entry_id")),
-    )
-    op.create_index("ix_terminology_relationships_subject_type", "terminology_relationships", ["subject_entry_id", "relationship_type"])
-    op.create_index("ix_terminology_relationships_object_type", "terminology_relationships", ["object_entry_id", "relationship_type"])
-
-
-def downgrade() -> None:
-    op.drop_index("ix_terminology_relationships_object_type", table_name="terminology_relationships")
-    op.drop_index("ix_terminology_relationships_subject_type", table_name="terminology_relationships")
-    op.drop_table("terminology_relationships")
-    op.drop_index("ix_terminology_aliases_entry_id", table_name="terminology_aliases")
-    op.drop_index("ix_terminology_aliases_lookup", table_name="terminology_aliases")
-    op.drop_table("terminology_aliases")
-    op.drop_index("ix_terminology_entries_source_db", table_name="terminology_entries")
-    op.drop_index("ix_terminology_entries_entity_type_normalized_name", table_name="terminology_entries")
-    op.drop_table("terminology_entries")
+[已省略 90 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""add terminology reference tables
 ```
 
 **Step 4: Run test to verify it passes**
@@ -379,31 +200,8 @@ git commit -m "feat(standardization): add terminology reference migration"
 Create `test_contracts.py`:
 
 ```python
-from src.core.standardize_entities_and_align_knowledge.contracts import (
-    BindingRole,
-    EntityType,
-    MatchStatus,
-    StandardizationCandidate,
-)
-
-
-def test_candidate_contract_requires_typed_entity_and_role() -> None:
-    candidate = StandardizationCandidate(
-        candidate_id="chain-1:gene",
-        entity_type=EntityType.GENE,
-        role=BindingRole.SUBJECT,
-        raw_text="BRCA1",
-        chain_id="chain-1",
-        track="original",
-    )
-
-    assert candidate.entity_type == EntityType.GENE
-    assert candidate.role == BindingRole.SUBJECT
-    assert candidate.raw_text == "BRCA1"
-
-
-def test_match_status_includes_ambiguous() -> None:
-    assert MatchStatus.AMBIGUOUS.value == "ambiguous"
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.standardize_entities_and_align_knowledge.contracts import (
 ```
 
 Create `test_normalizers.py`:
@@ -448,115 +246,15 @@ Expected: FAIL because the package does not exist.
 Add to `contracts.py`:
 
 ```python
-from __future__ import annotations
-
-from dataclasses import dataclass, field
-from enum import Enum
-from typing import Any
-
-
-class EntityType(str, Enum):
-    GENE = "gene"
-    DISEASE = "disease"
-    PHENOTYPE = "phenotype"
-    VARIANT = "variant"
-
-
-class BindingRole(str, Enum):
-    SUBJECT = "subject"
-    TARGET = "target"
-    CONTEXT = "context"
-    MENTION = "mention"
-
-
-class MatchStatus(str, Enum):
-    STANDARDIZED = "standardized"
-    UNMAPPED = "unmapped"
-    AMBIGUOUS = "ambiguous"
-
-
-class CanonicalStatusRank(str, Enum):
-    FOUND = "found"
-    SOURCE_INVALID = "source_invalid"
-    OCR_GAP = "ocr_gap"
-    TABLE_UNGROUNDED = "table_ungrounded"
-    NOT_FOUND = "not_found"
-
-
-@dataclass(frozen=True)
-class StandardizationCandidate:
-    candidate_id: str
-    entity_type: EntityType
-    role: BindingRole
-    raw_text: str
-    chain_id: str
-    track: str
-    field_id: str = ""
-    context: str = ""
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class TerminologyCandidate:
-    entry_id: str
-    entity_type: EntityType
-    source_db: str
-    external_id: str
-    display_name: str
-    normalized_alias: str
-    alias_type: str
-    raw_payload: dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class EntityMatch:
-    candidate: StandardizationCandidate
-    status: MatchStatus
-    external_id: str | None
-    display_name: str
-    terminology_candidates: tuple[TerminologyCandidate, ...] = ()
-    rationale: str = ""
-
-
-@dataclass(frozen=True)
-class StandardizationInput:
-    document_id: str
-    source_document_id: str
-    processing_run_id: str
-    candidates: tuple[StandardizationCandidate, ...]
-    evidence_items: tuple[Any, ...]
-    track_payloads: dict[str, Any] = field(default_factory=dict)
+[已省略 79 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from __future__ import annotations
 ```
 
 Add to `normalizers.py`:
 
 ```python
-from __future__ import annotations
-
-import hashlib
-import re
-import unicodedata
-
-_SPACE_RE = re.compile(r"\s+")
-
-
-def normalize_lookup_text(value: str) -> str:
-    text = unicodedata.normalize("NFKC", value or "")
-    text = _SPACE_RE.sub(" ", text.strip())
-    return text.casefold()
-
-
-def normalize_gene_symbol(value: str) -> str:
-    return normalize_lookup_text(value).upper()
-
-
-def normalize_variant_text(value: str) -> str:
-    return _SPACE_RE.sub("", unicodedata.normalize("NFKC", value or "").strip())
-
-
-def make_entity_scope_hash(bindings: list[tuple[str, str]]) -> str:
-    stable = "|".join(f"{role}:{identity}" for role, identity in sorted(bindings))
-    return hashlib.sha256(stable.encode("utf-8")).hexdigest()
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from __future__ import annotations
 ```
 
 **Step 4: Run test to verify it passes**
@@ -590,34 +288,8 @@ git commit -m "feat(standardization): add typed phase three contracts"
 Create small in-memory fixture tests:
 
 ```python
-from pathlib import Path
-
-from src.core.standardize_entities_and_align_knowledge.importers import (
-    is_importable_clinvar_review_status,
-    parse_hgnc_rows,
-)
-
-
-def test_parse_hgnc_rows_builds_gene_entry_and_aliases(tmp_path: Path) -> None:
-    path = tmp_path / "hgnc_complete_set.txt"
-    path.write_text(
-        "HGNC ID\tApproved symbol\tApproved name\tAlias symbols\tPrevious symbols\n"
-        "1100\tBRCA1\tBRCA1 DNA repair associated\tRNF53, BRCC1\tFANCS\n",
-        encoding="utf-8",
-    )
-
-    batch = parse_hgnc_rows(path, version="hgnc_test")
-
-    assert batch.entries[0].external_id == "HGNC:1100"
-    assert batch.entries[0].display_name == "BRCA1"
-    assert {alias.alias_text for alias in batch.aliases} >= {"BRCA1", "RNF53", "BRCC1", "FANCS"}
-
-
-def test_clinvar_review_status_filters_zero_star() -> None:
-    assert is_importable_clinvar_review_status("criteria provided, single submitter")
-    assert is_importable_clinvar_review_status("criteria provided, conflicting classifications")
-    assert not is_importable_clinvar_review_status("no assertion criteria provided")
-    assert not is_importable_clinvar_review_status("no classification provided")
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from pathlib import Path
 ```
 
 **Step 2: Run test to verify it fails**
@@ -636,43 +308,8 @@ Expected: FAIL because `importers.py` does not exist.
 Add parser dataclasses:
 
 ```python
-@dataclass(frozen=True)
-class ImportEntry:
-    entity_type: EntityType
-    source_db: str
-    external_id: str
-    display_name: str
-    normalized_name: str
-    aliases: tuple[str, ...]
-    raw_payload: dict[str, object]
-    version: str
-
-
-@dataclass(frozen=True)
-class ImportAlias:
-    external_id: str
-    entity_type: EntityType
-    source_db: str
-    alias_text: str
-    normalized_alias: str
-    alias_type: str
-
-
-@dataclass(frozen=True)
-class ImportRelationship:
-    subject_external_id: str
-    object_external_id: str | None
-    relationship_type: str
-    source_db: str
-    evidence_level: str | None
-    raw_payload: dict[str, object]
-
-
-@dataclass(frozen=True)
-class ImportBatch:
-    entries: tuple[ImportEntry, ...] = ()
-    aliases: tuple[ImportAlias, ...] = ()
-    relationships: tuple[ImportRelationship, ...] = ()
+[已省略 38 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@dataclass(frozen=True)
 ```
 
 Implement:
@@ -779,37 +416,8 @@ Implement streaming parser functions:
 Create `scripts/import_terminology.py`:
 
 ```python
-"""Import local terminology database files into PostgreSQL reference tables."""
-from __future__ import annotations
-
-import argparse
-import asyncio
-from pathlib import Path
-
-from src.core.config import get_config
-from src.core.standardize_entities_and_align_knowledge.api import import_terminology
-
-
-def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--terminology-root", default="database/terminology_database")
-    parser.add_argument("--version", required=True)
-    parser.add_argument("--sources", nargs="+", default=["hgnc", "omim", "hpo", "clingen", "clinvar"])
-    return parser.parse_args()
-
-
-async def main() -> None:
-    args = parse_args()
-    await import_terminology(
-        cfg=get_config(),
-        terminology_root=Path(args.terminology_root),
-        version=args.version,
-        sources=args.sources,
-    )
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+[已省略 32 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Import local terminology database files into PostgreSQL reference tables."""
 ```
 
 **Step 4: Run test to verify it passes**
@@ -843,34 +451,8 @@ git commit -m "feat(standardization): import local terminology sources"
 Test that repository methods execute expected table inserts/selects without requiring PostgreSQL:
 
 ```python
-class FakeSession:
-    def __init__(self) -> None:
-        self.statements = []
-
-    async def execute(self, statement):
-        self.statements.append(statement)
-        return FakeResult()
-
-    async def flush(self) -> None:
-        return None
-
-
-class FakeResult:
-    def mappings(self):
-        return self
-
-    def all(self):
-        return []
-
-
-async def test_find_alias_candidates_filters_by_type_and_alias() -> None:
-    repo = StandardizationRepository(FakeSession())
-
-    await repo.find_alias_candidates(EntityType.GENE, "BRCA1")
-
-    statement = repo.session.statements[0]
-    assert "terminology_aliases" in str(statement)
-    assert "normalized_alias" in str(statement)
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class FakeSession:
 ```
 
 **Step 2: Run test to verify it fails**
@@ -930,58 +512,8 @@ git commit -m "feat(standardization): add persistence repository"
 Use a fake repository:
 
 ```python
-class FakeRepository:
-    def __init__(self, candidates):
-        self.candidates = tuple(candidates)
-
-    async def find_alias_candidates(self, entity_type, raw_text):
-        return self.candidates
-
-
-async def test_unique_gene_alias_match_standardizes() -> None:
-    candidate = StandardizationCandidate(
-        candidate_id="c1",
-        entity_type=EntityType.GENE,
-        role=BindingRole.SUBJECT,
-        raw_text="BRCA1",
-        chain_id="chain-1",
-        track="original",
-    )
-    terminology = TerminologyCandidate(
-        entry_id="entry-1",
-        entity_type=EntityType.GENE,
-        source_db="HGNC",
-        external_id="HGNC:1100",
-        display_name="BRCA1",
-        normalized_alias="BRCA1",
-        alias_type="primary",
-    )
-
-    matcher = TerminologyMatcher(FakeRepository([terminology]))
-    match = await matcher.match(candidate)
-
-    assert match.status == MatchStatus.STANDARDIZED
-    assert match.external_id == "HGNC:1100"
-
-
-async def test_multiple_candidates_are_ambiguous() -> None:
-    candidate = StandardizationCandidate(
-        candidate_id="c1",
-        entity_type=EntityType.DISEASE,
-        role=BindingRole.CONTEXT,
-        raw_text="mitochondrial disease",
-        chain_id="chain-1",
-        track="original",
-    )
-    choices = [
-        TerminologyCandidate("e1", EntityType.DISEASE, "OMIM", "OMIM:1", "Disease A", "mitochondrial disease", "name"),
-        TerminologyCandidate("e2", EntityType.DISEASE, "OMIM", "OMIM:2", "Disease B", "mitochondrial disease", "name"),
-    ]
-
-    match = await TerminologyMatcher(FakeRepository(choices)).match(candidate)
-
-    assert match.status == MatchStatus.AMBIGUOUS
-    assert match.external_id is None
+[已省略 53 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class FakeRepository:
 ```
 
 **Step 2: Run test to verify it fails**
@@ -1000,39 +532,8 @@ Expected: FAIL because `matchers.py` does not exist.
 Implement:
 
 ```python
-class TerminologyMatcher:
-    def __init__(self, repository: StandardizationRepository):
-        self._repository = repository
-
-    async def match(self, candidate: StandardizationCandidate) -> EntityMatch:
-        choices = await self._repository.find_alias_candidates(candidate.entity_type, candidate.raw_text)
-        choices = self._rank(candidate, choices)
-        if len(choices) == 1:
-            selected = choices[0]
-            return EntityMatch(
-                candidate=candidate,
-                status=MatchStatus.STANDARDIZED,
-                external_id=selected.external_id,
-                display_name=selected.display_name,
-                terminology_candidates=(selected,),
-                rationale=f"unique {selected.source_db} {selected.alias_type} match",
-            )
-        if len(choices) > 1:
-            return EntityMatch(
-                candidate=candidate,
-                status=MatchStatus.AMBIGUOUS,
-                external_id=None,
-                display_name=candidate.raw_text,
-                terminology_candidates=tuple(choices),
-                rationale="multiple deterministic terminology candidates",
-            )
-        return EntityMatch(
-            candidate=candidate,
-            status=MatchStatus.UNMAPPED,
-            external_id=None,
-            display_name=candidate.raw_text,
-            rationale="no deterministic terminology candidate",
-        )
+[已省略 34 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class TerminologyMatcher:
 ```
 
 Ranking rules:
@@ -1073,41 +574,8 @@ git commit -m "feat(standardization): match entities deterministically"
 Create a minimal `DualEvidenceExtractionResult` and verify candidates:
 
 ```python
-def test_dual_result_adapter_extracts_chain_candidates() -> None:
-    result = DualEvidenceExtractionResult(
-        document_id="doc-1",
-        original_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-1",
-            track=Track.ORIGINAL,
-            evidence_chains=[
-                EvidenceChain(
-                    chain_id="gene=BRCA1|variant=c.5946del",
-                    gene_text="BRCA1",
-                    disease_text="Breast cancer",
-                    variant_text="c.5946del",
-                )
-            ],
-        ),
-        translated_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-1",
-            track=Track.TRANSLATED,
-        ),
-    )
-
-    adapter = DualResultAdapter()
-    output = adapter.to_standardization_input(
-        result,
-        source_document_id="source-1",
-        processing_run_id="run-1",
-    )
-
-    assert [candidate.entity_type for candidate in output.candidates] == [
-        EntityType.GENE,
-        EntityType.DISEASE,
-        EntityType.VARIANT,
-    ]
+[已省略 36 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_dual_result_adapter_extracts_chain_candidates() -> None:
 ```
 
 Add a second test for phenotype extraction from `B.hpo_terms` and `B.clinical_phenotypes`.
@@ -1175,62 +643,8 @@ git commit -m "feat(standardization): adapt dual extraction results"
 Use fake matcher and repository:
 
 ```python
-class FakeMatcher:
-    async def match(self, candidate):
-        return EntityMatch(
-            candidate=candidate,
-            status=MatchStatus.STANDARDIZED,
-            external_id="HGNC:1100",
-            display_name="BRCA1",
-            rationale="test",
-        )
-
-
-class FakeRepository:
-    def __init__(self) -> None:
-        self.normalized = []
-        self.run_items = []
-        self.bindings = []
-        self.canonical = []
-
-    async def upsert_normalized_entity(self, match):
-        self.normalized.append(match)
-        return "entity-1"
-
-    async def persist_run_evidence(self, input_data, matches):
-        self.run_items.append((input_data, matches))
-        return ("run-item-1",)
-
-    async def persist_bindings(self, input_data, matches, entity_ids):
-        self.bindings.append((input_data, matches, entity_ids))
-
-    async def upsert_canonical_evidence(self, input_data, matches, entity_ids):
-        self.canonical.append((input_data, matches, entity_ids))
-
-
-async def test_standardization_service_matches_and_persists_candidates() -> None:
-    candidate = StandardizationCandidate(
-        candidate_id="c1",
-        entity_type=EntityType.GENE,
-        role=BindingRole.SUBJECT,
-        raw_text="BRCA1",
-        chain_id="chain-1",
-        track="original",
-    )
-    input_data = StandardizationInput(
-        document_id="doc-1",
-        source_document_id="source-1",
-        processing_run_id="run-1",
-        candidates=(candidate,),
-        evidence_items=(),
-    )
-    repo = FakeRepository()
-
-    result = await StandardizationService(FakeMatcher(), repo).run(input_data)
-
-    assert result.match_count == 1
-    assert repo.normalized[0].external_id == "HGNC:1100"
-    assert repo.bindings
+[已省略 57 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class FakeMatcher:
 ```
 
 **Step 2: Run test to verify it fails**

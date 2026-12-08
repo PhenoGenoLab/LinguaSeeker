@@ -68,42 +68,8 @@ Expected: applies `literature_profiles`, `pipeline_run_leases`, `performance_ind
 **Step 3: Verify critical tables and columns exist**
 
 ```bash
-uv run python -c "
-import asyncio
-from sqlalchemy import text
-from src.core.config import get_config
-from sqlalchemy.ext.asyncio import create_async_engine
-
-async def check():
-    cfg = get_config()
-    engine = create_async_engine(cfg.postgresql.url)
-    async with engine.connect() as conn:
-        # Check pipeline_run_states columns
-        r1 = await conn.execute(text(
-            \"SELECT column_name FROM information_schema.columns \"
-            \"WHERE table_name='pipeline_run_states' AND column_name IN ('source_key','owner_worker_id','heartbeat_at')\"
-        ))
-        cols = [r[0] for r in r1.fetchall()]
-        print(f'pipeline_run_states columns: {cols}')
-        assert len(cols) == 3, f'Expected 3, got {len(cols)}'
-
-        # Check literature_profiles table exists
-        r2 = await conn.execute(text(
-            \"SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name='literature_profiles')\"
-        ))
-        assert r2.scalar(), 'literature_profiles table missing'
-        print('literature_profiles: EXISTS')
-
-        # Check frontend_search_index table exists
-        r3 = await conn.execute(text(
-            \"SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_name='frontend_search_index')\"
-        ))
-        assert r3.scalar(), 'frontend_search_index table missing'
-        print('frontend_search_index: EXISTS')
-
-    await engine.dispose()
-
-asyncio.run(check())
+[已省略 37 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：uv run python -c "
 ```
 
 Expected: all checks pass.
@@ -128,63 +94,8 @@ git commit -m "chore: ensure all pending database migrations are applied"
 **Step 1: Write the failing test**
 
 ```python
-# backend/tests/test_startup_lock.py
-"""Tests for _try_startup_lock connection lifecycle."""
-
-import pytest
-from unittest.mock import AsyncMock, MagicMock
-
-
-@pytest.mark.asyncio
-async def test_startup_lock_closes_connection_on_sql_error():
-    """raw_conn must be closed even when SQL execution fails."""
-    from app.main import _try_startup_lock
-
-    mock_engine = MagicMock()
-    mock_conn = AsyncMock()
-    mock_conn.exec_driver_sql.side_effect = RuntimeError("SQL failed")
-    mock_engine.raw_connection.return_value = mock_conn
-
-    result = await _try_startup_lock(mock_engine)
-
-    assert result is True
-    mock_conn.close.assert_awaited_once()
-
-
-@pytest.mark.asyncio
-async def test_startup_lock_closes_connection_when_not_acquired():
-    """raw_conn must be closed when advisory lock is not acquired."""
-    from app.main import _try_startup_lock
-
-    mock_engine = MagicMock()
-    mock_conn = AsyncMock()
-    mock_result = MagicMock()
-    mock_result.fetchone.return_value = (False,)
-    mock_conn.exec_driver_sql.return_value = mock_result
-    mock_engine.raw_connection.return_value = mock_conn
-
-    result = await _try_startup_lock(mock_engine)
-
-    assert result is False
-    mock_conn.close.assert_awaited_once()
-
-
-@pytest.mark.asyncio
-async def test_startup_lock_keeps_connection_when_acquired():
-    """raw_conn must NOT be closed when advisory lock is acquired."""
-    from app.main import _try_startup_lock
-
-    mock_engine = MagicMock()
-    mock_conn = AsyncMock()
-    mock_result = MagicMock()
-    mock_result.fetchone.return_value = (True,)
-    mock_conn.exec_driver_sql.return_value = mock_result
-    mock_engine.raw_connection.return_value = mock_conn
-
-    result = await _try_startup_lock(mock_engine)
-
-    assert result is True
-    mock_conn.close.assert_not_awaited()
+[已省略 58 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/tests/test_startup_lock.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -270,34 +181,8 @@ git commit -m "fix: close raw_conn on SQL error in _try_startup_lock"
 **Step 1: Write the regression test (characterizes current behavior)**
 
 ```python
-# backend/tests/test_health.py
-"""Tests for health check graceful degradation."""
-
-import pytest
-from unittest.mock import AsyncMock, patch
-
-
-@pytest.mark.asyncio
-async def test_redis_health_check_returns_false_on_connection_refused():
-    """Redis check should return False, not raise."""
-    from src.utils.health import _check_redis
-
-    with patch("src.api.wiring.get_redis_client") as mock_get:
-        mock_client = AsyncMock()
-        mock_client.ping.side_effect = ConnectionError("Error 111")
-        mock_get.return_value = mock_client
-        result = await _check_redis()
-        assert result is False
-
-
-@pytest.mark.asyncio
-async def test_redis_health_check_skips_when_client_none():
-    """Redis check should skip gracefully when client is None."""
-    from src.utils.health import _check_redis
-
-    with patch("src.api.wiring.get_redis_client", return_value=None):
-        result = await _check_redis()
-        assert result is False
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/tests/test_health.py
 ```
 
 **Step 2: Run test to verify current behavior is correct**
@@ -356,37 +241,8 @@ git commit -m "fix: downgrade Redis startup failure to debug level"
 **Step 1: Write the failing test**
 
 ```python
-# backend/tests/core/test_grounding.py
-"""Tests for evidence grounding fuzzy match."""
-
-import pytest
-
-
-def test_ground_one_matches_ellipsis_snippet_fuzzy():
-    """Snippets with '...' should match after removing ellipsis and doing substring search."""
-    from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import _normalize_for_grounding
-
-    snippet = "M1 nonsense variant ... producing truncated protein"
-    doc_text = "M1 nonsense variant c.477G>A(p.Trp159Ter) resulted in the 159th codon changing from encoded tryptophan to terminating codon, producing truncated protein"
-
-    # After normalization, the ellipsis-stripped snippet should match
-    normalized_snippet = _normalize_for_grounding(snippet)
-    normalized_doc = _normalize_for_grounding(doc_text)
-
-    assert normalized_snippet in normalized_doc
-
-
-def test_ground_one_rejects_genuinely_missing_snippet():
-    """Snippets not in document should still be rejected."""
-    from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import _normalize_for_grounding
-
-    snippet = "completely fabricated evidence text"
-    doc_text = "Real document text about a different topic"
-
-    normalized_snippet = _normalize_for_grounding(snippet)
-    normalized_doc = _normalize_for_grounding(doc_text)
-
-    assert normalized_snippet not in normalized_doc
+[已省略 32 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/tests/core/test_grounding.py
 ```
 
 **Step 2: Run test to verify it fails**
@@ -688,72 +544,8 @@ git commit -m "feat: extend context_type to accept academic section types"
 **Step 1: Write the characterization test**
 
 ```python
-# backend/tests/agents/test_phase2_retry.py
-"""Tests verifying FileNotFoundError is never retried."""
-
-import pytest
-from src.agents.concurrency import RetryablePhaseExecutor
-from src.agents.contracts import RetryablePhaseError
-
-
-@pytest.mark.asyncio
-async def test_file_not_found_error_is_not_retried():
-    """FileNotFoundError propagates immediately — retry logic never catches it."""
-    executor = RetryablePhaseExecutor(max_retries=2, backoff_base=0.01)
-
-    call_count = 0
-
-    async def failing_phase(state):
-        nonlocal call_count
-        call_count += 1
-        raise FileNotFoundError("No such file: phase_1/metadata.json")
-
-    with pytest.raises(FileNotFoundError):
-        await executor.execute_with_retry(
-            operation=failing_phase, state=None, phase_name="phase_2"
-        )
-
-    assert call_count == 1  # Never retried
-
-
-@pytest.mark.asyncio
-async def test_permanent_phase_error_is_not_retried():
-    """PermanentPhaseError propagates immediately."""
-    from src.agents.contracts import PermanentPhaseError
-
-    executor = RetryablePhaseExecutor(max_retries=2, backoff_base=0.01)
-    call_count = 0
-
-    async def failing_phase(state):
-        nonlocal call_count
-        call_count += 1
-        raise PermanentPhaseError("file not found", phase=2)
-
-    with pytest.raises(PermanentPhaseError):
-        await executor.execute_with_retry(
-            operation=failing_phase, state=None, phase_name="phase_2"
-        )
-
-    assert call_count == 1
-
-
-@pytest.mark.asyncio
-async def test_retryable_phase_error_is_retried():
-    """RetryablePhaseError is retried (smoke test to confirm retry works)."""
-    executor = RetryablePhaseExecutor(max_retries=2, backoff_base=0.01)
-    call_count = 0
-
-    async def failing_phase(state):
-        nonlocal call_count
-        call_count += 1
-        raise RetryablePhaseError("transient timeout", phase=2)
-
-    with pytest.raises(RetryablePhaseError):
-        await executor.execute_with_retry(
-            operation=failing_phase, state=None, phase_name="phase_2"
-        )
-
-    assert call_count == 3  # 1 initial + 2 retries
+[已省略 67 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/tests/agents/test_phase2_retry.py
 ```
 
 **Step 2: Run test to verify current behavior is correct**
@@ -985,51 +777,8 @@ No commit needed — this is operational.
 **Step 1: Write the failing test**
 
 ```python
-# backend/tests/core/test_translation_validator.py
-"""Tests for translation validation threshold."""
-
-import pytest
-
-
-def test_short_cjk_technical_text_not_flagged():
-    """Short CJK-source texts with shared technical terms should not be falsely flagged."""
-    from src.core.cross_lingual_process_and_extract_evidence.cross_lingual.translate.validator.core import validate_translation_output
-
-    # Chinese source with shared English gene/mutation notation
-    source = "患者携带BRCA1基因c.5266dupC（p.Gln1756ProfsTer74）突变。"
-    translated = "The patient carries BRCA1 gene c.5266dupC (p.Gln1756ProfsTer74) mutation."
-
-    # Many shared ASCII tokens (BRCA1, c.5266dupC, p.Gln1756ProfsTer74) but genuinely translated
-    # With CJK-aware threshold (0.95 for short CJK-source texts), should NOT raise
-    try:
-        validate_translation_output(source, translated)
-    except Exception as e:
-        pytest.fail(f"Should not raise for genuine translation with shared terms: {e}")
-
-
-def test_short_cjk_untranslated_still_caught():
-    """Short CJK-source text returned unchanged is still caught (ratio >= 0.95)."""
-    from src.core.cross_lingual_process_and_extract_evidence.cross_lingual.translate.validator.core import validate_translation_output
-
-    source = "患者携带BRCA1 c.5266dupC突变。"
-    translated = "患者携带BRCA1 c.5266dupC突变。"  # unchanged
-
-    with pytest.raises(ValueError, match="translation_validation_failed: unchanged"):
-        validate_translation_output(source, translated)
-
-
-def test_short_english_untranslated_still_caught():
-    """Short English text returned unchanged is caught at threshold 0.85."""
-    from src.core.cross_lingual_process_and_extract_evidence.cross_lingual.translate.validator.core import validate_translation_output
-
-    source = "c.1234A>G (p.Thr412Ala) in exon 10"
-    translated = "c.1234A>G (p.Thr412Ala) in exon 10"  # unchanged
-
-    with pytest.raises(ValueError, match="translation_validation_failed: unchanged"):
-        validate_translation_output(source, translated)
-
-**Step 2: Run test to verify current behavior**
-
+[已省略 46 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# backend/tests/core/test_translation_validator.py
 ```bash
 cd backend
 uv run pytest tests/core/test_translation_validator.py -v

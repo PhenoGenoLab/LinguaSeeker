@@ -4,7 +4,7 @@
 **Created:** 2026-09-21
 **Completed:** 2026-09-22
 **PR:** 未提交、未合并；保留主工作区供人工审阅。
-**依据:** [`2026-09-21-paper-artifact-attribution.md`](../../active/2026-09-21-paper-artifact-attribution.md) §4.8 / §4.9，以及[原审计清单](../papers/2026-09-22-npj-review/superseded-notes/REMAINING_AUDIT_TASKS.md)。
+**依据:** [`2026-09-21-paper-artifact-attribution.md`](../papers-notes/2026-09-21-paper-artifact-attribution.md) §4.8 / §4.9，以及[原审计清单](../papers/2026-09-22-npj-review/superseded-notes/REMAINING_AUDIT_TASKS.md)。
 
 > **归档说明（2026-09-22）**：本单已由[完整证据审阅与修订](2026-09-22-npj-paper-review.md)取代。主文、补充材料和全部当前图表已经同步修改；字段以真实 107 个标识符报告，资助按用户确认写无专项资助。离线复算进一步发现并修正错值漏计 FN，主结果由 0.6045 更正为 0.5220。因此下文的旧数值、行号、待批准事项和执行建议仅保留为历史记录，不是当前任务或验收标准。原生多语言等未完成研究见[修订稿状态](../papers/2026-09-22-npj-review/SUBMISSION_STATUS.md)。
 

@@ -52,31 +52,8 @@ The evidence detail page at `/evidence/detail?groupId=...` renders original and 
 Append to `backend/tests/core/visualize_evidence_with_expert_in_loop/test_contracts.py`:
 
 ```python
-def test_evidence_track_trace_carries_value_anchors():
-    from uuid import uuid4
-    from src.core.visualize_evidence_with_expert_in_loop.contracts import (
-        EvidenceChainHighlight,
-        EvidenceTrackTrace,
-    )
-
-    trace = EvidenceTrackTrace(
-        canonical_evidence_id=uuid4(),
-        field_id="A.gene_symbol",
-        original_value="BRCA1",
-        translated_value="BRCA1 (基因符号未翻译)",
-        original=EvidenceChainHighlight(
-            text="BRCA1 was detected in the proband.",
-            highlight_start=0,
-            highlight_end=5,
-        ),
-        translated=EvidenceChainHighlight(
-            text="在先证者中检测到 BRCA1。",
-            highlight_start=7,
-            highlight_end=12,
-        ),
-    )
-    assert trace.original_value == "BRCA1"
-    assert trace.translated_value == "BRCA1 (基因符号未翻译)"
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_evidence_track_trace_carries_value_anchors():
 ```
 
 **Step 2: Run to verify failure**
@@ -133,67 +110,8 @@ Do not add `assert traces[0].translated_value is not None` to the existing `test
 Append a targeted test to `backend/tests/core/visualize_evidence_with_expert_in_loop/test_search_service.py` with matching `field_id` values:
 
 ```python
-@pytest.mark.asyncio
-async def test_get_group_detail_includes_value_anchors_for_paired_field():
-    """Paired original/translated rows expose both value anchors on one trace."""
-    source_document_id = uuid4()
-    original_id = uuid4()
-    translated_id = uuid4()
-    group_id = "gene=['BRCA1']"
-
-    rows = [
-        SimpleNamespace(
-            canonical_evidence_id=original_id,
-            source_document_id=source_document_id,
-            field_id="A.gene_symbol",
-            review_status="provisional",
-            current_best_confidence=Decimal("0.9500"),
-            active_payload={
-                "group_id": group_id,
-                "field_name": "Gene symbol",
-                "category": "A",
-                "value": "BRCA1",
-                "track": "original",
-                "source": {
-                    "text_snippet": "BRCA1 was detected in the proband.",
-                    "start_offset": 0,
-                    "end_offset": 5,
-                    "page": 1,
-                },
-            },
-        ),
-        SimpleNamespace(
-            canonical_evidence_id=translated_id,
-            source_document_id=source_document_id,
-            field_id="A.gene_symbol",
-            review_status="provisional",
-            current_best_confidence=Decimal("0.9300"),
-            active_payload={
-                "group_id": group_id,
-                "field_name": "Gene symbol",
-                "category": "A",
-                "value": "BRCA1",
-                "track": "translated",
-                "source": {
-                    "text_snippet": "在先证者中检测到 BRCA1。",
-                    "start_offset": 7,
-                    "end_offset": 12,
-                    "page": 1,
-                },
-            },
-        ),
-    ]
-
-    service = SearchService(_FakeSession([
-        _FakeResult(rows=rows),
-        _FakeResult(scalars=[]),
-    ]))
-
-    detail = await service.get_group_detail(group_id=group_id)
-
-    trace = next(trace for trace in detail.traces if trace.field_id == "A.gene_symbol")
-    assert trace.original_value == "BRCA1"
-    assert trace.translated_value == "BRCA1"
+[已省略 62 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 7: Run all affected tests**
@@ -224,47 +142,8 @@ git commit -m "feat(evidence): expose original_value/translated_value on trace a
 Append to `backend/tests/core/visualize_evidence_with_expert_in_loop/test_search_service.py`:
 
 ```python
-def test_build_highlight_value_fallback_is_case_insensitive():
-    """Value 'brca1' must still highlight inside 'BRCA1 was detected.'."""
-    highlight = _build_highlight(
-        {"text_snippet": "BRCA1 was detected.", "start_offset": 900, "end_offset": 905},
-        value="brca1",
-    )
-    assert highlight is not None
-    assert highlight.highlight_start == 0
-    assert highlight.highlight_end == 5
-
-
-def test_build_highlight_value_fallback_allows_short_distinctive_tokens():
-    """Short tokens with digits/punctuation can be safe enough for value fallback."""
-    highlight = _build_highlight(
-        {"text_snippet": "Variant V2 was observed.", "start_offset": 900, "end_offset": 902},
-        value="V2",
-    )
-    assert highlight is not None
-    assert highlight.highlight_start == 8
-    assert highlight.highlight_end == 10
-
-
-def test_build_highlight_value_fallback_ignores_ambiguous_single_letter_tokens():
-    """Pure single-letter values should not match common prose such as articles."""
-    highlight = _build_highlight(
-        {"text_snippet": "A variant was detected in BRCA1.", "start_offset": 900, "end_offset": 901},
-        value="A",
-    )
-    assert highlight is not None
-    assert highlight.highlight_start == 0
-    assert highlight.highlight_end == 0
-
-
-def test_build_highlight_value_fallback_marks_unknown_when_value_absent():
-    """When value cannot be located, highlight_start == highlight_end (no mark)."""
-    highlight = _build_highlight(
-        {"text_snippet": "No relevant finding.", "start_offset": 900, "end_offset": 910},
-        value="BRCA1",
-    )
-    assert highlight is not None
-    assert highlight.highlight_start == highlight.highlight_end == 0
+[已省略 42 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_build_highlight_value_fallback_is_case_insensitive():
 ```
 
 **Step 2: Run to verify failure**
@@ -277,42 +156,8 @@ Expected: 2 FAIL (`case_insensitive` and `short_distinctive_tokens`). Existing c
 In `backend/src/core/visualize_evidence_with_expert_in_loop/search_service.py`, add `import re` near the top and add these helpers above `_build_highlight`:
 
 ```python
-_TOKEN_BOUNDARY = r"A-Za-z0-9_"
-
-
-def _parse_source_offset(raw: object, *, default: int, name: str) -> tuple[int, bool]:
-    """Parse a source offset and report whether the stored value was valid."""
-    if raw is None:
-        return default, True
-    try:
-        return int(raw), True
-    except (TypeError, ValueError):
-        logger.warning("Invalid source_span {}_offset={!r}; using value fallback", name, raw)
-        return default, False
-
-
-def _find_value_anchor(text: str, value: str | None) -> tuple[int, int] | None:
-    """Find a safe case-insensitive value anchor inside a snippet."""
-    if value is None:
-        return None
-
-    needle = value.strip()
-    if not needle:
-        return None
-
-    # Pure one/two-letter values are too ambiguous in prose. Keep them
-    # unhighlighted unless future source metadata gives a stronger anchor.
-    if len(needle) < 3 and needle.isalpha():
-        return None
-
-    pattern = re.compile(
-        rf"(?<![{_TOKEN_BOUNDARY}]){re.escape(needle)}(?![{_TOKEN_BOUNDARY}])",
-        re.IGNORECASE,
-    )
-    match = pattern.search(text)
-    if match is None:
-        return None
-    return match.start(), match.end()
+[已省略 37 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：_TOKEN_BOUNDARY = r"A-Za-z0-9_"
 ```
 
 **Step 4: Rewrite `_build_highlight` while preserving clamping**
@@ -320,58 +165,8 @@ def _find_value_anchor(text: str, value: str | None) -> tuple[int, int] | None:
 Replace the existing `_build_highlight` body with:
 
 ```python
-def _build_highlight(
-    source_span: dict[str, object],
-    value: str | None = None,
-) -> EvidenceChainHighlight | None:
-    """Build a clamped highlight payload from a stored source span.
-
-    Source spans store document-global offsets while text_snippet is a short
-    excerpt. When offsets are malformed or start beyond the snippet, locate
-    ``value`` inside the snippet using a safe token-boundary search. When the
-    value cannot be located, start and end collapse to 0 (no visible highlight).
-    """
-    if not source_span:
-        return None
-
-    text = str(source_span.get("text_snippet") or "")
-    if not text:
-        return None
-
-    text_len = len(text)
-    start, start_valid = _parse_source_offset(
-        source_span.get("start_offset"),
-        default=0,
-        name="start",
-    )
-    end, end_valid = _parse_source_offset(
-        source_span.get("end_offset"),
-        default=text_len,
-        name="end",
-    )
-    if end < start:
-        end = text_len
-
-    # Valid starts inside the snippet should keep current behavior: clamp the
-    # end to snippet bounds instead of falling through to value search.
-    if start_valid and end_valid and start < text_len:
-        start = max(start, 0)
-        end = min(max(end, start), text_len)
-    else:
-        anchor = _find_value_anchor(text, value)
-        if anchor is None:
-            start = end = 0
-        else:
-            start, end = anchor
-
-    page = source_span.get("page")
-    return EvidenceChainHighlight(
-        text=text,
-        highlight_start=max(start, 0),
-        highlight_end=min(max(end, 0), text_len),
-        page=page if isinstance(page, int) else None,
-        source_span=source_span,
-    )
+[已省略 53 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _build_highlight(
 ```
 
 **Step 5: Keep the ambiguous single-letter regression test**
@@ -471,107 +266,15 @@ export interface EvidenceTrackTrace {
 Create `frontend/tests/evidence-search/EvidenceHighlightText.test.tsx`:
 
 ```tsx
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-
-import { EvidenceHighlightText } from "../../src/features/evidence-search/components/EvidenceHighlightText";
-
-describe("EvidenceHighlightText", () => {
-  it("keeps the existing empty-state guard", () => {
-    render(<EvidenceHighlightText highlight={null} />);
-
-    expect(screen.getByText("No source span available.")).toBeInTheDocument();
-  });
-
-  it("renders a mark when the highlight range is non-empty", () => {
-    const { container } = render(
-      <EvidenceHighlightText
-        highlight={{
-          text: "BRCA1 was detected.",
-          highlight_start: 0,
-          highlight_end: 5,
-          page: 3,
-          source_span: {},
-        }}
-        active
-      />,
-    );
-
-    const mark = container.querySelector("mark");
-    expect(mark).toHaveTextContent("BRCA1");
-    expect(screen.queryByText("highlight unavailable")).not.toBeInTheDocument();
-  });
-
-  it("shows highlight-unavailable feedback for zero-length ranges", () => {
-    const { container } = render(
-      <EvidenceHighlightText
-        highlight={{
-          text: "The source text is available.",
-          highlight_start: 0,
-          highlight_end: 0,
-          page: null,
-          source_span: {},
-        }}
-      />,
-    );
-
-    expect(container.querySelector("mark")).not.toBeInTheDocument();
-    expect(screen.getByText("highlight unavailable")).toBeInTheDocument();
-    expect(screen.getByText("The source text is available.")).toBeInTheDocument();
-  });
-});
+[已省略 51 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import "@testing-library/jest-dom/vitest";
 ```
 
 Create `frontend/tests/evidence-search/BilingualComparison.test.tsx`:
 
 ```tsx
-import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-
-import { BilingualComparison } from "../../src/features/evidence-search/components/BilingualComparison";
-
-describe("BilingualComparison", () => {
-  it("renders original and translated value anchors", () => {
-    render(
-      <BilingualComparison
-        trace={{
-          canonical_evidence_id: "evidence-1",
-          field_id: "A.gene_symbol",
-          field_name: "Gene symbol",
-          original_value: "BRCA1",
-          translated_value: "BRCA1",
-          original: {
-            text: "BRCA1 was detected.",
-            highlight_start: 0,
-            highlight_end: 5,
-            page: 1,
-            source_span: {},
-          },
-          translated: {
-            text: "检测到 BRCA1。",
-            highlight_start: 4,
-            highlight_end: 9,
-            page: 1,
-            source_span: {},
-          },
-          alignment_confidence: 1,
-        }}
-      />,
-    );
-
-    expect(screen.getByText("Original value")).toBeInTheDocument();
-    expect(screen.getByText("Translated value")).toBeInTheDocument();
-    expect(screen.getAllByText("BRCA1").length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("renders an empty state when no trace is selected", () => {
-    render(<BilingualComparison trace={null} />);
-
-    expect(screen.getByText("No evidence selected.")).toBeInTheDocument();
-  });
-});
+[已省略 47 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import "@testing-library/jest-dom/vitest";
 ```
 
 **Step 4: Run tests to verify they fail before component changes**
@@ -586,60 +289,8 @@ Expected:
 Replace `frontend/src/features/evidence-search/components/EvidenceHighlightText.tsx` with:
 
 ```tsx
-"use client";
-
-import type { EvidenceChainHighlight } from "../types/evidenceSearch";
-
-interface EvidenceHighlightTextProps {
-  highlight?: EvidenceChainHighlight | null;
-  active?: boolean;
-  anchorValue?: string;
-}
-
-export function EvidenceHighlightText({
-  highlight,
-  active = false,
-}: EvidenceHighlightTextProps) {
-  if (!highlight || !highlight.text) {
-    return <p className="text-sm text-gray-400">No source span available.</p>;
-  }
-
-  const start = Math.max(0, Math.min(highlight.highlight_start, highlight.text.length));
-  const end = Math.max(start, Math.min(highlight.highlight_end, highlight.text.length));
-  const hasMark = end > start;
-  const before = highlight.text.slice(0, start);
-  const marked = highlight.text.slice(start, end);
-  const after = highlight.text.slice(end);
-
-  return (
-    <div className="rounded-md border border-gray-200 bg-white p-3 text-sm leading-6 text-gray-700">
-      <div className="mb-2 flex items-center justify-between gap-3 text-xs text-gray-400">
-        <span>Page {highlight.page ?? "—"}</span>
-        {!hasMark && (
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">
-            highlight unavailable
-          </span>
-        )}
-      </div>
-      <p className="whitespace-pre-wrap">
-        {before}
-        {hasMark ? (
-          <mark
-            className={
-              active
-                ? "rounded bg-amber-200 px-0.5 text-gray-950"
-                : "rounded bg-yellow-100 px-0.5 text-gray-900"
-            }
-          >
-            {marked}
-          </mark>
-        ) : null}
-        {!hasMark ? marked : null}
-        {after}
-      </p>
-    </div>
-  );
-}
+[已省略 55 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："use client";
 ```
 
 Notes:
@@ -652,60 +303,8 @@ Notes:
 Create `frontend/src/features/evidence-search/components/BilingualComparison.tsx`:
 
 ```tsx
-"use client";
-
-import type { EvidenceTrackTrace } from "../types/evidenceSearch";
-import { EvidenceHighlightText } from "./EvidenceHighlightText";
-
-interface BilingualComparisonProps {
-  trace: EvidenceTrackTrace | null;
-}
-
-export function BilingualComparison({ trace }: BilingualComparisonProps) {
-  if (!trace) {
-    return (
-      <p className="py-8 text-center text-sm text-gray-400">No evidence selected.</p>
-    );
-  }
-
-  return (
-    <>
-      <div className="mb-4 grid gap-3 rounded-md bg-slate-50 p-3 xl:grid-cols-2">
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Original value</p>
-          <p className="mt-1 break-words font-mono text-sm text-slate-900">
-            {trace.original_value ?? "—"}
-          </p>
-        </div>
-        <div>
-          <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500">Translated value</p>
-          <p className="mt-1 break-words font-mono text-sm text-slate-900">
-            {trace.translated_value ?? "—"}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <section>
-          <h4 className="mb-2 text-xs font-medium uppercase text-gray-400">Original</h4>
-          <EvidenceHighlightText
-            highlight={trace.original}
-            anchorValue={trace.original_value ?? undefined}
-            active
-          />
-        </section>
-        <section>
-          <h4 className="mb-2 text-xs font-medium uppercase text-gray-400">Translated</h4>
-          <EvidenceHighlightText
-            highlight={trace.translated}
-            anchorValue={trace.translated_value ?? undefined}
-            active
-          />
-        </section>
-      </div>
-    </>
-  );
-}
+[已省略 55 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："use client";
 ```
 
 **Step 7: Use `BilingualComparison` from `EvidenceDetailView`**

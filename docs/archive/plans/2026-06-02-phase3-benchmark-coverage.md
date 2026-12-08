@@ -117,31 +117,8 @@ This paper explicitly contains gene GLA and variant c.92C>A. If the LLM can't fi
 Create `backend/tests/core/cross_lingual_process_and_extract_evidence/extract_evidence/test_relevance_prompt.py`:
 
 ```python
-"""Tests for relevance scan prompt structure."""
-from unittest.mock import MagicMock
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.prompts import (
-    get_evidence_map_prompt,
-)
-
-
-def test_prompt_defaults_to_relevant():
-    """Prompt must instruct LLM to default to relevant=TRUE."""
-    prompt = get_evidence_map_prompt(document_id="test", track=MagicMock(value="original"))
-    assert "DEFAULT" in prompt
-    assert "TRUE" in prompt
-
-
-def test_prompt_lists_not_relevant_criteria():
-    """Prompt must list specific NOT_RELEVANT categories."""
-    prompt = get_evidence_map_prompt(document_id="test", track=MagicMock(value="original"))
-    assert "methodological" in prompt.lower() or "methods" in prompt.lower()
-    assert "editorial" in prompt.lower() or "letter" in prompt.lower()
-
-
-def test_prompt_mentions_case_reports_as_relevant():
-    """Prompt must explicitly mention case reports as relevant."""
-    prompt = get_evidence_map_prompt(document_id="test", track=MagicMock(value="original"))
-    assert "case report" in prompt.lower()
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for relevance scan prompt structure."""
 ```
 
 **Step 2: Run test to verify current prompt satisfies constraints**
@@ -272,40 +249,8 @@ git commit -m "test(benchmark): Phase 3 coverage report after relevance scan fix
 **Step 1: Write parametrized test**
 
 ```python
-"""Integration test: Phase 2 output → Phase 3 skip decision."""
-import pytest
-from src.agents.contracts import SkipPhase3Reason
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    DualEvidenceExtractionResult,
-    EvidenceExtractionStatus,
-)
-
-
-def _make_dual_result(orig_status: str, trans_status: str) -> dict:
-    track = {"document_id": "test", "evidence_chains": [], "evidence_items": []}
-    return {
-        "document_id": "test",
-        "original_result": {**track, "status": orig_status, "track": "original"},
-        "translated_result": {**track, "status": trans_status, "track": "translated"},
-    }
-
-
-@pytest.mark.parametrize(
-    "orig, trans, expected",
-    [
-        ("not_relevant", "not_relevant", SkipPhase3Reason.NOT_RELEVANT),
-        ("completed", "not_relevant", None),
-        ("not_relevant", "completed", None),
-        ("completed", "completed", None),
-    ],
-)
-def test_skip_only_when_both_tracks_not_relevant(orig, trans, expected):
-    dual = DualEvidenceExtractionResult.model_validate(_make_dual_result(orig, trans))
-    both_nr = (
-        dual.original_result.status == EvidenceExtractionStatus.NOT_RELEVANT
-        and dual.translated_result.status == EvidenceExtractionStatus.NOT_RELEVANT
-    )
-    assert (both_nr and expected == SkipPhase3Reason.NOT_RELEVANT) or (not both_nr and expected is None)
+[已省略 35 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Integration test: Phase 2 output → Phase 3 skip decision."""
 ```
 
 **Step 2: Run test**

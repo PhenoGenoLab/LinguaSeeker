@@ -5,7 +5,7 @@
 **Updated:** 2026-10-29
 **PR:** not created
 
-[初步盘点归档](../archive/papers/2026-10-15-wp11-wp12-offline-inventory/README.md) · [设计](../planned/2026-09-25-native-evidence-experiments/01-design.md) · [工作包](../planned/2026-09-25-native-evidence-experiments/work-packages.csv)
+[初步盘点归档](../archive/papers/2026-10-15-wp11-wp12-offline-inventory/README.md) · [设计](../research-2026-11/2026-09-25-native-evidence-experiments/01-design.md) · [工作包](../research-2026-11/2026-09-25-native-evidence-experiments/work-packages.csv)
 
 ## 2026-10-29 当前路线入口
 
@@ -200,7 +200,7 @@ WP11资源运行保持blocked_with_evidence，C1决策包changes_requested：条
 
 公开元数据/独立条款页核验继续沿既有授权；本轮未执行候选后续联网队列或发送邮件。WP11/WP12均in-progress，不启动BIO、付费调用、测试材料读取或准入/冻结。
 
-状态权威：[work-packages.csv](../planned/2026-09-25-native-evidence-experiments/work-packages.csv)记录工作包状态，本文件记录未完成任务。归档报告的 `Status: completed` 仅指文档快照完成，其独立字段 `Work package status: in-progress` 表示工作包未验收。
+状态权威：[work-packages.csv](../research-2026-11/2026-09-25-native-evidence-experiments/work-packages.csv)记录工作包状态，本文件记录未完成任务。归档报告的 `Status: completed` 仅指文档快照完成，其独立字段 `Work package status: in-progress` 表示工作包未验收。
 
 账本权威：C1历史身份登记与80行追溯已在盘点范围验收；完整测试准入主账本尚未验收。Aron当前处置以2026-10-16用户更正事件为准，原始盘点快照保留。25行开发/候选表与55行历史表是互补证据快照，均须保留；它们共同20个来源ID，各自另有5个候选和35个历史条目。后续统一账本的准入依据仍需逐项核验。
 

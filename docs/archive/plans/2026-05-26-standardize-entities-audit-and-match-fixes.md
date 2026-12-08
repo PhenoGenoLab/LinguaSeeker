@@ -166,32 +166,8 @@ The output script is likely in `backend/src/core/standardize_entities_and_align_
 **Step 1: Write the failing test**
 
 ```python
-# In test_api.py, add a test for the output serialization:
-def test_matches_json_serialization() -> None:
-    """EntityMatch list serializes to auditable matches.json format."""
-    candidate = StandardizationCandidate(
-        candidate_id="c1", entity_type=EntityType.GENE,
-        role=BindingRole.SUBJECT, raw_text="GLA",
-        chain_id="chain-1", track="original",
-    )
-    match = EntityMatch(
-        candidate=candidate, status=MatchStatus.STANDARDIZED,
-        external_id="HGNC:4296", display_name="GLA",
-        rationale="unique HGNC primary match",
-        match_method=MatchMethod.PRECISE,
-    )
-    # Test the serialization helper (to be written)
-    from src.core.standardize_entities_and_align_knowledge.api import serialize_matches
-    entries = serialize_matches((match,))
-    assert len(entries) == 1
-    entry = entries[0]
-    assert entry["raw_text"] == "GLA"
-    assert entry["entity_type"] == "gene"
-    assert entry["status"] == "standardized"
-    assert entry["external_id"] == "HGNC:4296"
-    assert entry["display_name"] == "GLA"
-    assert entry["rationale"] == "unique HGNC primary match"
-    assert entry["match_method"] == "precise"
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# In test_api.py, add a test for the output serialization:
 ```
 
 **Step 2: Run test to verify it fails**
@@ -204,36 +180,8 @@ Expected: FAIL — `serialize_matches` does not exist.
 Add to `api.py` (or the output-writing module):
 
 ```python
-def serialize_matches(matches: tuple[EntityMatch, ...]) -> list[dict[str, Any]]:
-    """Serialize EntityMatch tuple into auditable JSON-serializable dicts."""
-    entries = []
-    for match in matches:
-        entry = {
-            "candidate_id": match.candidate.candidate_id,
-            "raw_text": match.candidate.raw_text,
-            "entity_type": match.candidate.entity_type.value,
-            "chain_id": match.candidate.chain_id,
-            "track": match.candidate.track,
-            "field_id": match.candidate.field_id,
-            "status": match.status.value,
-            "external_id": match.external_id,
-            "display_name": match.display_name,
-            "rationale": match.rationale,
-            "match_method": match.match_method.value,
-            "similarity_score": match.similarity_score,
-        }
-        if match.terminology_candidates:
-            entry["terminology_candidates"] = [
-                {
-                    "external_id": tc.external_id,
-                    "display_name": tc.display_name,
-                    "source_db": tc.source_db,
-                    "alias_type": tc.alias_type,
-                }
-                for tc in match.terminology_candidates
-            ]
-        entries.append(entry)
-    return entries
+[已省略 31 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def serialize_matches(matches: tuple[EntityMatch, ...]) -> list[dict[str, Any]]:
 ```
 
 Then in the output-writing code, write `matches.json` using `serialize_matches(result.matches)`, and add `matches` key to `result.json` as well.
@@ -261,73 +209,8 @@ git commit -m "feat: add matches.json with per-entity audit detail to standardiz
 **Step 1: Write the failing tests**
 
 ```python
-# In test_adapters.py, add:
-def test_dual_result_adapter_splits_chinese_compound_phenotypes() -> None:
-    """The adapter splits 顿号-separated Chinese phenotype strings into individual candidates."""
-    result = DualEvidenceExtractionResult(
-        document_id="doc-cn",
-        original_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-cn",
-            track=Track.ORIGINAL,
-            evidence_items=[
-                EvidenceItem(
-                    field_id="B.clinical_phenotypes",
-                    category="B",
-                    field_name="Key clinical phenotypes",
-                    status=EvidenceStatus.FOUND,
-                    value="水肿、蛋白尿、心律失常",
-                    confidence=0.9,
-                    group_id="gene=GLA|variant=__missing__",
-                ),
-            ],
-        ),
-        translated_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-cn",
-            track=Track.TRANSLATED,
-        ),
-    )
-    adapter = DualResultAdapter()
-    output = adapter.to_standardization_input(
-        result, source_document_id="s1", processing_run_id="r1",
-    )
-    phenotype_texts = [c.raw_text for c in output.candidates if c.entity_type == EntityType.PHENOTYPE]
-    assert phenotype_texts == ["水肿", "蛋白尿", "心律失常"]
-
-
-def test_dual_result_adapter_splits_english_comma_phenotypes() -> None:
-    """The adapter splits comma-separated English phenotype strings into individual candidates."""
-    result = DualEvidenceExtractionResult(
-        document_id="doc-en",
-        original_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-en",
-            track=Track.ORIGINAL,
-            evidence_items=[
-                EvidenceItem(
-                    field_id="B.clinical_phenotypes",
-                    category="B",
-                    field_name="Key clinical phenotypes",
-                    status=EvidenceStatus.FOUND,
-                    value="edema, proteinuria, arrhythmia",
-                    confidence=0.9,
-                    group_id="gene=GLA|variant=__missing__",
-                ),
-            ],
-        ),
-        translated_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-en",
-            track=Track.TRANSLATED,
-        ),
-    )
-    adapter = DualResultAdapter()
-    output = adapter.to_standardization_input(
-        result, source_document_id="s1", processing_run_id="r1",
-    )
-    phenotype_texts = [c.raw_text for c in output.candidates if c.entity_type == EntityType.PHENOTYPE]
-    assert phenotype_texts == ["edema", "proteinuria", "arrhythmia"]
+[已省略 68 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：# In test_adapters.py, add:
 ```
 
 **Step 2: Run tests to verify they fail**

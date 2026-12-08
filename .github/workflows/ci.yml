@@ -90,7 +90,7 @@ jobs:
       # Scope note: the extraction/translation implementation now lives in
       # skills/ and carries 23 pre-existing type errors that were never checked
       # (they moved here from the old graph/agents tree). Listed in
-      # docs/active/2026-11-22-agents-portal-split-spec.md as a follow-up; this
+      # docs/archive/specs-2026-11/2026-11-22-agents-portal-split-spec.md as a follow-up; this
       # step keeps the coverage the project had before the split.
       - name: Mypy (source fact chain + agent portals)
         env:

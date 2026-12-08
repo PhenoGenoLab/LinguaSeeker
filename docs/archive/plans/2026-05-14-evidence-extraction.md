@@ -52,31 +52,8 @@ Out of scope:
 **Step 1: Write the failing config tests**
 
 ```python
-from unittest.mock import MagicMock
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.config_context import (
-    EvidenceExtractionConfigContext,
-)
-
-
-def test_evidence_extraction_config_context_from_config():
-    cfg = MagicMock()
-    cfg.evidence_extraction.api_key = "key"
-    cfg.evidence_extraction.base_url = "http://localhost:8001/v1"
-    cfg.evidence_extraction.fast_model = "qwen-flash"
-    cfg.evidence_extraction.standard_model = "qwen-plus"
-    cfg.evidence_extraction.strong_model = "qwen-max"
-    cfg.evidence_extraction.temperature = 0.0
-    cfg.evidence_extraction.timeout = 60
-    cfg.evidence_extraction.max_retries = 3
-
-    ctx = EvidenceExtractionConfigContext.from_config(cfg)
-
-    assert ctx.fast_model == "qwen-flash"
-    assert ctx.standard_model == "qwen-plus"
-    assert ctx.strong_model == "qwen-max"
-    assert ctx.timeout == 60
-    assert ctx.max_retries == 3
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from unittest.mock import MagicMock
 ```
 
 **Step 2: Run test to verify it fails**
@@ -148,39 +125,8 @@ self.evidence_extraction = EvidenceExtractionConfig(
 Create `config_context.py`:
 
 ```python
-"""Typed config context for evidence extraction."""
-from __future__ import annotations
-
-from dataclasses import dataclass
-from typing import Any
-
-
-@dataclass(frozen=True)
-class EvidenceExtractionConfigContext:
-    """Subset of app config needed by the evidence extraction module."""
-
-    api_key: str
-    base_url: str
-    fast_model: str
-    standard_model: str
-    strong_model: str
-    temperature: float = 0.0
-    timeout: int = 60
-    max_retries: int = 3
-
-    @classmethod
-    def from_config(cls, cfg: Any) -> EvidenceExtractionConfigContext:
-        evidence_cfg = cfg.evidence_extraction
-        return cls(
-            api_key=evidence_cfg.api_key,
-            base_url=evidence_cfg.base_url,
-            fast_model=evidence_cfg.fast_model,
-            standard_model=evidence_cfg.standard_model,
-            strong_model=evidence_cfg.strong_model,
-            temperature=evidence_cfg.temperature,
-            timeout=evidence_cfg.timeout,
-            max_retries=evidence_cfg.max_retries,
-        )
+[已省略 34 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Typed config context for evidence extraction."""
 ```
 
 **Step 4: Run test to verify it passes**
@@ -214,73 +160,8 @@ git commit -m "feat: add evidence extraction config"
 **Step 1: Write failing contract tests**
 
 ```python
-import pytest
-from pydantic import ValidationError
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-    ExternalIds,
-    PageSpan,
-    SourceLocation,
-    SourcePrecision,
-    Track,
-    TrackDocument,
-)
-
-
-def test_track_document_accepts_upstream_spans():
-    doc = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text="Patient 1 has BRCA1 c.68_69delAG.",
-        page_spans=[PageSpan(span_id="p1", page=1, start_offset=0, end_offset=36)],
-        external_ids=ExternalIds(pmid="123"),
-    )
-
-    assert doc.track == Track.ORIGINAL
-    assert doc.page_spans[0].span_id == "p1"
-
-
-def test_evidence_item_found_requires_confidence_in_range():
-    source = SourceLocation(
-        span_id="p1",
-        page=1,
-        start_offset=14,
-        end_offset=19,
-        context_type="text",
-        context_ref="Results paragraph 1",
-        text_snippet="BRCA1",
-        source_precision=SourcePrecision.EXACT,
-    )
-
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="BRCA1",
-        acmg_codes=[],
-        clingen_modules=["variant_evidence"],
-        source=source,
-        confidence=0.95,
-    )
-
-    assert item.source == source
-
-
-def test_evidence_item_rejects_invalid_confidence():
-    with pytest.raises(ValidationError):
-        EvidenceItem(
-            field_id="A.gene_symbol",
-            category="A",
-            field_name="Gene symbol",
-            status=EvidenceStatus.FOUND,
-            value="BRCA1",
-            acmg_codes=[],
-            clingen_modules=[],
-            confidence=1.5,
-        )
+[已省略 68 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import pytest
 ```
 
 **Step 2: Run test to verify it fails**
@@ -318,83 +199,8 @@ Create `contracts.py` with Pydantic models for:
 Use this skeleton:
 
 ```python
-"""Contracts for evidence extraction."""
-from __future__ import annotations
-
-from enum import Enum
-from typing import Literal
-
-from pydantic import BaseModel, Field, model_validator
-
-
-class Track(str, Enum):
-    ORIGINAL = "original"
-    TRANSLATED = "translated"
-
-
-class ExternalIds(BaseModel):
-    pmid: str | None = None
-    doi: str | None = None
-    pmcid: str | None = None
-
-
-class PageSpan(BaseModel):
-    span_id: str
-    page: int
-    start_offset: int
-    end_offset: int
-
-    @model_validator(mode="after")
-    def validate_offsets(self) -> PageSpan:
-        if self.end_offset < self.start_offset:
-            raise ValueError("end_offset must be >= start_offset")
-        return self
-
-
-class TrackDocument(BaseModel):
-    document_id: str
-    track: Track
-    formatted_text: str
-    page_spans: list[PageSpan]
-    external_ids: ExternalIds = Field(default_factory=ExternalIds)
-    metadata: dict[str, str] = Field(default_factory=dict)
-
-
-class SourcePrecision(str, Enum):
-    EXACT = "exact"
-    CORRECTED = "corrected"
-    AMBIGUOUS = "ambiguous"
-
-
-class SourceLocation(BaseModel):
-    span_id: str
-    page: int
-    start_offset: int
-    end_offset: int
-    context_type: Literal["text", "table", "figure", "supplementary", "caption"]
-    context_ref: str
-    text_snippet: str
-    source_precision: SourcePrecision = SourcePrecision.EXACT
-
-
-class EvidenceStatus(str, Enum):
-    FOUND = "found"
-    NOT_FOUND = "not_found"
-    SOURCE_INVALID = "source_invalid"
-
-
-class EvidenceItem(BaseModel):
-    field_id: str
-    category: str
-    field_name: str
-    status: EvidenceStatus
-    value: str | int | float | bool | list[str] | None
-    acmg_codes: list[str] = Field(default_factory=list)
-    clingen_modules: list[str] = Field(default_factory=list)
-    source: SourceLocation | None = None
-    raw_source: SourceLocation | None = None
-    confidence: float = Field(ge=0.0, le=1.0)
-    notes: str = ""
+[已省略 78 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Contracts for evidence extraction."""
 ```
 
 Add the remaining result/state models in the same file. Avoid function return annotations like `-> dict`.
@@ -429,40 +235,8 @@ git commit -m "feat: add evidence extraction contracts"
 **Step 1: Write failing catalog tests**
 
 ```python
-from collections import Counter
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.catalog import (
-    EVIDENCE_FIELD_SPECS,
-    get_field_spec,
-)
-
-
-def test_catalog_has_expected_category_counts():
-    counts = Counter(spec.category_id for spec in EVIDENCE_FIELD_SPECS)
-
-    assert counts == {
-        "A": 18,
-        "B": 22,
-        "C": 18,
-        "D": 9,
-        "E": 8,
-        "F": 17,
-        "G": 12,
-        "H": 10,
-        "I": 18,
-        "J": 6,
-    }
-
-
-def test_catalog_field_ids_are_unique():
-    field_ids = [spec.field_id for spec in EVIDENCE_FIELD_SPECS]
-    assert len(field_ids) == len(set(field_ids))
-
-
-def test_catalog_lookup_returns_spec():
-    spec = get_field_spec("A.variant_type")
-    assert spec.field_id == "A.variant_type"
-    assert "PVS1" in spec.acmg_codes
+[已省略 35 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from collections import Counter
 ```
 
 **Step 2: Run test to verify it fails**
@@ -481,35 +255,8 @@ Expected: FAIL because `catalog.py` does not exist.
 Use a frozen dataclass:
 
 ```python
-"""Static GDV/ACMG evidence field catalog."""
-from __future__ import annotations
-
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class EvidenceFieldSpec:
-    field_id: str
-    category_id: str
-    category_name: str
-    field_name: str
-    description: str
-    acmg_codes: tuple[str, ...] = ()
-    clingen_modules: tuple[str, ...] = ()
-    required_for_scorable: bool = False
-    expected_value_type: str = "text"
-
-
-EVIDENCE_FIELD_SPECS: tuple[EvidenceFieldSpec, ...] = (
-    # Paste the complete catalog from Appendix A exactly.
-)
-
-
-_FIELD_BY_ID = {spec.field_id: spec for spec in EVIDENCE_FIELD_SPECS}
-
-
-def get_field_spec(field_id: str) -> EvidenceFieldSpec:
-    return _FIELD_BY_ID[field_id]
+[已省略 30 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Static GDV/ACMG evidence field catalog."""
 ```
 
 Implement all 138 fields from Appendix A. Mark these as `required_for_scorable=True`:
@@ -552,32 +299,8 @@ git commit -m "feat: add evidence field catalog"
 **Step 1: Write failing prompt tests**
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.catalog import EVIDENCE_FIELD_SPECS
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import Track
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.prompts import (
-    get_catalog_extraction_prompt,
-    get_evidence_map_prompt,
-)
-
-
-def test_evidence_map_prompt_mentions_no_scoring():
-    prompt = get_evidence_map_prompt(document_id="doc-1", track=Track.ORIGINAL, text="BRCA1")
-    assert "Do not score" in prompt
-    assert "doc-1" in prompt
-
-
-def test_catalog_prompt_includes_catalog_field_ids():
-    prompt = get_catalog_extraction_prompt(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        text="BRCA1",
-        catalog=EVIDENCE_FIELD_SPECS,
-        evidence_map_summary="relevant",
-    )
-
-    assert "A.variant_type" in prompt
-    assert "status" in prompt
-    assert "not_found" in prompt
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.catalog import EVIDENCE_FIELD_SPECS
 ```
 
 **Step 2: Run test to verify it fails**
@@ -638,57 +361,8 @@ git commit -m "feat: add evidence extraction prompts"
 **Step 1: Write failing provider tests**
 
 ```python
-from unittest.mock import MagicMock, patch
-
-from pydantic import BaseModel
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.config_context import (
-    EvidenceExtractionConfigContext,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.providers import (
-    EvidenceModelTier,
-    LangChainEvidenceProvider,
-)
-
-
-class DemoSchema(BaseModel):
-    answer: str
-
-
-def test_provider_uses_strong_model_for_strong_tier():
-    ctx = EvidenceExtractionConfigContext(
-        api_key="key",
-        base_url="http://localhost:8001/v1",
-        fast_model="fast",
-        standard_model="standard",
-        strong_model="strong",
-    )
-
-    with patch(
-        "src.core.cross_lingual_process_and_extract_evidence.extract_evidence.providers.ChatOpenAI"
-    ) as chat_cls:
-        chat = MagicMock()
-        structured = MagicMock()
-        structured.invoke.return_value = DemoSchema(answer="ok")
-        chat.with_structured_output.return_value = structured
-        chat_cls.return_value = chat
-
-        provider = LangChainEvidenceProvider(ctx)
-        result = provider.invoke_structured(
-            prompt="Return JSON.",
-            output_schema=DemoSchema,
-            tier=EvidenceModelTier.STRONG,
-            stage="demo",
-        )
-
-    assert result.answer == "ok"
-    chat_cls.assert_called_with(
-        model="strong",
-        api_key=provider._secret,
-        base_url="http://localhost:8001/v1",
-        temperature=0.0,
-        timeout=60,
-    )
+[已省略 52 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from unittest.mock import MagicMock, patch
 ```
 
 **Step 2: Run test to verify it fails**
@@ -707,83 +381,8 @@ Expected: FAIL because provider does not exist.
 Follow the current translator style but keep it in the evidence module:
 
 ```python
-"""LLM provider for structured evidence extraction."""
-from __future__ import annotations
-
-from enum import Enum
-from typing import TypeVar
-
-import httpx
-import openai
-from langchain_core.messages import HumanMessage
-from langchain_openai import ChatOpenAI
-from loguru import logger
-from pydantic import BaseModel, SecretStr
-
-from .config_context import EvidenceExtractionConfigContext
-
-
-SchemaT = TypeVar("SchemaT", bound=BaseModel)
-
-
-class EvidenceModelTier(str, Enum):
-    FAST = "fast"
-    STANDARD = "standard"
-    STRONG = "strong"
-
-
-class LangChainEvidenceProvider:
-    """Structured-output LLM provider for evidence extraction stages."""
-
-    _TRANSIENT_EXCEPTIONS = (
-        openai.APITimeoutError,
-        openai.APIConnectionError,
-        openai.RateLimitError,
-        openai.InternalServerError,
-        httpx.TimeoutException,
-        httpx.ConnectError,
-    )
-
-    def __init__(self, ctx: EvidenceExtractionConfigContext):
-        self._ctx = ctx
-        self._secret = SecretStr(ctx.api_key)
-
-    def _model_for_tier(self, tier: EvidenceModelTier) -> str:
-        if tier == EvidenceModelTier.FAST:
-            return self._ctx.fast_model
-        if tier == EvidenceModelTier.STANDARD:
-            return self._ctx.standard_model
-        return self._ctx.strong_model
-
-    def invoke_structured(
-        self,
-        prompt: str,
-        output_schema: type[SchemaT],
-        tier: EvidenceModelTier,
-        stage: str,
-    ) -> SchemaT:
-        model_name = self._model_for_tier(tier)
-        llm = ChatOpenAI(
-            model=model_name,
-            api_key=self._secret,
-            base_url=self._ctx.base_url,
-            temperature=self._ctx.temperature,
-            timeout=self._ctx.timeout,
-        )
-        structured = llm.with_structured_output(output_schema, method="json_schema")
-        last_exc: Exception | None = None
-        for attempt in range(1, self._ctx.max_retries + 1):
-            try:
-                return structured.invoke([HumanMessage(content=prompt)])
-            except self._TRANSIENT_EXCEPTIONS as exc:
-                last_exc = exc
-                logger.warning("Stage {} transient failure {}/{}: {}", stage, attempt, self._ctx.max_retries, exc)
-            except Exception as exc:
-                last_exc = exc
-                if attempt >= 2:
-                    break
-                logger.warning("Stage {} structured output failure {}/2: {}", stage, attempt, exc)
-        raise RuntimeError(f"Stage {stage} failed structured output") from last_exc
+[已省略 78 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""LLM provider for structured evidence extraction."""
 ```
 
 If the project model backend cannot support `method="json_schema"`, add a targeted fallback inside this provider only. Do not scatter fallback logic across stages.
@@ -818,123 +417,15 @@ git commit -m "feat: add evidence extraction llm provider"
 **Step 1: Write failing source grounding tests**
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-    PageSpan,
-    SourceLocation,
-    SourcePrecision,
-    Track,
-    TrackDocument,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import SourceGrounder
-
-
-def _doc() -> TrackDocument:
-    text = "Page one BRCA1 evidence.\n\nPage two has c.68_69delAG evidence."
-    return TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text=text,
-        page_spans=[
-            PageSpan(span_id="p1", page=1, start_offset=0, end_offset=24),
-            PageSpan(span_id="p2", page=2, start_offset=26, end_offset=len(text)),
-        ],
-    )
-
-
-def test_source_grounding_keeps_exact_source():
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="BRCA1",
-        source=SourceLocation(
-            span_id="p1",
-            page=1,
-            start_offset=9,
-            end_offset=14,
-            context_type="text",
-            context_ref="Results",
-            text_snippet="BRCA1",
-            source_precision=SourcePrecision.EXACT,
-        ),
-        confidence=0.9,
-    )
-
-    grounded = SourceGrounder().ground_items(_doc(), [item])
-
-    assert grounded[0].source.source_precision == SourcePrecision.EXACT
-    assert grounded[0].raw_source is None
-
-
-def test_source_grounding_corrects_wrong_offset():
-    item = EvidenceItem(
-        field_id="A.variant_hgvs_c",
-        category="A",
-        field_name="HGVS cDNA",
-        status=EvidenceStatus.FOUND,
-        value="c.68_69delAG",
-        source=SourceLocation(
-            span_id="p1",
-            page=1,
-            start_offset=0,
-            end_offset=12,
-            context_type="text",
-            context_ref="Table 1",
-            text_snippet="c.68_69delAG",
-            source_precision=SourcePrecision.EXACT,
-        ),
-        confidence=0.9,
-    )
-
-    grounded = SourceGrounder().ground_items(_doc(), [item])
-
-    assert grounded[0].source.page == 2
-    assert grounded[0].source.source_precision == SourcePrecision.CORRECTED
-    assert grounded[0].raw_source is not None
+[已省略 77 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 2: Write failing quality validation tests**
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import QualityValidator
-
-
-def test_quality_validation_flags_found_item_without_source():
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="BRCA1",
-        confidence=0.9,
-    )
-
-    report = QualityValidator(required_field_ids=set()).validate([item], contradictions=[])
-
-    assert report.passed is False
-    assert report.issues[0].issue_type == "missing_source"
-
-
-def test_quality_validation_marks_unscorable_when_required_item_missing():
-    item = EvidenceItem(
-        field_id="B.disease_diagnosis",
-        category="B",
-        field_name="Disease diagnosis",
-        status=EvidenceStatus.NOT_FOUND,
-        value=None,
-        confidence=0.0,
-    )
-
-    report = QualityValidator(required_field_ids={"B.disease_diagnosis"}).validate([item], contradictions=[])
-
-    assert report.scorable is False
+[已省略 37 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
 ```
 
 **Step 3: Run tests to verify they fail**
@@ -1077,32 +568,8 @@ git commit -m "feat: add evidence extraction stages"
 **Step 1: Write failing workflow tests**
 
 ```python
-import pytest
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.api import EvidenceExtractionService
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    PageSpan,
-    Track,
-    TrackDocument,
-)
-
-
-@pytest.mark.asyncio
-async def test_service_returns_not_relevant(fake_stage_factory, mock_config):
-    fake_stage_factory.evidence_map.relevant = False
-    service = EvidenceExtractionService(cfg=mock_config, stage_factory=fake_stage_factory)
-
-    result = await service.run(
-        TrackDocument(
-            document_id="doc-1",
-            track=Track.ORIGINAL,
-            formatted_text="unrelated paper",
-            page_spans=[PageSpan(span_id="p1", page=1, start_offset=0, end_offset=15)],
-        )
-    )
-
-    assert result.status == "not_relevant"
-    assert result.evidence_items == []
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import pytest
 ```
 
 Add a second test for a completed path with fake stage outputs.

@@ -98,31 +98,8 @@ Expected: at least `test_fuzzy_match_value_treats_dash_variants_as_equivalent` f
 In `benchmark/layer3/evaluate.py`, add near the comparison section:
 
 ```python
-import unicodedata
-
-
-_PUNCT_TRANSLATION = str.maketrans({
-    "‐": "-",
-    "‑": "-",
-    "‒": "-",
-    "–": "-",
-    "—": "-",
-    "―": "-",
-    "−": "-",
-    "－": "-",
-    "‘": "'",
-    "’": "'",
-    "“": '"',
-    "”": '"',
-})
-
-
-def normalize_comparison_text(value: str) -> str:
-    """Normalize harmless typography differences for benchmark matching."""
-    normalized = unicodedata.normalize("NFKC", value)
-    normalized = normalized.translate(_PUNCT_TRANSLATION)
-    normalized = re.sub(r"\s+", " ", normalized)
-    return normalized.strip()
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import unicodedata
 ```
 
 Update `fuzzy_match_value`:
@@ -248,67 +225,8 @@ git commit -m "fix: clarify gene symbol extraction prompt"
 Append to `test_normalizer.py`:
 
 ```python
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import FieldValueNormalizer
-
-
-def test_field_value_normalizer_extracts_gene_from_related_phrase() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="AARS2-mutation related mitochondrial disease",
-        confidence=0.74,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "AARS2"
-
-
-def test_field_value_normalizer_preserves_plain_gene_symbol() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="ABCA3",
-        confidence=0.95,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "ABCA3"
-
-
-def test_field_value_normalizer_extracts_lowercase_related_gene_phrase() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="aars2-related mitochondrial disease",
-        confidence=0.74,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "AARS2"
-
-
-def test_field_value_normalizer_uses_token_before_relationship_hint() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="Mito AARS2-related disease",
-        confidence=0.74,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "AARS2"
+[已省略 62 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import FieldValueNormalizer
 ```
 
 **Step 2: Run tests to verify failure**
@@ -417,79 +335,8 @@ def test_catalog_prompt_relationship_distinguishes_established_from_preliminary(
 Append to `test_normalizer.py`:
 
 ```python
-def test_field_value_normalizer_maps_known_disease_gene_to_causative() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_disease_relationship",
-        category="A",
-        field_name="Reported gene-disease relationship",
-        status=EvidenceStatus.FOUND,
-        value="known disease gene",
-        confidence=0.9,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "causative"
-
-
-def test_field_value_normalizer_keeps_preliminary_association_as_associated() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_disease_relationship",
-        category="A",
-        field_name="Reported gene-disease relationship",
-        status=EvidenceStatus.FOUND,
-        value="preliminary association only",
-        confidence=0.8,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "associated"
-
-
-def test_field_value_normalizer_does_not_upgrade_negated_causal_text() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_disease_relationship",
-        category="A",
-        field_name="Reported gene-disease relationship",
-        status=EvidenceStatus.FOUND,
-        value="non-causal association",
-        confidence=0.8,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "associated"
-
-
-def test_field_value_normalizer_does_not_upgrade_not_disease_gene_text() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_disease_relationship",
-        category="A",
-        field_name="Reported gene-disease relationship",
-        status=EvidenceStatus.FOUND,
-        value="not a known disease gene",
-        confidence=0.8,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "uncertain"
-
-
-def test_field_value_normalizer_prefers_hedged_association_over_causative_keyword() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_disease_relationship",
-        category="A",
-        field_name="Reported gene-disease relationship",
-        status=EvidenceStatus.FOUND,
-        value="possibly causative but only a preliminary association",
-        confidence=0.8,
-    )
-
-    normalized = FieldValueNormalizer.normalize_items([item])
-
-    assert normalized[0].value == "associated"
+[已省略 74 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_field_value_normalizer_maps_known_disease_gene_to_causative() -> None:
 ```
 
 **Step 3: Run tests to verify failure**
@@ -530,54 +377,8 @@ In `FieldValueNormalizer._normalize_enum()`, add negation and hedging checks bef
 Then update `keyword_map` to use word-safe regex patterns through a helper rather than bare `kw in raw`. Preserve the existing non-relationship enum mappings by converting each phrase to a regex pattern:
 
 ```python
-        keyword_map = {
-            "causative": (
-                r"\bcauses?\b",
-                r"\bcausative\b",
-                r"\bcausal\b",
-                r"\bpathogenic\b",
-                r"\bresponsible\b",
-                r"\bknown disease gene\b",
-                r"\bdisease gene\b",
-            ),
-            "associated": (
-                r"\bassociated\b",
-                r"\bassociation\b",
-                r"\blink(?:ed)?\b",
-                r"\brelated\b",
-            ),
-            "susceptibility": (
-                r"\bsusceptibility\b",
-                r"\bsusceptible\b",
-                r"\brisk\b",
-                r"\bpredispos",
-            ),
-            "uncertain": (
-                r"\buncertain\b",
-                r"\bunclear\b",
-                r"\bpossible\b",
-                r"\bpotential\b",
-            ),
-            "disputed": (
-                r"\bdisputed\b",
-                r"\bcontroversial\b",
-                r"\bconflicting\b",
-            ),
-            "refuted": (
-                r"\brefuted\b",
-                r"\brefute\b",
-                r"\bno evidence\b",
-                r"\bnot supported\b",
-            ),
-            "no_relationship": (
-                r"\bno relationship\b",
-                r"\bno known\b",
-                r"\bnot related\b",
-            ),
-        }
-        for value, patterns in keyword_map.items():
-            if any(re.search(pattern, raw) for pattern in patterns):
-                return item.model_copy(update={"value": value})
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：keyword_map = {
 ```
 
 Keep exact enum match first, then negation/hedging checks, then word-boundary positive keyword matching. Do not add `preliminary association` to the keyword map because existing exact substring handling can make that entry unreachable; handle it explicitly before positive keyword mapping.
@@ -614,34 +415,8 @@ git commit -m "fix: tighten gene disease relationship extraction"
 Append:
 
 ```python
-from benchmark.layer3.evaluate import compare_evidence
-
-
-def test_compare_evidence_counts_extra_found_candidate_as_over_extraction() -> None:
-    expected = [{"field_id": "A.gene_symbol", "value": "AARS2"}]
-    extracted = [
-        {"field_id": "A.gene_symbol", "status": "found", "value": "AARS2", "confidence": 0.9},
-        {"field_id": "A.gene_symbol", "status": "found", "value": "BRCA1", "confidence": 0.6},
-    ]
-
-    matches = compare_evidence(expected, extracted)
-
-    assert matches[0].matched
-    assert matches[0].match_type == "exact"
-    assert matches[0].extra_found_values == ["BRCA1"]
-
-
-def test_compare_evidence_deduplicates_extra_found_values() -> None:
-    expected = [{"field_id": "A.gene_symbol", "value": "AARS2"}]
-    extracted = [
-        {"field_id": "A.gene_symbol", "status": "found", "value": "AARS2", "confidence": 0.9},
-        {"field_id": "A.gene_symbol", "status": "found", "value": "BRCA1", "confidence": 0.6},
-        {"field_id": "A.gene_symbol", "status": "found", "value": "BRCA1", "confidence": 0.5},
-    ]
-
-    matches = compare_evidence(expected, extracted)
-
-    assert matches[0].extra_found_values == ["BRCA1"]
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：from benchmark.layer3.evaluate import compare_evidence
 ```
 
 **Step 2: Run test to verify failure**

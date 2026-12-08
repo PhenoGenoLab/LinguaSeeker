@@ -166,51 +166,8 @@ git commit -m "refactor(rust-io): add files-io and literature-io as path depende
 Replace `libs/rust-io/src/lib.rs` with:
 
 ```rust
-use pyo3::prelude::*;
-
-#[pymodule]
-fn rust_io(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    // ── literature submodule ──
-    let literature = PyModule::new(m.py(), "literature")?;
-    literature.add_function(wrap_pyfunction!(
-        literature_io::py::fetch_one, &literature
-    )?)?;
-    literature.add_function(wrap_pyfunction!(
-        literature_io::py::fetch_multi, &literature
-    )?)?;
-    literature.add_function(wrap_pyfunction!(
-        literature_io::py::scrape_web, &literature
-    )?)?;
-    literature.add_function(wrap_pyfunction!(
-        literature_io::py::scrape_html, &literature
-    )?)?;
-    literature.add_function(wrap_pyfunction!(
-        literature_io::py::extract_pdf_links, &literature
-    )?)?;
-    m.add_submodule(&literature)?;
-
-    // ── files submodule ──
-    let files = PyModule::new(m.py(), "files")?;
-    files.add_class::<files_io::py::file::File>()?;
-    files.add_function(wrap_pyfunction!(
-        files_io::py::parallel::batch_copy, &files
-    )?)?;
-    files.add_function(wrap_pyfunction!(
-        files_io::py::parallel::batch_compress, &files
-    )?)?;
-    files.add_function(wrap_pyfunction!(
-        files_io::py::parallel::batch_copy_async, &files
-    )?)?;
-    files.add_function(wrap_pyfunction!(
-        files_io::py::dedup::check_duplicate, &files
-    )?)?;
-    files.add_function(wrap_pyfunction!(
-        files_io::py::dedup::batch_hash, &files
-    )?)?;
-    m.add_submodule(&files)?;
-
-    Ok(())
-}
+[已省略 46 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：use pyo3::prelude::*;
 ```
 
 **Step 2: Delete duplicate source files**
@@ -481,34 +438,8 @@ Expected: `All assertions passed`
 ## Final Directory Structure
 
 ```
-libs/
-├── rust-io/                    # Single installable PyO3 package
-│   ├── Cargo.toml              # depends on files-io + literature-io
-│   ├── Cargo.lock
-│   ├── pyproject.toml          # NEW — makes it pip-installable
-│   └── src/
-│       └── lib.rs              # Facade — #[pymodule] delegates to sub-crates
-├── files-io/                   # Pure Rust library (rlib)
-│   ├── Cargo.toml              # cdylib removed
-│   ├── Cargo.lock
-│   └── src/
-│       ├── lib.rs              # pub mod exports
-│       ├── error.rs
-│       ├── hash.rs
-│       ├── backends/
-│       ├── archive/
-│       └── py/
-└── literature-io/              # Pure Rust library (rlib)
-    ├── Cargo.toml              # cdylib removed
-    ├── Cargo.lock
-    └── src/
-        ├── lib.rs              # pub mod exports
-        ├── error.rs
-        ├── types.rs
-        ├── client.rs
-        ├── providers/
-        ├── scraper.rs
-        └── py/
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：libs/
 ```
 
 ## Rollback Plan

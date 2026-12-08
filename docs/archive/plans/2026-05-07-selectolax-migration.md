@@ -173,34 +173,8 @@ from selectolax.parser import HTMLParser
 Replace the function body (lines 34-61):
 
 ```python
-def _fallback_extract_items_from_html(html_text: str, limit: int) -> List[Dict[str, Any]]:
-    """Extract items from HTML by parsing paperinformation links."""
-    tree = HTMLParser(html_text or "")
-    seen_links: set[str] = set()
-    items: List[Dict[str, Any]] = []
-    for node in tree.css("a[href]"):
-        href = str(node.attributes.get("href") or "").strip()
-        if "paperinformation?paperid=" not in href:
-            continue
-        detail_link = urljoin(BASE_URL, href)
-        if detail_link in seen_links:
-            continue
-        seen_links.add(detail_link)
-        title = re.sub(r"\s+", " ", node.text(deep=True, separator=" ")).strip()
-        if not title:
-            title = f"Hans Paper {len(items) + 1}"
-        items.append({
-            "title": title,
-            "authors": None,
-            "year": None,
-            "journal": None,
-            "subject": None,
-            "detail_link": detail_link,
-            "index": len(items),
-        })
-        if len(items) >= max(1, limit):
-            break
-    return items
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _fallback_extract_items_from_html(html_text: str, limit: int) -> List[Dict[str, Any]]:
 ```
 
 **Step 3: Run tests**

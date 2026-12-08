@@ -507,41 +507,8 @@ Expected: FAIL (returns "correction")
 **Step 3: Reorder pattern matching**
 
 ```python
-def _detect_intent(self, message: str) -> str:
-    """Detect user intent: question, correction, or note.
-
-    Priority: question > correction > note.
-    Ambiguous messages (e.g. "change X to Y?") default to question
-    as the less destructive intent.
-    """
-    msg_lower = message.lower()
-
-    # Check question patterns FIRST (higher priority)
-    question_patterns = [
-        r"\?",
-        r"\bwhat\b",
-        r"\bwhy\b",
-        r"\bhow\b",
-        r"\bwhich\b",
-        r"\b什么\b",
-        r"\b为什么\b",
-        r"\b如何\b",
-    ]
-    if any(re.search(p, msg_lower) for p in question_patterns):
-        return "question"
-
-    # Only check correction patterns if not a question
-    correction_patterns = [
-        r"\bchange\b.*\bto\b",
-        r"\bupdate\b.*\bto\b",
-        r"\bcorrect\b.*\bto\b",
-        r"\b修改\b.*\b为\b",
-        r"\b改为\b",
-    ]
-    if any(re.search(p, msg_lower) for p in correction_patterns):
-        return "correction"
-
-    return "note"
+[已省略 36 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _detect_intent(self, message: str) -> str:
 ```
 
 **Step 4: Run test to verify it passes**

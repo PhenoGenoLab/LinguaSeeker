@@ -65,48 +65,8 @@ Expected: PASS
 Create `database/migrations/versions/2026-06-08_remove_run_evidence_canonical_fk.py`:
 
 ```python
-"""Remove dead canonical_evidence_id FK from run_evidence_items.
-
-Revision ID: rm_canonical_fk_20260608
-Revises: lit_profiles_20260608
-"""
-from __future__ import annotations
-
-from alembic import op
-import sqlalchemy as sa
-
-
-revision = "rm_canonical_fk_20260608"
-down_revision = "lit_profiles_20260608"
-branch_labels = None
-depends_on = None
-
-
-def upgrade() -> None:
-    op.drop_index(
-        "ix_run_evidence_items_canonical_evidence_id",
-        table_name="run_evidence_items",
-    )
-    op.drop_column("run_evidence_items", "canonical_evidence_id")
-
-
-def downgrade() -> None:
-    op.add_column(
-        "run_evidence_items",
-        sa.Column("canonical_evidence_id", sa.UUID(), nullable=True),
-    )
-    op.create_index(
-        "ix_run_evidence_items_canonical_evidence_id",
-        "run_evidence_items",
-        ["canonical_evidence_id"],
-    )
-    op.create_foreign_key(
-        "fk_run_evidence_items_canonical_evidence_id",
-        "run_evidence_items",
-        "canonical_evidence_items",
-        ["canonical_evidence_id"],
-        ["canonical_evidence_id"],
-    )
+[已省略 43 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Remove dead canonical_evidence_id FK from run_evidence_items.
 ```
 
 **Step 6: Commit**
@@ -135,45 +95,8 @@ Read `backend/src/core/visualize_evidence_with_expert_in_loop/source_linker.py` 
 Create `backend/tests/core/visualize_evidence_with_expert_in_loop/test_source_linker.py`:
 
 ```python
-"""Tests for SourceLinker read path."""
-from __future__ import annotations
-
-from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
-
-import pytest
-
-
-@pytest.mark.asyncio
-async def test_get_track_span_loads_canonical_then_fetches_run() -> None:
-    """SourceLinker.get_track_span loads canonical item first, then fetches the best run via current_best_run_evidence_id."""
-    from src.core.visualize_evidence_with_expert_in_loop.source_linker import SourceLinker
-
-    session = MagicMock()
-    canonical_id = uuid4()
-    best_run_id = uuid4()
-
-    # Mock canonical item with current_best_run_evidence_id
-    mock_canonical = MagicMock()
-    mock_canonical.current_best_run_evidence_id = best_run_id
-
-    # Mock the best run evidence item
-    mock_run = MagicMock()
-    mock_run.source_span = {"text_snippet": "test", "start_offset": 0, "end_offset": 4}
-    mock_run.track = "original"
-
-    # First execute returns canonical, second returns run
-    canonical_result = MagicMock()
-    canonical_result.scalar_one_or_none.return_value = mock_canonical
-    run_result = MagicMock()
-    run_result.scalar_one_or_none.return_value = mock_run
-    session.execute = AsyncMock(side_effect=[canonical_result, run_result])
-
-    linker = SourceLinker(session)
-    span = await linker.get_track_span(canonical_evidence_id=canonical_id, track="original")
-
-    assert span is not None
-    assert session.execute.await_count == 2
+[已省略 40 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for SourceLinker read path."""
 ```
 
 **Step 3: Run test to verify it fails**
@@ -199,36 +122,8 @@ async def get_track_span(self, *, canonical_evidence_id: UUID, track: str) -> Tr
 
 Replace with:
 ```python
-async def get_track_span(self, *, canonical_evidence_id: UUID, track: str) -> TrackSpan | None:
-    """Load the best run evidence item for a canonical item on the given track.
-
-    Resolution: CanonicalEvidenceItem.current_best_run_evidence_id → RunEvidenceItem.
-    Falls back to identity-tuple lookup if current_best_run_evidence_id is NULL.
-    """
-    # Step 1: Load canonical item to get current_best_run_evidence_id
-    canonical_stmt = (
-        select(CanonicalEvidenceItem.current_best_run_evidence_id)
-        .where(CanonicalEvidenceItem.canonical_evidence_id == canonical_evidence_id)
-    )
-    canonical_result = await self._session.execute(canonical_stmt)
-    best_run_id = canonical_result.scalar_one_or_none()
-
-    if best_run_id is None:
-        return None
-
-    # Step 2: Load the best run item
-    run_stmt = (
-        select(RunEvidenceItem)
-        .where(RunEvidenceItem.run_evidence_item_id == best_run_id)
-    )
-    run_result = await self._session.execute(run_stmt)
-    run_item = run_result.scalar_one_or_none()
-
-    if run_item is None:
-        return None
-
-    # Step 3: Build TrackSpan from the run item
-    return self._build_track_span(run_item, track)
+[已省略 31 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：async def get_track_span(self, *, canonical_evidence_id: UUID, track: str) -> TrackSpan | None:
 ```
 
 Extract the span-building logic into a helper `_build_track_span(self, run_item, track) -> TrackSpan | None`.
@@ -264,51 +159,8 @@ Read `backend/src/core/visualize_evidence_with_expert_in_loop/chat_service.py` �
 Create `backend/tests/core/visualize_evidence_with_expert_in_loop/test_chat_service.py`:
 
 ```python
-"""Tests for ChatService._build_evidence_context read path."""
-from __future__ import annotations
-
-from unittest.mock import AsyncMock, MagicMock
-from uuid import uuid4
-
-import pytest
-
-
-@pytest.mark.asyncio
-async def test_build_evidence_context_uses_current_best_run_id() -> None:
-    """_build_evidence_context resolves canonical → current_best_run_evidence_id → RunEvidenceItem."""
-    from src.core.visualize_evidence_with_expert_in_loop.chat_service import ChatService
-
-    session = MagicMock()
-    canonical_id = uuid4()
-    best_run_id = uuid4()
-
-    # Mock canonical item
-    mock_canonical = MagicMock()
-    mock_canonical.canonical_evidence_id = canonical_id
-    mock_canonical.active_payload = {"value": "BRCA1", "field_name": "Gene Symbol"}
-    mock_canonical.current_best_run_evidence_id = best_run_id
-
-    # Mock best run item (for source_span)
-    mock_run = MagicMock()
-    mock_run.source_span = {"text_snippet": "BRCA1 variant"}
-    mock_run.run_evidence_item_id = best_run_id
-
-    canonical_result = MagicMock()
-    canonical_result.scalar_one_or_none.return_value = mock_canonical
-
-    run_result = MagicMock()
-    run_result.scalar_one_or_none.return_value = mock_run
-
-    entity_result = MagicMock()
-    entity_result.scalars.return_value.all.return_value = []
-
-    session.execute = AsyncMock(side_effect=[canonical_result, run_result, entity_result])
-
-    chat_svc = ChatService(session)
-    context = await chat_svc._build_evidence_context(canonical_evidence_id=canonical_id)
-
-    assert isinstance(context, str)
-    assert "BRCA1" in context
+[已省略 46 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for ChatService._build_evidence_context read path."""
 ```
 
 **Step 3: Run test to verify it fails**
@@ -382,35 +234,8 @@ git commit -m "fix(chat_service): use current_best_run_evidence_id instead of de
 Add to `backend/tests/core/standardize_entities_and_align_knowledge/test_literature_profile_refresh.py`:
 
 ```python
-@pytest.mark.asyncio
-async def test_standardization_service_refreshes_search_index() -> None:
-    """StandardizationService.run() triggers search index refresh."""
-    # Same setup as existing test_standardization_service_refreshes_literature_profile
-    from src.core.standardize_entities_and_align_knowledge.contracts import (
-        MatchStatus, StandardizationInput, TerminologyMatch,
-    )
-    from src.core.standardize_entities_and_align_knowledge.core import StandardizationService
-
-    matcher = AsyncMock()
-    repository = AsyncMock()
-    repository.ensure_run_parents = AsyncMock()
-    repository.upsert_normalized_entity = AsyncMock(return_value=uuid4())
-    repository.persist_run_evidence = AsyncMock()
-    repository.persist_bindings = AsyncMock()
-    repository.upsert_canonical_evidence = AsyncMock()
-    repository.refresh_literature_profile = AsyncMock()
-    repository.refresh_search_index = AsyncMock()
-    matcher.match.return_value = TerminologyMatch(
-        candidate_id="c1", status=MatchStatus.UNMAPPED, matched_entry=None, similarity_score=0.0,
-    )
-
-    service = StandardizationService(matcher=matcher, repository=repository)
-    input_data = StandardizationInput(
-        source_document_id=uuid4(), processing_run_id=uuid4(),
-        document_id=uuid4(), candidates=[], track_payloads={},
-    )
-    await service.run(input_data)
-    repository.refresh_search_index.assert_awaited_once()
+[已省略 30 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Run test to verify it fails**
@@ -490,36 +315,8 @@ git commit -m "fix(sync): wire frontend_search_index refresh into Phase 3 and Ph
 Replace the `evidence_groups` field definition with:
 
 ```python
-    evidence_groups: Mapped[list] = mapped_column(
-        JSONB, nullable=False, default=list, server_default=text("'[]'")
-    )
-    # evidence_groups schema (produced by LiteratureProfileRepository._build_evidence_groups):
-    # [
-    #   {
-    #     "group_id": str,           # Corresponds to active_payload.group_id
-    #     "summary": {
-    #       "gene": str | null,      # From A.gene_symbol / A.gene_aliases
-    #       "variant": str | null,   # From A.variant_hgvs_c/p/g / A.variant_legacy_name
-    #       "disease": str | null,   # From B.disease_diagnosis / B.clinical_diagnosis / B.hpo_terms
-    #       "classification": str | null,  # From J.authority_classification / J.clinvar_assertion
-    #     },
-    #     "avg_confidence": float | null,
-    #     "field_count": int,
-    #     "review_status": str,      # "provisional" | "approved" | "corrected" | "rejected"
-    #     "fields": [
-    #       {
-    #         "canonical_evidence_id": str,
-    #         "field_id": str,
-    #         "field_name": str | null,
-    #         "category": str | null,
-    #         "value": str | null,
-    #         "confidence": float | null,
-    #         "status": str | null,
-    #         "track": str | null,   # "original" | "translated"
-    #       }
-    #     ]
-    #   }
-    # ]
+[已省略 31 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：evidence_groups: Mapped[list] = mapped_column(
 ```
 
 **Step 2: Commit**
@@ -543,53 +340,8 @@ git commit -m "docs(db): document evidence_groups JSONB schema on LiteratureProf
 **Step 1: Create the Alembic migration**
 
 ```python
-"""Add reviewed_unmappable to normalized_entities.standardization_status.
-
-Revision ID: reviewed_unmappable_20260608
-Revises: rm_canonical_fk_20260608
-"""
-from __future__ import annotations
-
-from alembic import op
-
-revision = "reviewed_unmappable_20260608"
-down_revision = "rm_canonical_fk_20260608"
-branch_labels = None
-depends_on = None
-
-
-def upgrade() -> None:
-    # Add the new value to the existing status column.
-    # PostgreSQL allows adding enum values to VARCHAR columns without migration issues
-    # since standardization_status is a plain String(32), not a PostgreSQL ENUM type.
-    # No DDL change needed — the column already accepts any string.
-    # Update the partial unique index to exclude reviewed_unmappable from the unmapped constraint.
-    op.drop_index(
-        "uq_normalized_entities_unmapped_raw_text",
-        table_name="normalized_entities",
-    )
-    op.create_index(
-        "uq_normalized_entities_unmapped_raw_text",
-        "normalized_entities",
-        ["entity_type", "normalized_raw_text"],
-        unique=True,
-        postgresql_where="standardization_status = 'unmapped'",
-    )
-    # Add a new partial unique index for reviewed_unmappable
-    op.create_index(
-        "uq_normalized_entities_reviewed_unmappable_raw_text",
-        "normalized_entities",
-        ["entity_type", "normalized_raw_text"],
-        unique=True,
-        postgresql_where="standardization_status = 'reviewed_unmappable'",
-    )
-
-
-def downgrade() -> None:
-    op.drop_index(
-        "uq_normalized_entities_reviewed_unmappable_raw_text",
-        table_name="normalized_entities",
-    )
+[已省略 48 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Add reviewed_unmappable to normalized_entities.standardization_status.
 ```
 
 **Step 2: Update the contracts if there's a MatchStatus enum**
@@ -617,53 +369,8 @@ git commit -m "feat(db): add reviewed_unmappable status to normalized_entities"
 **Step 1: Create the Alembic migration**
 
 ```python
-"""Extract pipeline_status as a dedicated column on pipeline_run_states.
-
-Revision ID: extract_pipeline_status_20260608
-Revises: reviewed_unmappable_20260608
-"""
-from __future__ import annotations
-
-from alembic import op
-import sqlalchemy as sa
-
-revision = "extract_pipeline_status_20260608"
-down_revision = "reviewed_unmappable_20260608"
-branch_labels = None
-depends_on = None
-
-
-def upgrade() -> None:
-    op.add_column(
-        "pipeline_run_states",
-        sa.Column("pipeline_status", sa.String(32), nullable=False, server_default="pending"),
-    )
-    op.add_column(
-        "pipeline_run_states",
-        sa.Column("last_completed_stage", sa.String(64), nullable=True),
-    )
-    # Backfill from existing state_json
-    op.execute("""
-        UPDATE pipeline_run_states
-        SET pipeline_status = COALESCE(state_json ->> 'pipeline_status', 'pending')
-    """)
-    # Add a regular B-tree index
-    op.create_index(
-        "ix_pipeline_run_states_pipeline_status",
-        "pipeline_run_states",
-        ["pipeline_status"],
-    )
-    # Drop the old expression index
-    op.drop_index(
-        "ix_pipeline_run_states_pipeline_status_expr",
-        table_name="pipeline_run_states",
-    )
-
-
-def downgrade() -> None:
-    op.drop_index("ix_pipeline_run_states_pipeline_status", table_name="pipeline_run_states")
-    op.drop_column("pipeline_run_states", "last_completed_stage")
-    op.drop_column("pipeline_run_states", "pipeline_status")
+[已省略 48 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Extract pipeline_status as a dedicated column on pipeline_run_states.
 ```
 
 **Step 2: Add `pipeline_status` column to the ORM model**

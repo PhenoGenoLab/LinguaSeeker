@@ -68,54 +68,8 @@ Add imports in `test_contracts.py`:
 Append:
 
 ```python
-def test_extraction_target_contract_normalizes_scope_identity() -> None:
-    target = ExtractionTarget(
-        gene_symbol=" abca3 ",
-        disease_name=" Interstitial lung disease due to ABCA3 deficiency ",
-        variant_hgvs_p=" p.Q215* ",
-        clingen_entry_id="CGGV:0001",
-    )
-
-    assert target.gene_symbol == "ABCA3"
-    assert target.disease_name == "Interstitial lung disease due to ABCA3 deficiency"
-    assert target.scope_key == (
-        "gene=ABCA3|disease=interstitial lung disease due to abca3 deficiency|"
-        "variant_p=p.Q215*|clingen=CGGV:0001"
-    )
-
-
-def test_track_document_and_result_carry_extraction_target() -> None:
-    target = ExtractionTarget(gene_symbol="ABCA3", disease_name="ABCA3 deficiency")
-    doc = TrackDocument(
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        formatted_text="ABCA3 case",
-        page_spans=[],
-        extraction_target=target,
-    )
-    result = EvidenceExtractionResult(
-        status=EvidenceExtractionStatus.COMPLETED,
-        document_id="doc-1",
-        track=Track.ORIGINAL,
-        extraction_target=target,
-    )
-
-    assert doc.extraction_target == target
-    assert result.extraction_target == target
-
-
-def test_evidence_item_defaults_to_primary_role() -> None:
-    item = EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value="ABCA3",
-        confidence=0.9,
-    )
-
-    assert item.evidence_role == EvidenceRole.PRIMARY
-    assert EvidenceRole.PHENOTYPE.value == "phenotype"
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_extraction_target_contract_normalizes_scope_identity() -> None:
 ```
 
 **Step 2: Run test to verify it fails**
@@ -140,80 +94,15 @@ import re
 After `Track`, add:
 
 ```python
-_SPACE_RE = re.compile(r"\s+")
-
-
-class ExtractionTarget(BaseModel):
-    """Target gene-disease hypothesis for extraction."""
-
-    gene_symbol: str
-    disease_name: str
-    variant_hgvs_p: str = ""
-    clingen_entry_id: str = ""
-
-    @model_validator(mode="after")
-    def normalize_target_fields(self) -> "ExtractionTarget":
-        self.gene_symbol = _SPACE_RE.sub(" ", self.gene_symbol.strip()).upper()
-        self.disease_name = _SPACE_RE.sub(" ", self.disease_name.strip())
-        self.variant_hgvs_p = _SPACE_RE.sub(" ", self.variant_hgvs_p.strip())
-        self.clingen_entry_id = _SPACE_RE.sub(" ", self.clingen_entry_id.strip())
-        if not self.gene_symbol:
-            raise ValueError("gene_symbol is required")
-        if not self.disease_name:
-            raise ValueError("disease_name is required")
-        return self
-
-    @property
-    def scope_key(self) -> str:
-        return "|".join([
-            f"gene={self.gene_symbol}",
-            f"disease={self.disease_name.casefold()}",
-            f"variant_p={self.variant_hgvs_p}",
-            f"clingen={self.clingen_entry_id}",
-        ])
-
-
-class EvidenceRole(str, Enum):
-    PRIMARY = "primary"
-    PHENOTYPE = "phenotype"
-    COMPARATOR = "comparator"
-    CONTEXT = "context"
+[已省略 39 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：_SPACE_RE = re.compile(r"\s+")
 ```
 
 Extend:
 
 ```python
-class TrackDocument(BaseModel):
-    ...
-    extraction_target: ExtractionTarget | None = None
-
-
-class EvidenceStatus(str, Enum):
-    ...
-    CONTEXT_CONTAMINATION = "context_contamination"
-
-
-class EvidenceItem(BaseModel):
-    ...
-    evidence_role: EvidenceRole = EvidenceRole.PRIMARY
-
-
-class QualityReport(BaseModel):
-    ...
-    context_contamination_count: int = 0
-
-
-class EvidenceExtractionResult(BaseModel):
-    ...
-    extraction_target: ExtractionTarget | None = None
-    phenotype_evidence: list[EvidenceItem] = Field(default_factory=list)
-    discarded_evidence: list[EvidenceItem] = Field(default_factory=list)
-
-
-class EvidenceExtractionState(BaseModel):
-    ...
-    phenotype_evidence: list[EvidenceItem] = Field(default_factory=list)
-    discarded_evidence: list[EvidenceItem] = Field(default_factory=list)
+[已省略 32 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class TrackDocument(BaseModel):
 ```
 
 Add `"context_contamination"` to `QualityIssue.issue_type`.
@@ -272,34 +161,8 @@ def test_pipeline_graph_state_carries_extraction_target() -> None:
 Append to `test_pipeline_api.py`:
 
 ```python
-@pytest.mark.asyncio
-async def test_post_pipeline_run_accepts_extraction_target(async_client: AsyncClient):
-    with patch("src.api.v1.pipeline.get_pipeline_runner") as mock_get_runner:
-        mock_runner = MagicMock()
-        mock_runner.start = MagicMock(return_value=MagicMock())
-        mock_runner.is_running_for_source = MagicMock(return_value=False)
-        mock_get_runner.return_value = mock_runner
-
-        response = await async_client.post(
-            "/api/v1/pipeline/run",
-            json={
-                "source_type": "local",
-                "filename": "abca3.md",
-                "pre_parsed_markdown": "ABCA3 and CFTR are discussed.",
-                "target": {
-                    "gene_symbol": "ABCA3",
-                    "disease_name": "ABCA3 deficiency",
-                    "variant_hgvs_p": "p.Q215*",
-                    "clingen_entry_id": "CGGV:0001",
-                },
-                "mode": "full",
-            },
-        )
-
-    assert response.status_code == 202
-    state = mock_runner.start.call_args[0][0]
-    assert state.extraction_target.gene_symbol == "ABCA3"
-    assert "gene=ABCA3" in state.source_key
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Run tests to verify failure**
@@ -499,31 +362,8 @@ git commit -m "feat: propagate extraction target through phase 2"
 Append to `test_prompts.py`:
 
 ```python
-def test_catalog_prompt_declares_target_and_strict_entity_rules() -> None:
-    target = ExtractionTarget(
-        gene_symbol="ABCA3",
-        disease_name="interstitial lung disease due to ABCA3 deficiency",
-    )
-
-    prompt = get_catalog_extraction_prompt(
-        document_id="doc",
-        track=Track.ORIGINAL,
-        text="ABCA3 and CFTR are mentioned.",
-        catalog=EVIDENCE_FIELD_SPECS,
-        evidence_map_summary="Genes: ABCA3, CFTR",
-        extraction_target=target,
-    )
-
-    assert "TARGET GENE: ABCA3" in prompt
-    assert "TARGET DISEASE: interstitial lung disease due to ABCA3 deficiency" in prompt
-    assert "Extract evidence ONLY for the target gene-disease pair" in prompt
-    assert "Other genes mentioned for comparison" in prompt
-    assert "gene_symbol field MUST be a single string" in prompt
-    assert "evidence_role" in prompt
-    assert '"primary"' in prompt
-    assert '"phenotype"' in prompt
-    assert '"comparator"' in prompt
-    assert '"context"' in prompt
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_catalog_prompt_declares_target_and_strict_entity_rules() -> None:
 ```
 
 **Step 2: Run test to verify failure**
@@ -617,45 +457,8 @@ Role routing must run **after** group assignment and **before** value normalizat
 Create `test_role_routing.py`:
 
 ```python
-"""Tests for evidence role routing."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceRole,
-    EvidenceStatus,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.stages.role_routing import (
-    EvidenceRoleRouter,
-)
-
-
-def _item(field_id: str, value: str, role: EvidenceRole) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=0.9,
-        evidence_role=role,
-    )
-
-
-def test_role_router_keeps_only_primary_for_extraction_flow() -> None:
-    primary, phenotype, discarded = EvidenceRoleRouter().route([
-        _item("A.gene_symbol", "AARS2", EvidenceRole.PRIMARY),
-        _item("B.disease_diagnosis", "COXPD8", EvidenceRole.PHENOTYPE),
-        _item("B.disease_diagnosis", "Anti-NF155 autoimmune nodopathy", EvidenceRole.COMPARATOR),
-        _item("A.gene_symbol", "CFTR", EvidenceRole.CONTEXT),
-    ])
-
-    assert [item.value for item in primary] == ["AARS2"]
-    assert [item.value for item in phenotype] == ["COXPD8"]
-    assert [item.value for item in discarded] == [
-        "Anti-NF155 autoimmune nodopathy",
-        "CFTR",
-    ]
+[已省略 40 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for evidence role routing."""
 ```
 
 **Step 2: Run test to verify failure**
@@ -674,38 +477,8 @@ Expected: FAIL because `EvidenceRoleRouter` does not exist.
 Create `stages/role_routing.py`:
 
 ```python
-"""Role routing stage — separates primary evidence from phenotype/comparator/context."""
-from __future__ import annotations
-
-from loguru import logger
-
-from ..contracts import EvidenceItem, EvidenceRole
-
-
-class EvidenceRoleRouter:
-    """Routes extracted items by evidence role before normalization."""
-
-    def route(
-        self,
-        items: list[EvidenceItem],
-    ) -> tuple[list[EvidenceItem], list[EvidenceItem], list[EvidenceItem]]:
-        primary: list[EvidenceItem] = []
-        phenotype: list[EvidenceItem] = []
-        discarded: list[EvidenceItem] = []
-        for item in items:
-            if item.evidence_role == EvidenceRole.PRIMARY:
-                primary.append(item)
-            elif item.evidence_role == EvidenceRole.PHENOTYPE:
-                phenotype.append(item)
-            else:
-                logger.info(
-                    "Discarding non-primary evidence item: field_id={}, role={}, value={}",
-                    item.field_id,
-                    item.evidence_role.value,
-                    item.value,
-                )
-                discarded.append(item)
-        return primary, phenotype, discarded
+[已省略 33 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Role routing stage — separates primary evidence from phenotype/comparator/context."""
 ```
 
 In `workflow.py`, import `EvidenceRoleRouter` from the new stage module, instantiate it, add `_node_role_routing()`, and wire it **after** `group_assignment` and **before** `value_normalization` in both sync and async graph builders:
@@ -758,47 +531,8 @@ git commit -m "feat: route non-primary evidence roles"
 Create `test_target_guard.py`:
 
 ```python
-"""Tests for target entity validation."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceStatus,
-    ExtractionTarget,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import (
-    TargetEntityGuard,
-)
-
-
-def _gene_item(value: object) -> EvidenceItem:
-    return EvidenceItem(
-        field_id="A.gene_symbol",
-        category="A",
-        field_name="Gene symbol",
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=0.91,
-    )
-
-
-def test_target_guard_corrects_gene_list_string_when_target_present() -> None:
-    target = ExtractionTarget(gene_symbol="ABCA3", disease_name="ABCA3 deficiency")
-
-    guarded = TargetEntityGuard().apply([_gene_item("['ABCA3', 'CFTR']")], target)
-
-    assert guarded[0].status == EvidenceStatus.FOUND
-    assert guarded[0].value == "ABCA3"
-    assert "list_to_target" in guarded[0].notes
-
-
-def test_target_guard_marks_wrong_gene_as_context_contamination() -> None:
-    target = ExtractionTarget(gene_symbol="ABCA3", disease_name="ABCA3 deficiency")
-
-    guarded = TargetEntityGuard().apply([_gene_item("CFTR")], target)
-
-    assert guarded[0].status == EvidenceStatus.CONTEXT_CONTAMINATION
-    assert "expected ABCA3" in guarded[0].notes
+[已省略 42 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for target entity validation."""
 ```
 
 Add to `test_quality_validation.py`:
@@ -848,59 +582,8 @@ Expected: FAIL because target validation is not implemented.
 In `core.py`, add `ast` import and implement:
 
 ```python
-class TargetEntityGuard:
-    """Validates primary entity fields against the extraction target."""
-
-    def apply(
-        self,
-        items: list[EvidenceItem],
-        extraction_target: ExtractionTarget | None,
-    ) -> list[EvidenceItem]:
-        if extraction_target is None:
-            return items
-        return [self._guard_one(item, extraction_target) for item in items]
-
-    def _guard_one(self, item: EvidenceItem, target: ExtractionTarget) -> EvidenceItem:
-        if item.status != EvidenceStatus.FOUND or item.field_id != "A.gene_symbol":
-            return item
-        values = self._extract_gene_values(item.value)
-        if len(values) > 1:
-            if target.gene_symbol in values:
-                return item.model_copy(update={
-                    "value": target.gene_symbol,
-                    "notes": self._append_note(item.notes, "target_guard:list_to_target"),
-                })
-            return self._contaminated(item, f"target gene {target.gene_symbol} not in extracted gene list {values}")
-        actual = values[0] if values else str(item.value or "").strip().upper()
-        if actual != target.gene_symbol:
-            return self._contaminated(item, f"extracted {actual}, expected {target.gene_symbol}")
-        return item.model_copy(update={"value": target.gene_symbol})
-
-    def _contaminated(self, item: EvidenceItem, reason: str) -> EvidenceItem:
-        return item.model_copy(update={
-            "status": EvidenceStatus.CONTEXT_CONTAMINATION,
-            "notes": self._append_note(item.notes, f"target_guard:{reason}"),
-            "assigned_acmg_codes": [],
-            "assigned_clingen_modules": [],
-        })
-
-    @staticmethod
-    def _extract_gene_values(value: object) -> list[str]:
-        if isinstance(value, list):
-            return [str(entry).strip().upper() for entry in value if str(entry).strip()]
-        text = str(value or "").strip()
-        if text.startswith("["):
-            try:
-                parsed = ast.literal_eval(text)
-            except (SyntaxError, ValueError):
-                return [text.upper()]
-            if isinstance(parsed, list):
-                return [str(entry).strip().upper() for entry in parsed if str(entry).strip()]
-        return [text.upper()] if text else []
-
-    @staticmethod
-    def _append_note(existing: str, note: str) -> str:
-        return f"{existing}; {note}" if existing else note
+[已省略 54 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class TargetEntityGuard:
 ```
 
 Wire `TargetEntityGuard` after role routing and before source grounding (it validates primary evidence items' gene_symbol against the target after role separation, before source grounding re-validates sources).
@@ -986,44 +669,8 @@ def test_target_scope_bindings_change_entity_scope_hash() -> None:
 Append to `test_adapters.py`:
 
 ```python
-def test_dual_result_adapter_carries_target_and_phenotype_evidence() -> None:
-    target = ExtractionTarget(gene_symbol="AARS2", disease_name="AARS2-related leukodystrophy")
-    result = DualEvidenceExtractionResult(
-        document_id="doc-target",
-        original_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-target",
-            track=Track.ORIGINAL,
-            extraction_target=target,
-            phenotype_evidence=[
-                EvidenceItem(
-                    field_id="B.disease_diagnosis",
-                    category="B",
-                    field_name="Disease diagnosis",
-                    status=EvidenceStatus.FOUND,
-                    value="COXPD8",
-                    confidence=0.9,
-                    group_id="gene=AARS2|variant=__missing__",
-                    evidence_role=EvidenceRole.PHENOTYPE,
-                )
-            ],
-        ),
-        translated_result=EvidenceExtractionResult(
-            status=EvidenceExtractionStatus.COMPLETED,
-            document_id="doc-target",
-            track=Track.TRANSLATED,
-            extraction_target=target,
-        ),
-    )
-
-    output = DualResultAdapter().to_standardization_input(
-        result,
-        source_document_id="source",
-        processing_run_id="run",
-    )
-
-    assert output.extraction_target == target
-    assert any(candidate.raw_text == "COXPD8" for candidate in output.candidates)
+[已省略 39 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def test_dual_result_adapter_carries_target_and_phenotype_evidence() -> None:
 ```
 
 **Step 2: Run tests to verify failure**
@@ -1116,54 +763,8 @@ git commit -m "feat: include extraction target in evidence scope"
 Append to `test_evaluate_matching.py`:
 
 ```python
-import pytest
-
-from benchmark.layer3.evaluate import submit_and_poll
-
-
-class FakePipelineClient:
-    def __init__(self) -> None:
-        self.post_payloads = []
-
-    async def post(self, url: str, json: dict, timeout: float):  # noqa: ANN001
-        self.post_payloads.append(json)
-        return FakeResponse(202, {"status_url": "/status"})
-
-    async def get(self, url: str, timeout: float):  # noqa: ANN001
-        return FakeResponse(200, {"pipeline_status": "completed"})
-
-
-class FakeResponse:
-    def __init__(self, status_code: int, payload: dict) -> None:
-        self.status_code = status_code
-        self._payload = payload
-
-    def raise_for_status(self) -> None:
-        return None
-
-    def json(self) -> dict:
-        return self._payload
-
-
-@pytest.mark.asyncio
-async def test_submit_and_poll_sends_extraction_target(monkeypatch) -> None:
-    monkeypatch.setattr("benchmark.layer3.evaluate.POLL_INTERVAL_S", 0)
-    client = FakePipelineClient()
-
-    await submit_and_poll(
-        client,
-        "http://test",
-        pdf_bytes=None,
-        filename="clingen_002.md",
-        pre_parsed_markdown="ABCA3 text",
-        extraction_target={
-            "gene_symbol": "ABCA3",
-            "disease_name": "interstitial lung disease due to ABCA3 deficiency",
-            "clingen_entry_id": "clingen_002",
-        },
-    )
-
-    assert client.post_payloads[0]["target"]["gene_symbol"] == "ABCA3"
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import pytest
 ```
 
 **Step 2: Run test to verify failure**
@@ -1228,69 +829,8 @@ git commit -m "feat: send extraction target in clingen benchmark"
 **Step 1: Write regression tests**
 
 ```python
-"""Regression coverage for target anchoring extraction failures."""
-from __future__ import annotations
-
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.contracts import (
-    EvidenceItem,
-    EvidenceRole,
-    EvidenceStatus,
-    ExtractionTarget,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.stages.role_routing import (
-    EvidenceRoleRouter,
-)
-from src.core.cross_lingual_process_and_extract_evidence.extract_evidence.core import (
-    TargetEntityGuard,
-)
-
-
-def _item(field_id: str, value: object, role: EvidenceRole = EvidenceRole.PRIMARY) -> EvidenceItem:
-    return EvidenceItem(
-        field_id=field_id,
-        category=field_id[0],
-        field_name=field_id,
-        status=EvidenceStatus.FOUND,
-        value=value,
-        confidence=0.9,
-        evidence_role=role,
-    )
-
-
-def test_abca3_target_rejects_cftr_context_gene() -> None:
-    target = ExtractionTarget(
-        gene_symbol="ABCA3",
-        disease_name="interstitial lung disease due to ABCA3 deficiency",
-    )
-
-    guarded = TargetEntityGuard().apply([_item("A.gene_symbol", "CFTR")], target)
-
-    assert guarded[0].status == EvidenceStatus.CONTEXT_CONTAMINATION
-
-
-def test_abca3_target_corrects_gene_list_containing_target() -> None:
-    target = ExtractionTarget(
-        gene_symbol="ABCA3",
-        disease_name="interstitial lung disease due to ABCA3 deficiency",
-    )
-
-    guarded = TargetEntityGuard().apply([_item("A.gene_symbol", "['CFTR', 'ABCA3']")], target)
-
-    assert guarded[0].status == EvidenceStatus.FOUND
-    assert guarded[0].value == "ABCA3"
-
-
-def test_aars2_syndromes_and_nodopathy_do_not_enter_primary_evidence() -> None:
-    primary, phenotype, discarded = EvidenceRoleRouter().route([
-        _item("A.gene_symbol", "AARS2"),
-        _item("B.disease_diagnosis", "COXPD8", EvidenceRole.PHENOTYPE),
-        _item("B.disease_diagnosis", "LKENP", EvidenceRole.PHENOTYPE),
-        _item("B.disease_diagnosis", "Anti-NF155 autoimmune nodopathy", EvidenceRole.COMPARATOR),
-    ])
-
-    assert [item.value for item in primary] == ["AARS2"]
-    assert [item.value for item in phenotype] == ["COXPD8", "LKENP"]
-    assert [item.value for item in discarded] == ["Anti-NF155 autoimmune nodopathy"]
+[已省略 64 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Regression coverage for target anchoring extraction failures."""
 ```
 
 **Step 2: Run regression tests**

@@ -27,54 +27,8 @@ Current `online_acquisition_workflow` has two issues:
 ## Architecture Overview
 
 ```
-                              ┌─────────────────────┐
-                              │  User Query (any)    │
-                              └──────────┬──────────┘
-                                         │
-                              ┌──────────▼──────────┐
-                              │  Query Translator    │
-                              │  (LLM, 6 languages)  │
-                              └──────────┬──────────┘
-                                         │ 6 queries
-                    ┌────────────────────┼────────────────────┐
-                    │                    │                    │
-              ┌─────▼─────┐       ┌─────▼─────┐       ┌─────▼─────┐
-              │ Search     │       │ Search     │       │ Search     │
-              │ Providers  │       │ Providers  │       │ Providers  │
-              │ (parallel) │       │ (parallel) │       │ (parallel) │
-              └─────┬─────┘       └─────┬─────┘       └─────┬─────┘
-                    │                    │                    │
-              ┌─────▼────────────────────▼────────────────────▼─────┐
-              │            Download + Deduplicate                   │
-              │        (DOI→OA, PMCID→PMC, URL→direct)              │
-              └─────────────────────┬───────────────────────────────┘
-                                    │ PDFs
-                              ┌─────▼─────┐
-                              │  MinerU    │  ← EARLY parse (batch)
-                              │  Parse     │
-                              └─────┬─────┘
-                                    │ ParseResult
-                              ┌─────▼─────┐
-                              │  LLM       │  ← Variant relevance agent
-                              │  Relevance │
-                              │  Gate      │
-                              └─────┬─────┘
-                                    │
-                          ┌─────────┼─────────┐
-                          │                   │
-                    ┌─────▼─────┐       ┌─────▼─────┐
-                    │ KEEP       │       │ DISCARD    │
-                    │ Pass       │       │ Delete PDF │
-                    │ ParseResult│       │ Log reason │
-                    │ downstream │       └───────────┘
-                    └─────┬─────┘
-                          │
-                    ┌─────▼─────┐
-                    │ Downstream │
-                    │ Pipeline   │  ← Skips parse_document
-                    │ (translate │     (ParseResult already provided)
-                    │  extract)  │
-                    └───────────┘
+[已省略 49 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：┌─────────────────────┐
 ```
 
 ## Detailed Design

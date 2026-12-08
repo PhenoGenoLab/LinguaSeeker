@@ -69,59 +69,8 @@ Out of scope:
 Create the file with this initial content:
 
 ```python
-"""Real-LLM E2E tests for evidence extraction over backend/output fixtures."""
-from __future__ import annotations
-
-from dataclasses import dataclass
-from pathlib import Path
-
-
-_BACKEND_DIR = Path(__file__).resolve().parents[5]
-_OUTPUT_DIR = _BACKEND_DIR / "output"
-
-
-@dataclass(frozen=True)
-class OutputPair:
-    """A complete original/translated output pair from parse-and-translate."""
-
-    doc_id: str
-    language: str
-    base_dir: Path
-    original_path: Path
-    translated_path: Path
-
-
-def discover_output_pairs(output_dir: Path = _OUTPUT_DIR) -> list[OutputPair]:
-    """Return complete output fixture pairs sorted by language and document ID."""
-    pairs: list[OutputPair] = []
-    if not output_dir.exists():
-        return pairs
-
-    for original_path in sorted(output_dir.glob("*/*/original.md")):
-        translated_path = original_path.with_name("translated.md")
-        if not translated_path.exists():
-            continue
-        base_dir = original_path.parent
-        pairs.append(
-            OutputPair(
-                doc_id=base_dir.name,
-                language=base_dir.parent.name,
-                base_dir=base_dir,
-                original_path=original_path,
-                translated_path=translated_path,
-            )
-        )
-    return pairs
-
-
-def test_discover_output_pairs():
-    pairs = discover_output_pairs()
-
-    pair_ids = {(pair.language, pair.doc_id) for pair in pairs}
-    assert ("en", "10.3389_fimmu.2025.1655475") in pair_ids
-    assert ("ja", "32_2015-0041") in pair_ids
-    assert all(pair.original_path.exists() for pair in pairs)
-    assert all(pair.translated_path.exists() for pair in pairs)
+[已省略 54 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Real-LLM E2E tests for evidence extraction over backend/output fixtures."""
 ```
 
 **Step 2: Run the test**
@@ -180,62 +129,8 @@ class FixtureAuditReport(BaseModel):
 Add these constants and helper functions:
 
 ```python
-_MAX_E2E_CHARS = 80_000
-_PROMPT_LEAK_MARKERS = (
-    "# Critical Rules",
-    "TERMINOLOGY MAP:",
-    "Output ONLY the translated markdown",
-)
-
-
-def _read_text(path: Path) -> str:
-    return path.read_text(encoding="utf-8")
-
-
-def audit_output_pairs(pairs: list[OutputPair]) -> FixtureAuditReport:
-    valid_pair_ids: list[str] = []
-    issues: list[FixtureAuditIssue] = []
-
-    for pair in pairs:
-        pair_has_error = False
-        for track_name, path in (
-            ("original", pair.original_path),
-            ("translated", pair.translated_path),
-        ):
-            text = _read_text(path)
-            if not text.strip():
-                pair_has_error = True
-                issues.append(FixtureAuditIssue(
-                    severity="error",
-                    doc_id=pair.doc_id,
-                    language=pair.language,
-                    track_name=track_name,
-                    message="file is empty",
-                ))
-            if len(text) > _MAX_E2E_CHARS:
-                pair_has_error = True
-                issues.append(FixtureAuditIssue(
-                    severity="error",
-                    doc_id=pair.doc_id,
-                    language=pair.language,
-                    track_name=track_name,
-                    message=f"file has {len(text)} chars, limit is {_MAX_E2E_CHARS}",
-                ))
-            for marker in _PROMPT_LEAK_MARKERS:
-                if marker in text:
-                    pair_has_error = True
-                    issues.append(FixtureAuditIssue(
-                        severity="error",
-                        doc_id=pair.doc_id,
-                        language=pair.language,
-                        track_name=track_name,
-                        message=f"contains prompt leakage marker: {marker}",
-                    ))
-
-        if not pair_has_error:
-            valid_pair_ids.append(f"{pair.language}/{pair.doc_id}")
-
-    return FixtureAuditReport(valid_pair_ids=valid_pair_ids, issues=issues)
+[已省略 57 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：_MAX_E2E_CHARS = 80_000
 ```
 
 Add this test:
@@ -419,49 +314,8 @@ def _has_real_llm_config() -> bool:
 Add:
 
 ```python
-def _assert_result_contract(result: EvidenceExtractionResult) -> None:
-    assert result.status in (
-        EvidenceExtractionStatus.COMPLETED,
-        EvidenceExtractionStatus.NOT_RELEVANT,
-    )
-    assert result.document_id
-    assert result.track in (Track.ORIGINAL, Track.TRANSLATED)
-    if result.status == EvidenceExtractionStatus.NOT_RELEVANT:
-        return
-
-    assert result.evidence_map is not None
-    assert result.quality_report is not None
-    assert result.quality_report.found_count + result.quality_report.not_found_count > 0
-    assert all(0.0 <= item.confidence <= 1.0 for item in result.evidence_items)
-    for item in result.evidence_items:
-        if item.source is None:
-            continue
-        snippet = item.source.text_snippet
-        assert snippet
-        assert snippet in item.source.text_snippet
-        assert item.source.start_offset <= item.source.end_offset
-
-
-def _assert_expected_terms(result: EvidenceExtractionResult, expected_terms: set[str]) -> None:
-    haystack = " ".join(
-        [
-            " ".join(result.evidence_map.gene_terms if result.evidence_map else []),
-            " ".join(result.evidence_map.variant_terms if result.evidence_map else []),
-            " ".join(str(item.value) for item in result.evidence_items if item.value is not None),
-            " ".join(item.notes for item in result.evidence_items),
-        ]
-    )
-    assert any(term in haystack for term in expected_terms)
-
-
-def _write_result_artifact(result: EvidenceExtractionResult) -> None:
-    _E2E_RESULT_DIR.mkdir(parents=True, exist_ok=True)
-    artifact_name = result.document_id.replace("/", "__") + f"__{result.track.value}.json"
-    artifact_path = _E2E_RESULT_DIR / artifact_name
-    artifact_path.write_text(
-        json.dumps(result.model_dump(mode="json"), ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+[已省略 44 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _assert_result_contract(result: EvidenceExtractionResult) -> None:
 ```
 
 **Step 4: Add the real LLM test**
@@ -469,32 +323,8 @@ def _write_result_artifact(result: EvidenceExtractionResult) -> None:
 Add:
 
 ```python
-@pytest.mark.integration
-@pytest.mark.skipif(not _has_real_llm_config(), reason=_REAL_LLM_SKIP_REASON)
-@pytest.mark.asyncio
-async def test_evidence_extraction_over_output_pair_with_real_llm():
-    from src.core.config import get_config
-
-    pairs = discover_output_pairs()
-    audit = audit_output_pairs(pairs)
-    valid_pairs = {
-        f"{pair.language}/{pair.doc_id}": pair
-        for pair in pairs
-        if f"{pair.language}/{pair.doc_id}" in audit.valid_pair_ids
-    }
-    pair = valid_pairs["ja/32_2015-0041"]
-
-    service = EvidenceExtractionService(cfg=get_config())
-    expected_terms = {"DSG2", "TMEM43", "c.1481", "c.601"}
-
-    for track in (Track.ORIGINAL, Track.TRANSLATED):
-        document = build_track_document(pair, track)
-        result = await service.run(document)
-
-        _assert_result_contract(result)
-        if result.status == EvidenceExtractionStatus.COMPLETED:
-            _assert_expected_terms(result, expected_terms)
-        _write_result_artifact(result)
+[已省略 27 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.integration
 ```
 
 **Step 5: Run without real LLM config**

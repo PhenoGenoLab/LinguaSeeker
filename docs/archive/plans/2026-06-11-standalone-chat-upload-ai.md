@@ -76,34 +76,8 @@ async def test_create_standalone_session(self, db_session: AsyncSession) -> None
 Add this test to `backend/tests/api/test_chat_api.py`:
 
 ```python
-@pytest.mark.asyncio
-async def test_create_standalone_session_api(async_client: AsyncClient):
-    """POST /api/v1/chat/sessions accepts an empty body for standalone chat."""
-    from src.core.visualize_evidence_with_expert_in_loop.contracts import ChatSessionResponse
-
-    session_id = uuid4()
-    mock_response = ChatSessionResponse(
-        chat_session_id=session_id,
-        processing_run_id=None,
-        user_id=None,
-        created_at="2026-06-11T00:00:00Z",
-        message_count=0,
-    )
-
-    with patch("src.api.v1.chat.get_phase4_factory") as mock_factory:
-        mock_service = MagicMock()
-        mock_service.create_session = AsyncMock(return_value=mock_response)
-        mock_factory.return_value.create_chat_service.return_value = mock_service
-
-        response = await async_client.post("/api/v1/chat/sessions", json={})
-
-    assert response.status_code == 200
-    assert response.json()["chat_session_id"] == str(session_id)
-    assert response.json()["processing_run_id"] is None
-    mock_service.create_session.assert_awaited_once_with(
-        processing_run_id=None,
-        user_id=None,
-    )
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 3: Run tests to verify they fail**
@@ -122,43 +96,8 @@ Expected: FAIL because `processing_run_id` is required.
 Create `database/migrations/versions/2026-06-11_allow_standalone_chat_sessions.py`:
 
 ```python
-"""Allow standalone chat sessions without a processing run.
-
-Revision ID: 2026_06_11_allow_standalone_chat_sessions
-Revises: add_created_at_search_idx
-Create Date: 2026-06-11
-"""
-from __future__ import annotations
-
-from alembic import op
-import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
-
-
-revision = "2026_06_11_allow_standalone_chat_sessions"
-down_revision = "add_created_at_search_idx"
-branch_labels = None
-depends_on = None
-
-
-def upgrade() -> None:
-    op.alter_column(
-        "chat_sessions",
-        "processing_run_id",
-        existing_type=postgresql.UUID(as_uuid=True),
-        nullable=True,
-    )
-
-
-def downgrade() -> None:
-    op.execute(sa.text("DELETE FROM chat_messages WHERE chat_session_id IN (SELECT chat_session_id FROM chat_sessions WHERE processing_run_id IS NULL)"))
-    op.execute(sa.text("DELETE FROM chat_sessions WHERE processing_run_id IS NULL"))
-    op.alter_column(
-        "chat_sessions",
-        "processing_run_id",
-        existing_type=postgresql.UUID(as_uuid=True),
-        nullable=False,
-    )
+[已省略 38 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Allow standalone chat sessions without a processing run.
 ```
 
 Before implementation, confirm the actual Alembic head with:
@@ -249,36 +188,8 @@ git commit -m "feat: allow standalone chat sessions"
 Add this test:
 
 ```python
-@pytest.mark.asyncio
-async def test_append_message_does_not_generate_reply_by_default(async_client: AsyncClient):
-    """Message append is persist-only unless auto_reply is explicitly requested."""
-    from src.core.visualize_evidence_with_expert_in_loop.contracts import ChatMessageResponse
-
-    session_id = uuid4()
-    msg_id = uuid4()
-    mock_response = ChatMessageResponse(
-        message_id=msg_id,
-        chat_session_id=session_id,
-        role="user",
-        content="What is BRCA1?",
-        evidence_id=None,
-        entity_id=None,
-        created_at="2026-06-11T00:00:00Z",
-    )
-
-    with patch("src.api.v1.chat.get_phase4_factory") as mock_factory:
-        mock_service = MagicMock()
-        mock_service.append_message = AsyncMock(return_value=mock_response)
-        mock_service.generate_reply = AsyncMock(return_value="BRCA1 answer")
-        mock_factory.return_value.create_chat_service.return_value = mock_service
-
-        response = await async_client.post(
-            f"/api/v1/chat/sessions/{session_id}/messages",
-            json={"role": "user", "content": "What is BRCA1?"},
-        )
-
-    assert response.status_code == 200
-    mock_service.generate_reply.assert_not_called()
+[已省略 31 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 2: Write compatibility test for explicit auto reply**
@@ -286,47 +197,8 @@ async def test_append_message_does_not_generate_reply_by_default(async_client: A
 Add this test:
 
 ```python
-@pytest.mark.asyncio
-async def test_append_message_can_generate_reply_when_requested(async_client: AsyncClient):
-    """Legacy non-streaming callers can opt into generated assistant replies."""
-    from src.core.visualize_evidence_with_expert_in_loop.contracts import ChatMessageResponse
-
-    session_id = uuid4()
-    user_msg_id = uuid4()
-    assistant_msg_id = uuid4()
-    user_response = ChatMessageResponse(
-        message_id=user_msg_id,
-        chat_session_id=session_id,
-        role="user",
-        content="What is BRCA1?",
-        evidence_id=None,
-        entity_id=None,
-        created_at="2026-06-11T00:00:00Z",
-    )
-    assistant_response = ChatMessageResponse(
-        message_id=assistant_msg_id,
-        chat_session_id=session_id,
-        role="assistant",
-        content="BRCA1 answer",
-        evidence_id=None,
-        entity_id=None,
-        created_at="2026-06-11T00:00:01Z",
-    )
-
-    with patch("src.api.v1.chat.get_phase4_factory") as mock_factory:
-        mock_service = MagicMock()
-        mock_service.append_message = AsyncMock(side_effect=[user_response, assistant_response])
-        mock_service.generate_reply = AsyncMock(return_value="BRCA1 answer")
-        mock_factory.return_value.create_chat_service.return_value = mock_service
-
-        response = await async_client.post(
-            f"/api/v1/chat/sessions/{session_id}/messages",
-            json={"role": "user", "content": "What is BRCA1?", "auto_reply": True},
-        )
-
-    assert response.status_code == 200
-    mock_service.generate_reply.assert_awaited_once()
-    assert mock_service.append_message.await_count == 2
+[已省略 42 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@pytest.mark.asyncio
 ```
 
 **Step 3: Run tests to verify they fail**
@@ -401,121 +273,15 @@ git commit -m "fix: make chat message append persist only by default"
 Create `frontend/tests/features/chat/localSessions.test.ts`:
 
 ```typescript
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import {
-  ACTIVE_CHAT_SESSION_KEY,
-  CHAT_SESSIONS_KEY,
-  loadLocalChatSessions,
-  rememberActiveChatSession,
-  upsertLocalChatSession,
-} from "../../../src/features/chat/utils/localSessions";
-import type { ChatSessionResponse } from "../../../src/features/chat/types/chat";
-
-class MemoryStorage implements Storage {
-  private values = new Map<string, string>();
-  get length(): number {
-    return this.values.size;
-  }
-  clear(): void {
-    this.values.clear();
-  }
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null;
-  }
-  key(index: number): string | null {
-    return Array.from(this.values.keys())[index] ?? null;
-  }
-  removeItem(key: string): void {
-    this.values.delete(key);
-  }
-  setItem(key: string, value: string): void {
-    this.values.set(key, value);
-  }
-}
-
-function session(id: string): ChatSessionResponse {
-  return {
-    session_id: id,
-    processing_run_id: null,
-    created_at: "2026-06-11T00:00:00Z",
-    message_count: 0,
-  };
-}
-
-describe("local chat sessions", () => {
-  it("loads an empty list when localStorage has invalid JSON", () => {
-    const storage = new MemoryStorage();
-    storage.setItem(CHAT_SESSIONS_KEY, "{not-json");
-
-    assert.deepEqual(loadLocalChatSessions(storage), []);
-  });
-
-  it("upserts newest session first without duplicates", () => {
-    const storage = new MemoryStorage();
-
-    upsertLocalChatSession(storage, session("a"));
-    upsertLocalChatSession(storage, session("b"));
-    upsertLocalChatSession(storage, { ...session("a"), message_count: 2 });
-
-    const saved = loadLocalChatSessions(storage);
-    assert.deepEqual(saved.map((item) => item.session_id), ["a", "b"]);
-    assert.equal(saved[0].message_count, 2);
-  });
-
-  it("remembers the active session id", () => {
-    const storage = new MemoryStorage();
-
-    rememberActiveChatSession(storage, "session-1");
-
-    assert.equal(storage.getItem(ACTIVE_CHAT_SESSION_KEY), "session-1");
-  });
-});
+[已省略 71 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import assert from "node:assert/strict";
 ```
 
 Create `frontend/tests/features/chat/messageHistory.test.ts`:
 
 ```typescript
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { toXChatDefaultMessages } from "../../../src/features/chat/utils/messageHistory";
-import type { ChatMessageResponse } from "../../../src/features/chat/types/chat";
-
-describe("chat message history mapping", () => {
-  it("maps backend messages to @ant-design/x default messages", () => {
-    const messages: ChatMessageResponse[] = [
-      {
-        message_id: "m1",
-        chat_session_id: "s1",
-        role: "user",
-        content: "What is BRCA1?",
-        created_at: "2026-06-11T00:00:00Z",
-      },
-      {
-        message_id: "m2",
-        chat_session_id: "s1",
-        role: "assistant",
-        content: "BRCA1 is a DNA repair gene.",
-        created_at: "2026-06-11T00:00:01Z",
-      },
-    ];
-
-    const mapped = toXChatDefaultMessages(messages);
-
-    assert.deepEqual(mapped, [
-      {
-        id: "m1",
-        status: "success",
-        message: { role: "user", content: "What is BRCA1?" },
-      },
-      {
-        id: "m2",
-        status: "success",
-        message: { role: "assistant", content: "BRCA1 is a DNA repair gene." },
-      },
-    ]);
-  });
-});
+[已省略 41 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import assert from "node:assert/strict";
 ```
 
 **Step 2: Update frontend chat types before running the new tests**
@@ -572,81 +338,8 @@ Expected: FAIL because utility files do not exist.
 Create `frontend/src/features/chat/utils/localSessions.ts`:
 
 ```typescript
-import type { ChatSessionResponse } from "../types/chat";
-
-export const CHAT_SESSIONS_KEY = "lingua-seeker.chat.sessions.v1";
-export const ACTIVE_CHAT_SESSION_KEY = "lingua-seeker.chat.activeSessionId.v1";
-const MAX_LOCAL_SESSIONS = 20;
-
-function safeStorage(storage?: Storage): Storage | null {
-  if (storage) return storage;
-  if (typeof window === "undefined") return null;
-  return window.localStorage;
-}
-
-export function loadLocalChatSessions(storage?: Storage): ChatSessionResponse[] {
-  const target = safeStorage(storage);
-  if (!target) return [];
-
-  const raw = target.getItem(CHAT_SESSIONS_KEY);
-  if (!raw) return [];
-
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is ChatSessionResponse => {
-      return (
-        typeof item === "object" &&
-        item !== null &&
-        typeof item.session_id === "string" &&
-        typeof item.created_at === "string" &&
-        typeof item.message_count === "number"
-      );
-    });
-  } catch {
-    return [];
-  }
-}
-
-export function saveLocalChatSessions(
-  storage: Storage | undefined,
-  sessions: ChatSessionResponse[],
-): void {
-  const target = safeStorage(storage);
-  if (!target) return;
-  target.setItem(
-    CHAT_SESSIONS_KEY,
-    JSON.stringify(sessions.slice(0, MAX_LOCAL_SESSIONS)),
-  );
-}
-
-export function upsertLocalChatSession(
-  storage: Storage | undefined,
-  session: ChatSessionResponse,
-): ChatSessionResponse[] {
-  const sessions = loadLocalChatSessions(storage);
-  const next = [
-    session,
-    ...sessions.filter((item) => item.session_id !== session.session_id),
-  ].slice(0, MAX_LOCAL_SESSIONS);
-  saveLocalChatSessions(storage, next);
-  return next;
-}
-
-export function rememberActiveChatSession(
-  storage: Storage | undefined,
-  sessionId: string,
-): void {
-  const target = safeStorage(storage);
-  if (!target) return;
-  target.setItem(ACTIVE_CHAT_SESSION_KEY, sessionId);
-}
-
-export function loadActiveChatSession(storage?: Storage): string | null {
-  const target = safeStorage(storage);
-  if (!target) return null;
-  return target.getItem(ACTIVE_CHAT_SESSION_KEY);
-}
+[已省略 76 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import type { ChatSessionResponse } from "../types/chat";
 ```
 
 **Step 6: Implement message history utility**
@@ -801,62 +494,8 @@ Do not delete `useChatMessages()` in this task. It is exported by `frontend/src/
 Replace `frontend/src/features/chat/hooks/useChatSessions.ts` with this shape:
 
 ```typescript
-"use client";
-
-import { useEffect, useMemo, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { listSessions, createSession as createBackendSession } from "../services/chat";
-import {
-  loadLocalChatSessions,
-  upsertLocalChatSession,
-  rememberActiveChatSession,
-} from "../utils/localSessions";
-import type { ChatSessionResponse } from "../types/chat";
-
-export function useChatSessions(processingRunId?: string | null) {
-  const queryClient = useQueryClient();
-  const standalone = !processingRunId;
-  const [localSessions, setLocalSessions] = useState<ChatSessionResponse[]>([]);
-
-  useEffect(() => {
-    if (standalone) {
-      setLocalSessions(loadLocalChatSessions());
-    }
-  }, [standalone]);
-
-  const sessionsQuery = useQuery({
-    queryKey: ["chat", "sessions", processingRunId],
-    queryFn: () => listSessions(processingRunId!),
-    enabled: !standalone,
-  });
-
-  const create = useMutation({
-    mutationFn: () => createBackendSession(processingRunId),
-    onSuccess: (session) => {
-      if (standalone) {
-        const next = upsertLocalChatSession(undefined, session);
-        rememberActiveChatSession(undefined, session.session_id);
-        setLocalSessions(next);
-        return;
-      }
-      queryClient.invalidateQueries({
-        queryKey: ["chat", "sessions", processingRunId],
-      });
-    },
-  });
-
-  const sessions = useMemo(
-    () => (standalone ? localSessions : sessionsQuery.data ?? []),
-    [standalone, localSessions, sessionsQuery.data],
-  );
-
-  return {
-    sessions,
-    isLoading: standalone ? false : sessionsQuery.isLoading,
-    createSession: create.mutateAsync,
-    isCreating: create.isPending,
-  };
-}
+[已省略 57 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："use client";
 ```
 
 **Step 5: Run frontend tests and type check**
@@ -890,33 +529,8 @@ git commit -m "feat: support standalone chat sessions on frontend"
 Create `frontend/tests/features/chat/sse.test.ts`:
 
 ```typescript
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { appendAssistantChunk } from "../../../src/features/chat/utils/sse";
-
-describe("chat SSE utilities", () => {
-  it("appends text chunks from backend JSON SSE data", () => {
-    const first = appendAssistantChunk(undefined, {
-      data: JSON.stringify({ type: "text", content: "Hello " }),
-    });
-    const second = appendAssistantChunk(first, {
-      data: JSON.stringify({ type: "text", content: "world" }),
-    });
-
-    assert.deepEqual(second, { role: "assistant", content: "Hello world" });
-  });
-
-  it("converts backend errors into assistant-visible text", () => {
-    const message = appendAssistantChunk(undefined, {
-      data: JSON.stringify({ type: "error", message: "LLM timeout" }),
-    });
-
-    assert.deepEqual(message, {
-      role: "assistant",
-      content: "[Error] LLM timeout",
-    });
-  });
-});
+[已省略 28 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import assert from "node:assert/strict";
 ```
 
 **Step 2: Run test to verify it fails**
@@ -934,52 +548,8 @@ Expected: FAIL because `utils/sse.ts` does not exist.
 Create `frontend/src/features/chat/utils/sse.ts`:
 
 ```typescript
-import type { SSEOutput } from "@ant-design/x-sdk";
-import type { ChatBubbleMessage } from "./messageHistory";
-
-interface BackendTextEvent {
-  type: "text";
-  content: string;
-}
-
-interface BackendDoneEvent {
-  type: "done";
-}
-
-interface BackendErrorEvent {
-  type: "error";
-  message: string;
-}
-
-type BackendStreamEvent = BackendTextEvent | BackendDoneEvent | BackendErrorEvent;
-
-function parseBackendEvent(chunk: SSEOutput | undefined): BackendStreamEvent | null {
-  if (!chunk || typeof chunk.data !== "string") return null;
-  try {
-    return JSON.parse(chunk.data) as BackendStreamEvent;
-  } catch {
-    return null;
-  }
-}
-
-export function appendAssistantChunk(
-  originMessage: ChatBubbleMessage | undefined,
-  chunk: SSEOutput | undefined,
-): ChatBubbleMessage {
-  const current = originMessage ?? { role: "assistant" as const, content: "" };
-  const event = parseBackendEvent(chunk);
-  if (!event) return current;
-
-  if (event.type === "text") {
-    return { ...current, content: `${current.content}${event.content}` };
-  }
-
-  if (event.type === "error") {
-    return { ...current, content: `[Error] ${event.message}` };
-  }
-
-  return current;
-}
+[已省略 47 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：import type { SSEOutput } from "@ant-design/x-sdk";
 ```
 
 **Step 4: Update provider transform and persist-only POST**
@@ -1179,34 +749,8 @@ async function handleCreateSession() {
 Update `handleSendMessage()`:
 
 ```typescript
-const handleSendMessage = useCallback(
-  async (content: string) => {
-    const trimmed = content.trim();
-    if (!trimmed) return;
-    setActiveForm(null);
-
-    try {
-      const sessionKey = await ensureActiveSession();
-      await sendChatMessage(sessionKey, trimmed);
-      const request = { messages: [{ role: "user" as const, content: trimmed }] };
-
-      if (sessionKey === activeConversationKey) {
-        onRequest(request);
-        return;
-      }
-      queueRequest(sessionKey, request);
-    } catch {
-      antdMessage.error("Failed to send message");
-    }
-  },
-  [
-    activeConversationKey,
-    ensureActiveSession,
-    onRequest,
-    queueRequest,
-    setActiveForm,
-  ],
-);
+[已省略 29 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：const handleSendMessage = useCallback(
 ```
 
 **Step 6: Make Upload PDF prompt open local upload mode**

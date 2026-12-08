@@ -25,68 +25,8 @@ Stack: Next.js 15 App Router, React 18, TypeScript 5.5, Zustand 4.5, TanStack Qu
 ### Target Directory Tree
 
 ```
-frontend/
-├── app/                              # Thin page shells only
-│   ├── layout.tsx                    # Root layout: providers, global styles, Toast
-│   ├── page.tsx                      # Redirect to /pipeline
-│   ├── globals.css
-│   ├── (auth)/                       # No sidebar layout
-│   │   ├── login/page.tsx
-│   │   └── register/page.tsx
-│   ├── (dashboard)/                  # Sidebar + main area layout
-│   │   ├── layout.tsx
-│   │   ├── pipeline/
-│   │   │   ├── page.tsx              # Pipeline submission
-│   │   │   └── [runId]/page.tsx      # Pipeline status
-│   │   ├── tasks/
-│   │   │   ├── agent-create/page.tsx
-│   │   │   ├── new/page.tsx
-│   │   │   └── literature/candidates/page.tsx
-│   │   ├── requests/[requestId]/
-│   │   │   ├── page.tsx
-│   │   │   └── export/page.tsx
-│   │   ├── documents/[documentId]/page.tsx
-│   │   ├── evidence/
-│   │   │   ├── [evidenceId]/page.tsx
-│   │   │   └── audit/page.tsx
-│   │   ├── chat/
-│   │   │   ├── page.tsx
-│   │   │   └── [sessionId]/page.tsx
-│   │   ├── graph/page.tsx
-│   │   └── settings/page.tsx
-│   └── api/                          # Next.js BFF routes
-│       ├── auth/login/route.ts
-│       └── auth/register/route.ts
-│
-├── src/                              # All business code
-│   ├── features/                     # 9 feature modules
-│   │   ├── auth/                     # Login/register, useAuth hook
-│   │   ├── pipeline/                 # Pipeline submit + status monitoring
-│   │   ├── task-flow/                # Agent clarification + task form
-│   │   ├── literature/               # Candidate search & selection
-│   │   ├── evidence/                 # Evidence card patching
-│   │   ├── delta-audit/              # Review audit trail
-│   │   ├── source-link/              # Bilingual source traceability
-│   │   ├── chat/                     # Chat sessions + SSE streaming
-│   │   ├── document-viewer/          # Bilingual document reading
-│   │   └── graph/                    # Knowledge graph explorer
-│   │
-│   ├── stores/                       # Global stores only (3)
-│   │   ├── appStore.ts
-│   │   ├── workflowStore.ts
-│   │   └── toastStore.ts
-│   │
-│   ├── lib/                          # Shared infrastructure
-│   │   ├── api/                      # client.ts, error.ts, sse.ts
-│   │   ├── hooks/                    # usePolling, useDebounce
-│   │   ├── types/                    # common.ts
-│   │   └── utils/                    # cn.ts, format.ts, validation.ts
-│   │
-│   └── components/                   # Shared UI primitives
-│       ├── ui/                       # Button, Card, Input, Badge, Modal, Spinner, Toast
-│       └── layout/                   # AppShell, DashboardLayout, Sidebar, PageHeader
-│
-└── tests/                            # Mirrors src/ structure
+[已省略 63 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：frontend/
 ```
 
 ### Feature Module Internal Structure

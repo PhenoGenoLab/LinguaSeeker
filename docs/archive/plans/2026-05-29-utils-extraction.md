@@ -92,35 +92,8 @@ git commit -m "feat(utils): add sanitize_filename to utils/text.py"
 **Step 1: Write test file**
 
 ```python
-"""Tests for utils/text.py."""
-from __future__ import annotations
-
-from src.utils.text import sanitize_filename
-
-
-class TestSanitizeFilename:
-    def test_basic_sanitize(self):
-        assert sanitize_filename('test: file? name') == 'test_ file_ name'
-
-    def test_empty_string(self):
-        assert sanitize_filename("") == "paper"
-
-    def test_none_value(self):
-        assert sanitize_filename(None) == "paper"
-
-    def test_only_invalid_chars(self):
-        assert sanitize_filename(':::') == 'paper'
-
-    def test_length_cap(self):
-        long_name = "a" * 200
-        result = sanitize_filename(long_name)
-        assert len(result) == 120
-
-    def test_windows_unsafe_chars(self):
-        assert sanitize_filename('file<>name*.txt') == 'file_name_.txt'
-
-    def test_multiple_spaces(self):
-        assert sanitize_filename('file   name') == 'file name'
+[已省略 30 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行："""Tests for utils/text.py."""
 ```
 
 **Step 2: Run tests to verify they pass**
@@ -717,45 +690,8 @@ Expected: All existing tests still PASS
 git add -A
 git commit -m "fix(utils): address test failures from extraction"
 ```
-
----
-
-## Task 15: Run Phase 3 E2E (optional verification)
-
-**Files:**
-- None (verification only)
-
-**Step 1: Run Phase 3 E2E script**
-
-Run: `cd backend && uv run python scripts/e2e_standardize_entities.py`
-Expected: E2E completes without import errors
-
-Note: This step is optional if local model-server and PostgreSQL are available. If not, skip and rely on unit tests.
-
-**Step 2: Verify no import errors in logs**
-
-Check output for any `ImportError` or `ModuleNotFoundError`.
-Expected: Clean execution
-
----
-
-## Task 16: Final commit and summary
-
-**Files:**
-- None (documentation)
-
-**Step 1: Review all changes**
-
-Run: `git log --oneline -20`
-Expected: See commits for each extraction task
-
-**Step 2: Verify no leftover references**
-
-Run: `cd backend && grep -r "_sanitize_filename\|_strip_json_fences" src/ --include="*.py" | grep -v "def _"`
-Expected: No matches (all private functions removed)
-
-**Step 3: Create summary commit**
-
+[已省略 40 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：---
 ```bash
 git add docs/plans/2026-05-29-utils-extraction.md
 git commit -m "docs: add utils extraction implementation plan"

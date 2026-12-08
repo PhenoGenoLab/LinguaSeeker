@@ -40,33 +40,8 @@
 
 ### MinerU content_list.json Format (Reference)
 ```json
-[
-  {
-    "type": "text",
-    "text": "The response of flow duration curves...",
-    "text_level": 1,
-    "bbox": [62, 480, 946, 904],
-    "page_idx": 0
-  },
-  {
-    "type": "image",
-    "img_path": "images/a8ecda1c69b27e4f.jpg",
-    "content": "Flow duration curves showing seasonal variations",
-    "image_caption": ["Fig. 1. Annual flow duration curves."],
-    "image_footnote": [],
-    "bbox": [62, 480, 946, 904],
-    "page_idx": 1
-  },
-  {
-    "type": "table",
-    "img_path": "images/e3cb413394a475e5.jpg",
-    "table_body": "<html>...</html>",
-    "table_caption": ["Table 2 Significance..."],
-    "table_footnote": ["* indicates significance..."],
-    "bbox": [62, 480, 946, 904],
-    "page_idx": 5
-  }
-]
+[已省略 28 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：[
 ```
 
 ---
@@ -81,132 +56,8 @@
 Add after the existing `SentenceRegion` class:
 
 ```python
-@dataclass
-class ContentBlock:
-    """A single content block following MinerU content_list.json format.
-
-    Preserves block-level document structure (titles, paragraphs, images,
-    tables, equations, etc.) with bbox coordinates for structured JSON output.
-    """
-    type: str  # text, title, image, table, equation, code, list, header, footer, etc.
-    page_idx: int = 0
-    bbox: list[int] = field(default_factory=list)  # [x0, y0, x1, y1] normalized 0-1000
-
-    # text / title fields
-    text: str = ""
-    text_level: int | None = None  # heading level for title type
-
-    # image fields
-    img_path: str = ""
-    content: str = ""  # image description content
-    image_caption: list[str] = field(default_factory=list)
-    image_footnote: list[str] = field(default_factory=list)
-    sub_type: str = ""  # visual sub-type for image/chart
-
-    # table fields
-    table_body: str = ""  # HTML table content
-    table_caption: list[str] = field(default_factory=list)
-    table_footnote: list[str] = field(default_factory=list)
-
-    # equation fields
-    text_format: str = ""  # "latex" for equations
-
-    # code fields
-    code_body: str = ""
-    code_caption: list[str] = field(default_factory=list)
-    code_sub_type: str = ""  # "code" or "algorithm"
-
-    # list fields
-    list_sub_type: str = ""  # "text" or "ref_text"
-    list_items: list[str] = field(default_factory=list)
-
-    # chart fields
-    chart_caption: list[str] = field(default_factory=list)
-    chart_footnote: list[str] = field(default_factory=list)
-
-    # header/footer/page_number/aside_text/page_footnote
-    # uses `text` field above
-
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize to MinerU content_list.json compatible format."""
-        d: dict[str, Any] = {
-            "type": self.type,
-            "page_idx": self.page_idx,
-        }
-        if self.bbox:
-            d["bbox"] = self.bbox
-
-        if self.type in ("text", "title"):
-            d["text"] = self.text
-            if self.text_level is not None:
-                d["text_level"] = self.text_level
-        elif self.type == "image":
-            if self.img_path:
-                d["img_path"] = self.img_path
-            if self.content:
-                d["content"] = self.content
-            d["image_caption"] = self.image_caption
-            d["image_footnote"] = self.image_footnote
-            if self.sub_type:
-                d["sub_type"] = self.sub_type
-        elif self.type == "table":
-            if self.img_path:
-                d["img_path"] = self.img_path
-            d["table_body"] = self.table_body
-            d["table_caption"] = self.table_caption
-            d["table_footnote"] = self.table_footnote
-        elif self.type == "equation":
-            d["text"] = self.text
-            d["text_format"] = self.text_format
-        elif self.type in ("chart",):
-            if self.img_path:
-                d["img_path"] = self.img_path
-            if self.content:
-                d["content"] = self.content
-            d["chart_caption"] = self.chart_caption
-            d["chart_footnote"] = self.chart_footnote
-            if self.sub_type:
-                d["sub_type"] = self.sub_type
-        elif self.type == "code":
-            d["code_body"] = self.code_body
-            d["code_caption"] = self.code_caption
-            if self.code_sub_type:
-                d["sub_type"] = self.code_sub_type
-        elif self.type == "list":
-            d["sub_type"] = self.list_sub_type
-            d["list_items"] = self.list_items
-        elif self.type in ("header", "footer", "page_number", "aside_text", "page_footnote"):
-            d["text"] = self.text
-
-        return d
-
-    @classmethod
-    def from_mineru_block(cls, block: dict[str, Any]) -> ContentBlock:
-        """Create from a MinerU content_list.json block dict."""
-        block_type = block.get("type", "text")
-        return cls(
-            type=block_type,
-            page_idx=block.get("page_idx", 0),
-            bbox=block.get("bbox", []),
-            text=block.get("text", ""),
-            text_level=block.get("text_level"),
-            img_path=block.get("img_path", ""),
-            content=block.get("content", ""),
-            image_caption=block.get("image_caption", []),
-            image_footnote=block.get("image_footnote", []),
-            sub_type=block.get("sub_type", ""),
-            table_body=block.get("table_body", ""),
-            table_caption=block.get("table_caption", []),
-            table_footnote=block.get("table_footnote", []),
-            text_format=block.get("text_format", ""),
-            code_body=block.get("code_body", ""),
-            code_caption=block.get("code_caption", []),
-            code_sub_type=block.get("sub_type", "") if block_type == "code" else "",
-            list_sub_type=block.get("sub_type", "") if block_type == "list" else "",
-            list_items=block.get("list_items", []),
-            chart_caption=block.get("chart_caption", []),
-            chart_footnote=block.get("chart_footnote", []),
-        )
+[已省略 127 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：@dataclass
 ```
 
 **Step 2: Add `original_blocks` to FormattedDocument**
@@ -390,44 +241,8 @@ git commit -m "feat: thread MinerU blocks through formatter into FormattedDocume
 In `MultiStageTranslator.run_pipeline()`, after joining translated segments into `final_translated`, produce `translated_blocks`:
 
 ```python
-def _build_translated_blocks(
-    original_blocks: list[ContentBlock],
-    translated_text: str,
-    segments: list[TranslationSegment],
-) -> list[ContentBlock]:
-    """Map translated text back to original block structure.
-
-    Strategy: For text/title blocks, use segment alignment to find the
-    translated content. For non-text blocks (image, table, etc.),
-    copy the original block as-is (captions stay in source language,
-    or can be translated separately later).
-    """
-    # Build a source→translated mapping from segments
-    # Each segment covers a range of the source text
-    # ... implementation ...
-
-    translated_blocks = []
-    for block in original_blocks:
-        if block.type in ("text", "title"):
-            # Find which segments overlap this block's text
-            # Concatenate their translations
-            new_block = ContentBlock(
-                type=block.type,
-                page_idx=block.page_idx,
-                bbox=block.bbox,
-                text=find_translated_text_for_block(block, segments, translated_text),
-                text_level=block.text_level,
-            )
-        else:
-            # Non-text blocks: copy as-is
-            new_block = ContentBlock(
-                type=block.type,
-                page_idx=block.page_idx,
-                bbox=block.bbox,
-                # ... copy all fields from block ...
-            )
-        translated_blocks.append(new_block)
-    return translated_blocks
+[已省略 39 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def _build_translated_blocks(
 ```
 
 The key helper `find_translated_text_for_block` uses the segment source_text to find which segments cover this block, then returns the concatenated translated_text of those segments.
@@ -491,67 +306,8 @@ Update `CrossLingualOutput` similarly — replace `original_md_path`/`translated
 Replace markdown file writes with JSON:
 
 ```python
-def save(self, result, output_dir, doc_id, image_paths=None, raw_markdown=""):
-    base = Path(output_dir) / doc_id
-    base.mkdir(parents=True, exist_ok=True)
-    now = datetime.now(timezone.utc)
-
-    # Save original.json (structured blocks)
-    original_path = base / "original.json"
-    original_data = {
-        "metadata": {
-            "doc_id": doc_id,
-            "source_language": result.source_language,
-            "block_count": len(result.original_blocks),
-        },
-        "blocks": [b.to_dict() for b in result.original_blocks],
-    }
-    original_path.write_text(
-        json.dumps(original_data, ensure_ascii=False, indent=2), encoding="utf-8",
-    )
-
-    # Save translated.json (structured blocks with translations)
-    translated_path = base / "translated.json"
-    translated_data = {
-        "metadata": {
-            "doc_id": doc_id,
-            "source_language": result.source_language,
-            "block_count": len(result.translated_blocks),
-            "terminology_map": result.terminology_map,
-            "translation_warnings": result.translation_warnings,
-        },
-        "blocks": [b.to_dict() for b in result.translated_blocks],
-    }
-    translated_path.write_text(
-        json.dumps(translated_data, ensure_ascii=False, indent=2), encoding="utf-8",
-    )
-
-    # Save metadata.json (enhanced with drift info from old layout JSONs)
-    metadata = {
-        "doc_id": doc_id,
-        "source_language": result.source_language,
-        "terminology_map": result.terminology_map,
-        "translation_warnings": result.translation_warnings,
-        "sentence_count": len(result.sentences),
-        "segment_count": len(result.segments),
-        "original_block_count": len(result.original_blocks),
-        "translated_block_count": len(result.translated_blocks),
-        "created_at": now.isoformat(),
-    }
-    meta_path = base / "metadata.json"
-    meta_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    # ... image copying unchanged ...
-
-    return SavedDocuments(
-        original_json_path=original_path,
-        translated_json_path=translated_path,
-        metadata_path=meta_path,
-        image_dir=image_dir,
-        image_paths=saved_image_paths,
-        output_dir=base,
-        created_at=now,
-    )
+[已省略 62 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：def save(self, result, output_dir, doc_id, image_paths=None, raw_markdown=""):
 ```
 
 **Step 3: Remove `_save_original_layout` and `_save_translated_layout` methods**
@@ -658,80 +414,14 @@ git commit -m "chore: cleanup references to removed .md persistence files"
 
 ### original.json
 ```json
-{
-  "metadata": {
-    "doc_id": "法布雷病1例",
-    "source_language": "zh",
-    "block_count": 42
-  },
-  "blocks": [
-    {
-      "type": "title",
-      "text": "法布雷病1例",
-      "text_level": 1,
-      "bbox": [62, 48, 946, 112],
-      "page_idx": 0
-    },
-    {
-      "type": "text",
-      "text": "张虹 蒋钻红 邵松华",
-      "bbox": [62, 120, 946, 155],
-      "page_idx": 0
-    },
-    {
-      "type": "image",
-      "img_path": "images/10694e448f.jpg",
-      "image_caption": ["图1 法布雷病患者基因检测"],
-      "image_footnote": [],
-      "bbox": [100, 300, 900, 600],
-      "page_idx": 1
-    },
-    {
-      "type": "table",
-      "table_body": "<table>...</table>",
-      "table_caption": ["表1 患者酶替代疗法治疗前后实验室及心脏超声检查结果"],
-      "table_footnote": ["注：肌钙蛋白Ⅰ正常参考值..."],
-      "bbox": [62, 200, 946, 500],
-      "page_idx": 2
-    }
-  ]
-}
+[已省略 39 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：{
 ```
 
 ### translated.json
 ```json
-{
-  "metadata": {
-    "doc_id": "法布雷病1例",
-    "source_language": "zh",
-    "block_count": 42,
-    "terminology_map": {},
-    "translation_warnings": []
-  },
-  "blocks": [
-    {
-      "type": "title",
-      "text": "A Case of Fabry Disease",
-      "text_level": 1,
-      "bbox": [62, 48, 946, 112],
-      "page_idx": 0
-    },
-    {
-      "type": "text",
-      "text": "Zhang Hong, Jiang Zuanhong, Shao Songhua",
-      "bbox": [62, 120, 946, 155],
-      "page_idx": 0
-    },
-    {
-      "type": "image",
-      "img_path": "images/10694e448f.jpg",
-      "image_caption": ["Figure 1 Gene detection in Fabry disease patient"],
-      "image_footnote": [],
-      "bbox": [100, 300, 900, 600],
-      "page_idx": 1
-    }
-  ]
-}
+[已省略 33 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：{
 ```
 
 ### metadata.json (enhanced)

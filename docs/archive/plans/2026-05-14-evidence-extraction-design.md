@@ -89,31 +89,8 @@ The first runtime version uses 5 stages, not 10 hard nodes. The original 10-stag
 `extract_evidence` consumes upstream-formatted text. It does not format, translate, or build page spans.
 
 ```python
-class Track(str, Enum):
-    ORIGINAL = "original"
-    TRANSLATED = "translated"
-
-
-class ExternalIds(BaseModel):
-    pmid: str | None = None
-    doi: str | None = None
-    pmcid: str | None = None
-
-
-class PageSpan(BaseModel):
-    span_id: str
-    page: int
-    start_offset: int
-    end_offset: int
-
-
-class TrackDocument(BaseModel):
-    document_id: str
-    track: Track
-    formatted_text: str
-    page_spans: list[PageSpan]
-    external_ids: ExternalIds = Field(default_factory=ExternalIds)
-    metadata: dict[str, str] = Field(default_factory=dict)
+[已省略 26 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class Track(str, Enum):
 ```
 
 `PageSpan` coordinate semantics are owned by the upstream formatter. Extraction consumes and validates them.
@@ -121,41 +98,8 @@ class TrackDocument(BaseModel):
 ## Evidence Contract
 
 ```python
-class SourcePrecision(str, Enum):
-    EXACT = "exact"
-    CORRECTED = "corrected"
-    AMBIGUOUS = "ambiguous"
-
-
-class SourceLocation(BaseModel):
-    span_id: str
-    page: int
-    start_offset: int
-    end_offset: int
-    context_type: Literal["text", "table", "figure", "supplementary", "caption"]
-    context_ref: str
-    text_snippet: str
-    source_precision: SourcePrecision
-
-
-class EvidenceStatus(str, Enum):
-    FOUND = "found"
-    NOT_FOUND = "not_found"
-    SOURCE_INVALID = "source_invalid"
-
-
-class EvidenceItem(BaseModel):
-    field_id: str
-    category: str
-    field_name: str
-    status: EvidenceStatus
-    value: str | int | float | bool | list[str] | None
-    acmg_codes: list[str]
-    clingen_modules: list[str]
-    source: SourceLocation | None = None
-    raw_source: SourceLocation | None = None
-    confidence: float = Field(ge=0.0, le=1.0)
-    notes: str = ""
+[已省略 36 行代码/补丁块（2026-12-08 精简，原文见 git 历史）]
+首行：class SourcePrecision(str, Enum):
 ```
 
 ## Evidence Chains
