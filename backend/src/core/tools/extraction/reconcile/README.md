@@ -11,7 +11,6 @@
 ```
 reconcile/
 ├── __init__.py        # 导出核心类型
-├── api.py             # CrossTrackReconcileService — 公共 API
 ├── contracts.py       # ReconcileParams, CandidateScore, FieldDecision, ReconcileOutput
 ├── core.py            # 确定性源文本定位校验
 ├── contextual.py      # 上下文验证器增强校验
@@ -21,19 +20,26 @@ reconcile/
 
 ## 核心组件
 
-### 公共 API (`api.py`)
+### 校验入口
 
-`CrossTrackReconcileService` — 双轨校验的公共门面：
+两个纯函数即全部入口，没有服务门面：
 
 ```python
-class CrossTrackReconcileService:
-    def __init__(self, params: ReconcileParams = ReconcileParams())
-    def run(original, translated, context_pack=None) -> EvidenceExtractionResult
-    def run_with_output(original, translated, context_pack=None) -> ReconcileOutput
+from src.core.tools.extraction.reconcile.core import reconcile_results
+from src.core.tools.extraction.reconcile.contextual import reconcile_with_context
+
+# 确定性校验
+result = reconcile_results(original, translated, ReconcileParams(conflict_margin=0.15))
+
+# 上下文增强校验
+output = reconcile_with_context(
+    original, translated, context_pack=target_context_pack, params=params,
+)
+# output.decisions 可审计每字段决策
 ```
 
-- `context_pack=None` 时使用纯确定性校验（`reconcile_results`）
-- 提供 `context_pack` 时使用上下文验证器增强校验（`reconcile_with_context`）
+- `context_pack=None` 时用 `reconcile_results`（纯确定性）
+- 提供 `context_pack` 时用 `reconcile_with_context`（验证器增强）
 
 ### 数据契约 (`contracts.py`)
 
@@ -120,23 +126,4 @@ ReconcileOutput
     ├── result: EvidenceExtractionResult
     ├── decisions: tuple[FieldDecision, ...]
     └── alignment_records: tuple[EvidenceAlignmentRecord, ...]
-```
-
-## 使用
-
-```python
-from src.pipeline.skills.extraction.reconcile import (
-    CrossTrackReconcileService, ReconcileParams,
-)
-
-# 确定性校验
-service = CrossTrackReconcileService(params=ReconcileParams(conflict_margin=0.15))
-result = service.run(original_result, translated_result)
-
-# 上下文增强校验
-output = service.run_with_output(
-    original_result, translated_result,
-    context_pack=target_context_pack,
-)
-# output.decisions 可审计每字段决策
 ```

@@ -67,9 +67,6 @@ tests/
 ├── integration/                     # 集成测试
 │   ├── test_app_startup.py
 │   └── test_literature_profile_e2e.py
-├── scripts/                         # 端到端脚本测试
-│   ├── test_e2e_extract_evidence.py
-│   └── test_e2e_standardize_entities.py
 ├── utils/                           # 工具函数测试
 │   ├── test_exceptions.py
 │   ├── test_health.py

@@ -10,42 +10,28 @@
 
 ```
 scripts/
-├── e2e_full.py                    # 完整端到端管线（5 阶段可组合）
 ├── e2e_translate.py               # Phase 2 翻译端到端测试
-├── e2e_extract_evidence.py        # Phase 2 证据提取端到端测试
-├── e2e_standardize_entities.py    # Phase 3 实体标准化端到端测试
 ├── e2e_visualize_feedback.py      # Phase 4 专家审核端到端测试
+├── pipeline_shadow_compare.py     # 事实链灰度验收：两版 chain_run 逐项比对
 ├── backfill_metadata.py           # 源文献元数据回填
 └── build_terminology_embeddings.py # pgvector 术语嵌入构建
 ```
 
 ## Key Components
 
-### `e2e_full.py`
+### `pipeline_shadow_compare.py`
 
-完整管线端到端测试，支持 5 个可组合阶段：
-
-| 阶段 | 功能 |
-|------|------|
-| `parse` | PDF 解析（MinerU 远程 API） |
-| `translate` | 跨语言翻译 |
-| `extract` | 双轨证据提取 |
-| `standardize` | 实体标准化 + 知识对齐 |
-| `visualize` | 专家审核反馈循环 |
+比较两次事实链运行（legacy 与 AgentScope），事实、核验标签与英文呈现必须逐项一致；调用次数只报告、不参与判定。
 
 ```bash
 cd backend
-uv run python scripts/e2e_full.py --stages parse,translate,extract downloads/paper.pdf
+uv run python scripts/pipeline_shadow_compare.py legacy/chain_run.json agent/chain_run.json
 ```
 
 ### `e2e_*.py` 单阶段脚本
 
-每个 `e2e_` 脚本对应管线的一个阶段，可独立运行用于调试：
-
 ```bash
 uv run python scripts/e2e_translate.py downloads/paper.pdf
-uv run python scripts/e2e_extract_evidence.py
-uv run python scripts/e2e_standardize_entities.py
 uv run python scripts/e2e_visualize_feedback.py --document-id <id>
 ```
 

@@ -1,49 +1,12 @@
-"""Prompt builders for evidence extraction stages.
+"""Prompt identities for the source fact chain.
 
-Re-exports all prompt builder functions for backward compatibility.
-Import directly from specific sub-modules for better dependency tracking.
+The prompt text itself lives in the skill cards next to each agent
+(``extract_skill/SKILL.md``, ``verify_skill/SKILL.md``, and the translation
+skill). This module only reads those cards and derives the version hashes a
+persisted chain run must match to stay reusable.
 """
 
-from src.pipeline.skills.extraction.prompts.blocks import (
-    block_context_ref,
-    block_readable_text,
-    build_block_prompt_text,
-    format_block_prompt_entry,
-    map_block_type,
-)
-from src.pipeline.skills.extraction.prompts.catalog import get_catalog_extraction_prompt
-from src.pipeline.skills.extraction.prompts.context import get_clinical_context_prompt, get_core_identity_retry_prompt
-from src.pipeline.skills.extraction.prompts.evidence_map import (
-    disease_boundary_guidance,
-    expanded_field_coverage_guidance,
-    get_channel_strategy_guidance,
-    get_evidence_map_prompt,
-    relationship_decision_guidance,
-)
-from src.pipeline.skills.extraction.prompts.special import (
-    get_source_ambiguity_review_prompt,
-    get_special_evidence_prompt,
-)
-
-__all__ = [
-    "block_context_ref",
-    "block_readable_text",
-    "build_block_prompt_text",
-    "disease_boundary_guidance",
-    "expanded_field_coverage_guidance",
-    "format_block_prompt_entry",
-    "get_catalog_extraction_prompt",
-    "get_channel_strategy_guidance",
-    "get_clinical_context_prompt",
-    "get_core_identity_retry_prompt",
-    "get_evidence_map_prompt",
-    "get_source_ambiguity_review_prompt",
-    "get_special_evidence_prompt",
-    "map_block_type",
-    "relationship_decision_guidance",
-]
-
-# Legacy single-file prompt versions, merged into this package.
+from __future__ import annotations
 
 from src.core.shared.tools.fact_chain.contracts import (
     FIELD_MODES,
@@ -72,3 +35,13 @@ def current_prompt_versions(presentation_version: str = PRESENTATION_VERSION) ->
 
 
 PRESENTED_FIELD_IDS: tuple[str, ...] = tuple(field_id for field_id, mode in FIELD_MODES.items() if mode == "presented")
+
+__all__ = [
+    "EXTRACT_PROMPT",
+    "EXTRACT_PROMPT_VERSION",
+    "PRESENTATION_VERSION",
+    "PRESENTED_FIELD_IDS",
+    "VERIFY_PROMPT",
+    "VERIFY_PROMPT_VERSION",
+    "current_prompt_versions",
+]

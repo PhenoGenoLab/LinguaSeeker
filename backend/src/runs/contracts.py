@@ -539,13 +539,13 @@ class PipelineGraphState(BaseModel):
     # Target gene-disease hypothesis for evidence extraction (Phase 3/4)
     extraction_target: ExtractionTarget | None = None
 
-    # Extraction field profile name (passed through to EvidenceExtractionService).
-    # ``"none"`` = all non-curation fields (production default).
+    # Extraction field profile name. Records the requested field scope even
+    # though the source fact chain does not partition by profile.
     extraction_profile: str = "none"
 
-    # Extraction workflow mode (passed through to EvidenceExtractionWorkflow).
-    # ``"broad"`` = business default (primary_broad_extraction -> review_validation two-pass).
-    # ``"catalog"`` = rollback / historical baseline (catalog_extraction -> special_evidence -> ...).
+    # Retained for persisted-state compatibility and the content-hash cache key.
+    # The source fact chain has a single extraction path; this value no longer
+    # selects an alternative workflow.
     extraction_mode: str = "broad"
 
     # Ablation switches for benchmarking experiments.

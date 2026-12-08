@@ -95,7 +95,6 @@ def test_wire_dependencies_initializes_session_factory_before_use():
             "src.core.tools.parsing.orchestrator.DocumentParseOrchestrator",
             "src.core.tools.parsing.service.ParseDocumentService",
             "src.pipeline.skills.translation.api.TranslationService",
-            "src.pipeline.skills.extraction.api.EvidenceExtractionService",
             "src.dao.postgresql.standardization.runner.PostgresStandardizationRunner",
             "src.pipeline.graph.topology.PipelineOrchestrator",
             "src.runs.PipelineSemaphore",

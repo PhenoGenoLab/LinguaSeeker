@@ -1,9 +1,8 @@
 # fact_chain — 原文事实链
 
 > 实现分两层：确定性能力在 `src/core/shared/tools/fact_chain`（契约、校验、窗口、投影），
-> prompt、阶段编排与服务门面在本目录 `src/pipeline/skills/fact_chain`。`tools`/`contracts`
-> 原属 `src/pipeline/*`，已下沉到 `src/core/shared/`；旧路径 `src.core.source_fact_chain`
-> 的 re-export shim 已删除。
+> 阶段技能与服务门面在本目录 `src/pipeline/skills/extraction`。每个 agent 的指令在其目录的
+> `SKILL.md`（`extract_skill/`、`verify_skill/`），共享管线在 `src/pipeline/runtime/`。
 >
 > 把解析后的原文按窗口切分，只从原文抽取事实，先核验再只翻译展示字段，最终产出
 > 双语事实行和 standardization 可消费的双轨投影。全流程不再翻译整篇文档，也不再从译文
@@ -12,7 +11,7 @@
 ## Quick Start
 
 ```python
-from src.pipeline.skills.fact_chain.service import SourceFactChainService
+from src.pipeline.skills.extraction.service import SourceFactChainService
 from src.core.config import get_config
 
 service = SourceFactChainService(get_config())

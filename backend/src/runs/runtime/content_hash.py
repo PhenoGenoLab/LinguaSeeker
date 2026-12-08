@@ -18,12 +18,11 @@ from pathlib import Path
 import aiofiles
 
 from src.runs.contracts import PipelineGraphState
-from src.pipeline.skills.extraction.workflow import (
-    DEFAULT_EXTRACTION_WORKFLOW_MODE,
-)
-from src.pipeline.skills.extraction.stages.review_validation import (
-    DEFAULT_REVIEW_REJECT_POLICY,
-)
+
+# These mirror PipelineGraphState's own field defaults; the cache key only needs
+# to know when a value departs from them.
+_DEFAULT_EXTRACTION_MODE = "broad"
+_DEFAULT_REVIEW_REJECT_POLICY = "tristate_review"
 
 
 def normalize_identifier(identifier: str) -> str:
@@ -123,9 +122,9 @@ def _get_scope_key(state: PipelineGraphState) -> str | None:
         parts.append(state.extraction_target.scope_key)
     if state.extraction_profile and state.extraction_profile != "none":
         parts.append(f"profile={state.extraction_profile}")
-    if state.extraction_mode and state.extraction_mode != DEFAULT_EXTRACTION_WORKFLOW_MODE:
+    if state.extraction_mode and state.extraction_mode != _DEFAULT_EXTRACTION_MODE:
         parts.append(f"mode={state.extraction_mode}")
-    if state.review_reject_policy and state.review_reject_policy != DEFAULT_REVIEW_REJECT_POLICY:
+    if state.review_reject_policy and state.review_reject_policy != _DEFAULT_REVIEW_REJECT_POLICY:
         parts.append(f"review_policy={state.review_reject_policy}")
     if state.extraction_track_mode and state.extraction_track_mode != "dual":
         parts.append(f"track_mode={state.extraction_track_mode}")

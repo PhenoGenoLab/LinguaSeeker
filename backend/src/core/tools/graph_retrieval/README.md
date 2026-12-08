@@ -24,16 +24,16 @@ context = await service.retrieve_context_for_target(
 ## 架构
 
 ```text
-EvidenceExtractionWorkflow
+API 调用方（api/v1/graph_rag.py、api/v2/executors.py）
     │
     ▼
-GraphContextRetrievalStage ──► GraphRagService.retrieve_context_for_target()
-    │                              │
-    ▼                              ▼
-EvidenceExtractionState   SubgraphRetriever + ContextFormatter
-                                   │
-                                   ▼
-                           PostgresGraphRepository.get_subgraph()
+GraphRagService.retrieve_context_for_target()
+    │
+    ▼
+SubgraphRetriever + ContextFormatter
+    │
+    ▼
+PostgresGraphRepository.get_subgraph()
 
 PostgresStandardizationRunner.run_dual_result()
     │

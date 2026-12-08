@@ -100,10 +100,10 @@ uv run pytest tests/agents/ -v     # 管线编排器测试
 uv run pytest tests/api/ -v        # API 测试
 ```
 
-### 端到端管线
+### 事实链灰度比对
 
 ```bash
-uv run python scripts/e2e_full.py --stages parse,translate,extract,standardize downloads/paper.pdf
+uv run python scripts/pipeline_shadow_compare.py legacy/chain_run.json agent/chain_run.json
 ```
 
 ### 配置管理

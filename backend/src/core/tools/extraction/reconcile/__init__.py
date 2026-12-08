@@ -1,6 +1,7 @@
 """Source-grounded cross-track reconcile: contracts and pure logic.
 
-The service facade lives in :mod:`src.pipeline.skills.extraction.reconcile.api`.
+Callers use ``reconcile_results`` (deterministic) or ``reconcile_with_context``
+(context-verifier enhanced) directly; there is no service facade.
 """
 
 from src.core.tools.extraction.reconcile.contracts import CandidateScore, FieldDecision, ReconcileOutput, ReconcileParams
