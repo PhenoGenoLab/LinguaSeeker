@@ -17,6 +17,10 @@ docs/
 ├── archive/
 │   ├── plans/        # 已完成或被取代的计划
 │   ├── codereview/   # 已完成的代码审查
+│   ├── status/       # 历史就绪状态快照
+│   ├── papers/       # 论文级证据留痕
+│   ├── native-v3/    # native-v3 阶段记录
+│   ├── exploratory-2026-11/  # 2026-11 探索性审计（含结论索引）
 │   └── deprecated-modules/  # 已移除模块的 README
 └── templates/        # plan.md、codereview.md 模板
 ```
@@ -29,6 +33,10 @@ docs/
 - `diagrams/` — 四个管线阶段的 Mermaid 流程图（`.mmd`）
 - `archive/plans/` — 已完成或被取代的计划
 - `archive/codereview/` — 已完成的代码审查
+- `archive/status/` — 就绪状态的历史快照
+- `archive/papers/` — 论文级证据留痕（含本地未入库的大体积数据）
+- `archive/native-v3/` — native-v3 阶段记录
+- `archive/exploratory-2026-11/` — 2026-11 探索性审计，README 为结论索引
 - `archive/deprecated-modules/` — 已移除模块保留的 README
 - `templates/` — 可复用文档模板
 
@@ -39,6 +47,21 @@ docs/
 | 开始实施计划 | `planned/` | `active/` |
 | 计划完成/合并/被取代 | `active/`（或 `planned/`） | `archive/plans/` |
 | 代码审查解决 | `codereview/` | `archive/codereview/` |
+| 结论被新协议取代，或只是一轮迭代产物 | `active/` | `archive/<theme>/`（每主题一个 README 索引） |
+
+### 精简规则
+
+`active/` 不是历史仓库。写入前先问一句：**它今天还会改变某个决定吗？**
+
+| 情况 | 处理 |
+|---|---|
+| 只是某一轮的审计/合成/矩阵产物 | 不新建；把结论并入主题文档或决策契约 |
+| 结论已被后续协议取代 | 移到 `archive/<theme>/`，在该主题 README 记一行结论与替代文档 |
+| 阶段实施记录的收尾 | 完成即移入 `archive/`，`active/` 只留最终评审 |
+| 一次性数值快照 | 入库注明「当时快照，不作为当前评测结果」 |
+| 结论仍需被引用 | 保留在 `active/`，状态标 `reference` 而非 `in-progress` |
+
+同一主题超过 3 个版本时，只保留最新一版，旧版归档。
 
 ## 命名规范
 
@@ -46,13 +69,53 @@ docs/
 
 ## 活跃计划和参考
 
-- [2026-11-15 EIF2B5西语原文证据候选 R1](active/2026-11-15-eif2b5-spanish-fulltext-candidate-r1.md) — 无英文摘要；两位独立审阅确认来源及会议误命中；当前7条 RefSeq mRNA 的 c.338/c.713 参考碱基均不符原文 HGVS，变异级证据暂不可用。
-- [2026-11-15 FZD2/omodisplasia西英摘要正文核查 R1](active/2026-11-15-fzd2-omodysplasia-spanish-abstract-audit-r1.md) — 双语单篇记录的西语正文/英文摘要对照；原文含更细病例史和测量，既往英文病例已有同一等位基因，患者与变异获取增量均为0；英文摘要 missense 用词经独立复核判为与 p.(Ser547*) 矛盾。
-- [2026-11-15 GLA/TTR/PRKAG2葡英全文病例审计 R1](active/2026-11-15-gla-ttr-prkag2-portuguese-english-case-audit-r1.md) — 一个三变异、家系及酶学病例；出版方有完整英文译文，GLA p.Met290Ile 已见于英文队列；英译漏掉葡语 HCM 阈值的 `≥`，不计语言独占病例/变异。
-- [2026-11-15 RPS6KA3中英摘要—正文事实筛查 R1](archive/papers/2026-11-15-rps6ka3-abstract-body-fact-screen-r1/README.md) — 盲态独立复核后登记19条有段落定位的原文候选/综述项，并对摘要覆盖差异作源文仲裁；全英文全文对应与患者去重未完成，主终点计数仍为0。
-- [2026-11-15 多语种遗传病例候选初筛 R1](archive/papers/2026-11-15-multilingual-case-candidate-triage-r1/README.md) — 初筛7篇中/西/法/俄文全文；均有英文题名或摘要，不计来源/患者/变异增量；正文细节候选待英文对应仲裁。
+`active/` 只保留仍在推进或作为当前依据的文档。2026-11 期间的探索性审计已归入
+`archive/exploratory-2026-11/`（含结论索引），native-v3 阶段记录归入 `archive/native-v3/`。
 
-- [2026-11-15 多语种遗传病例候选综合 R2](archive/papers/2026-11-15-multilingual-current-candidate-synthesis-r2/README.md) — 汇总 EIF2B5 转录本冲突、FZD2 正文/摘要信息差及葡语三变异双语控制；当前确认的语言独占患者/变异增量仍为0，不作总体推断。
+### 当前方向与金标
+
+| 日期 | 标题 | 状态 |
+|------|------|------|
+| 2026-12-06 | [414 独立确认簇抽样框协议 R1](active/2026-12-06-confirmatory-frame-414-r1.md) | in-progress |
+| 2026-12-06 | [Variant-case DORA 文献筛选](active/2026-12-06-variant-case-dora-screening.md) | in-progress |
+| 2026-12-03 | [统一专家金标准与多语种证据验证 R1](active/2026-12-03-unified-expert-gold-standard-r1.md) | in-progress |
+| 2026-12-03 | [多语种双语可见性统计报告 R2](active/2026-12-03-paired-visibility-100-article-statistical-report-r2.md) | in-progress |
+| 2026-12-03 | [Paired-visibility local source ledger](active/2026-12-03-paired-visibility-local-source-ledger-module-guide-r1.md) | in-progress |
+| 2026-12-03 | [Paired-visibility source integrity and replacement queues](active/2026-12-03-paired-visibility-source-integrity-module-guide-r1.md) | in-progress |
+| 2026-12-02 | [ACMG 多语种研究方向调整 R2](active/2026-12-02-acmg-multilingual-research-direction-r2.md) | in-progress |
+| 2026-12-02 | [多语种双语证据可见性 100 篇审计 R1](active/2026-12-02-paired-visibility-100-article-audit-r1.md) | in-progress |
+| 2026-12-02 | [Paired Visibility Pre-screen Scripts](active/2026-12-02-paired-visibility-pre-screen-module-guide-r1.md) | in-progress |
+
+### 架构与管线决策
+
+| 日期 | 标题 | 状态 |
+|------|------|------|
+| 2026-11-17 | [Pipeline 阶段 0–1 迁移实施记录](active/2026-11-17-pipeline-stage-0-1-migration.md) | completed |
+| 2026-11-17 | [原文事实链切管评审](active/2026-11-17-source-fact-chain-cutover-review.md) | completed |
+| 2026-11-18 | [Pipeline 阶段 2 迁移实施记录：AgentScope 运行时](active/2026-11-18-pipeline-stage-2-agentscope-runtime.md) | completed |
+| 2026-11-18 | [Pipeline 影子验收 Runbook](active/2026-11-18-pipeline-shadow-acceptance-runbook.md) | reference |
+| 2026-11-19 | [架构文档对齐 SPEC](active/2026-11-19-arch-doc-alignment-spec.md) | completed |
+| 2026-11-19 | [runs 重命名 SPEC](active/2026-11-19-runs-rename-spec.md) | completed |
+| 2026-11-19 | [skills 一 agent 一包 SPEC](active/2026-11-19-skills-per-agent-spec.md) | completed |
+| 2026-11-20 | [agents 迁入 pipeline SPEC](active/2026-11-20-move-agents-into-pipeline-spec.md) | completed |
+| 2026-11-20 | [移除 legacy runtime SPEC](active/2026-11-20-remove-legacy-runtime-spec.md) | completed |
+| 2026-11-22 | [agents 门户化 + 确定性能力下沉 SPEC](active/2026-11-22-agents-portal-split-spec.md) | completed |
+| 2026-11-24 | [API v2 设计](active/2026-11-24-api-v2-design.md) | completed |
+
+### 结论与决策契约
+
+| 日期 | 标题 | 状态 |
+|------|------|------|
+| 2026-11-16 | [确认性下一步决策 R1](active/2026-11-16-confirmatory-next-decisions-r1.md) | reference |
+| 2026-11-16 | [PMC HTML 复核模块指南](active/2026-11-16-pmc-html-recheck-module-guide.md) | reference |
+| 2026-11-17 | [Case bank R6 完整性审计 R1](active/2026-11-17-case-bank-r6-integrity-audit-r1.md) | reference |
+| 2026-11-17 | [确认性就绪状态 R32](active/2026-11-17-confirmatory-readiness-status-r32.md) | reference |
+| 2026-11-17 | [总体优越性决策契约 R1](active/2026-11-17-overall-superiority-decision-contract-r1.md) | reference |
+| 2026-11-17 | [统一多维证据矩阵 R5](active/2026-11-17-unified-multidimensional-evidence-matrix-r5.md) | reference |
+| 2026-11-14 | [多语种总体优越性协议](active/2026-11-14-multilingual-overall-superiority-protocol.md) | reference |
+| 2026-11-24 | [Strict Product6 帧功效诊断 R1](active/2026-11-24-strict-product6-frame-power-diagnostic-r1.md) | reference |
+| 2026-11-25 | [Strict Product6 源修正预检模块指南](active/2026-11-25-strict-product6-source-corrected-preflight-module-guide.md) | reference |
+| 2026-11-30 | [Scope Review Credit-Recovery Manifest](active/2026-11-30-scope-credit-recovery/README.md) | reference |
 
 ### 基准测试与数据
 
@@ -67,7 +130,6 @@ docs/
 | 2026-12-02 | [多语种双语证据可见性 100 篇审计 R1](active/2026-12-02-paired-visibility-100-article-audit-r1.md) | in-progress |
 | 2026-12-02 | [Paired Visibility Pre-screen Scripts](active/2026-12-02-paired-visibility-pre-screen-module-guide-r1.md) | in-progress |
 | 2026-11-30 | [Scope Review Credit-Recovery Manifest](active/2026-11-30-scope-credit-recovery/README.md) | in-progress |
-| 2026-07-04 | [Pipeline Path Exploration](active/2026-07-04-pipeline-path-exploration.md) | in-progress |
 | 2026-11-17 | [Pipeline 阶段 0–1 迁移实施记录](active/2026-11-17-pipeline-stage-0-1-migration.md) | in-progress |
 | 2026-11-18 | [Pipeline 阶段 2 迁移实施记录：AgentScope 运行时](active/2026-11-18-pipeline-stage-2-agentscope-runtime.md) | in-progress |
 | 2026-06-29 | [Evidence DB Field Model Implementation Plan](active/2026-06-29-evidence-db-field-model-plan.md) | in-progress |

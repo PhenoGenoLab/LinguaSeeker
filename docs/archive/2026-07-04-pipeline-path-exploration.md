@@ -22,7 +22,7 @@ Phase 4 is not currently an automatic graph node. It is implemented through expe
 Evidence from code:
 
 - `backend/src/agents/orchestrator.py` builds only `phase_1`, `phase_2`, and `phase_3`.
-- `backend/src/agents/phase_2_adapter.py` passes extraction profile, ablation flags, target guard, and `review_reject_policy` into `EvidenceExtractionService.run_dual()`.
+- `backend/src/pipeline/graph/phases/fact_chain.py` runs Phase 3 as the source fact chain (`SourceFactChainService`); the former `EvidenceExtractionService` dual-track graph was removed on 2026-12-08.
 - `backend/src/agents/phase_3_adapter.py` loads Phase 2 output, runs `EntityStandardizationService.run_dual_result()`, and skips only when `skip_phase_3_reason` is already set.
 - Current production defaults already include tri-state review, target guarding, HGVS protein alias normalization, and `unknown_not_reported` completion for in-scope `C.de_novo_status`.
 
