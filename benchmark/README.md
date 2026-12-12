@@ -1,4 +1,11 @@
-# Benchmark Framework
+# Benchmark data assets
+
+`benchmark/` 只存数据：PDF、标注、金标清单、预处理结果、暂存抽样帧与历史下载产物。
+
+**评估框架与评估引擎已解耦至顶层 `evaluation/` 包**（见 `docs/active/2026-12-12-benchmark-evaluation-decoupling.md`）。
+引擎导入路径：`evaluation.core`、`evaluation.layer3`、`evaluation.pipeline`、`evaluation.analysis`、`evaluation.runners` 等。
+
+---
 
 > Lingua Seeker 证据提取管线的基准测试套件。覆盖文献获取、跨语言证据提取、实体标准化和端到端管线评估。
 
