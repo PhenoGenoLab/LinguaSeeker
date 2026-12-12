@@ -7,7 +7,7 @@
 ```text
 docs/
 ├── active/                  # 在推进或作为当前依据的文档（16 篇）
-├── planned/                 # 当前为空（见下）
+├── planned/                 # 待实施计划（1 篇）
 ├── codereview/              # 活跃代码审查
 ├── diagrams/                # Mermaid 流程图（phase1–phase4）
 ├── templates/               # plan.md、codereview.md 模板
@@ -51,7 +51,13 @@ docs/
 | 一次性数值快照 | 标注「当时快照，不作为当前评测结果」 |
 | 结论仍需引用 | 留在 `active/`，状态标 `reference` |
 
-`planned/` 目前为空：原有迁移方案在 2026-11-19 架构修订后被取代，已归入 `archive/specs-2026-11/`。
+## 待实施计划
+
+| 日期 | 文档 | 状态 |
+|---|---|---|
+| 2026-12-12 | [Fact Chain 确定性改造执行计划](planned/2026-12-12-fact-chain-deterministic-reform-plan.md) | planned |
+
+> 开始实施时移入 `active/`；完成合并后移入 `archive/plans/`。
 
 ## 命名规范
 
