@@ -290,11 +290,6 @@ async def test_adapter_marks_document_not_relevant_when_no_supported_fact(
     state = await adapter.run(parsed_state)
 
     assert state.fact_chain_status.status == PhaseStatus.COMPLETED
-    print("DEBUG supported check: reason=", state.skip_standardization_reason, "output?", state.fact_chain_output is not None)
-    if state.fact_chain_output is not None:
-        import json as _j
-        _ep = Path(state.fact_chain_output.extraction_result_path)
-        print("DEBUG extraction exists", _ep.exists(), _j.loads(_ep.read_text(encoding="utf-8")).get("original_result", {}).get("evidence_items"))
     assert state.skip_standardization_reason == SkipStandardizationReason.NOT_RELEVANT
     assert state.fact_chain_output is not None
     extraction = DualEvidenceExtractionResult.model_validate_json(
