@@ -69,6 +69,22 @@ def sample_text() -> str:
     return f"{filler}{GENE_QUOTE} {filler}{PHENOTYPE_QUOTE} {filler}"
 
 
+def filler_text() -> str:
+    """Document text without gene, variant or numeric signals."""
+    return "背景介绍，无临床事实。" * 8
+
+
+def rewrite_document(state: PipelineGraphState, text: str) -> None:
+    """Replace the parsed document the adapter reads with ``text``."""
+    assert state.parsing_output is not None
+    metadata = {
+        "pages": [{"page_number": 1, "markdown": text}],
+        "content_blocks": [{"type": "text", "page_idx": 0, "text": text}],
+    }
+    Path(state.parsing_output.metadata_path).write_text(json.dumps(metadata), encoding="utf-8")
+    Path(state.parsing_output.md_path).write_text(text, encoding="utf-8")
+
+
 def sample_facts() -> list[dict[str, object]]:
     return [
         {
@@ -181,17 +197,13 @@ async def test_adapter_runs_chain_and_persists_bilingual_artifacts(
     assert output is not None
     assert output.source_language == "zh"
     assert output.translated_text == "TRANSLATED DOCUMENT"
-    assert output.translated_blocks == [
-        {"type": "text", "page_idx": 0, "text": "TRANSLATED DOCUMENT"}
-    ]
+    assert output.translated_blocks == [{"type": "text", "page_idx": 0, "text": "TRANSLATED DOCUMENT"}]
     translated_json = json.loads(Path(output.translated_json_path).read_text(encoding="utf-8"))
     assert translated_json["formatted_text"] == "TRANSLATED DOCUMENT"
     assert translated_json["blocks"][0]["text"] == "TRANSLATED DOCUMENT"
     assert state.fact_chain_status.summary["full_text_translation"] == "completed"
     assert state.fact_chain_status.summary["translation"]["status"] == "completed"
-    assert state.fact_chain_status.summary["translation"]["translated_chars"] == len(
-        "TRANSLATED DOCUMENT"
-    )
+    assert state.fact_chain_status.summary["translation"]["translated_chars"] == len("TRANSLATED DOCUMENT")
     quality = translated_json["metadata"]["translation_quality"]
     assert quality["status"] == "completed"
     assert quality["redaction_count"] == 0
@@ -243,9 +255,7 @@ async def test_adapter_records_translation_failure_without_failing_phase(
     assert translation["status"] == "failed"
     assert "translation timeout" in translation["error"]
     assert state.fact_chain_output is not None
-    translated_json = json.loads(
-        Path(state.fact_chain_output.translated_json_path).read_text(encoding="utf-8")
-    )
+    translated_json = json.loads(Path(state.fact_chain_output.translated_json_path).read_text(encoding="utf-8"))
     assert translated_json["metadata"]["translation_quality"]["status"] == "failed"
 
 
@@ -272,11 +282,19 @@ async def test_adapter_marks_document_not_relevant_when_no_supported_fact(
     parsed_state: PipelineGraphState,
     tmp_path: Path,
 ) -> None:
+    # Deterministic rules do find the BRCA1 mention in the shared fixture, so this
+    # path needs a document without rule signals to stay about the model reply.
+    rewrite_document(parsed_state, filler_text())
     adapter, _ = build_adapter(tmp_path, [])
 
     state = await adapter.run(parsed_state)
 
     assert state.fact_chain_status.status == PhaseStatus.COMPLETED
+    print("DEBUG supported check: reason=", state.skip_standardization_reason, "output?", state.fact_chain_output is not None)
+    if state.fact_chain_output is not None:
+        import json as _j
+        _ep = Path(state.fact_chain_output.extraction_result_path)
+        print("DEBUG extraction exists", _ep.exists(), _j.loads(_ep.read_text(encoding="utf-8")).get("original_result", {}).get("evidence_items"))
     assert state.skip_standardization_reason == SkipStandardizationReason.NOT_RELEVANT
     assert state.fact_chain_output is not None
     extraction = DualEvidenceExtractionResult.model_validate_json(
@@ -290,9 +308,11 @@ async def test_adapter_rebuilds_empty_persisted_run_and_clears_skip_reason(
     parsed_state: PipelineGraphState,
     tmp_path: Path,
 ) -> None:
+    rewrite_document(parsed_state, filler_text())
     empty_adapter, _ = build_adapter(tmp_path, [])
     state = await empty_adapter.run(parsed_state)
     assert state.skip_standardization_reason == SkipStandardizationReason.NOT_RELEVANT
+    rewrite_document(parsed_state, sample_text())
 
     adapter, provider = build_adapter(tmp_path, sample_facts())
     state.fact_chain_status = PhaseStatusDetail()
@@ -393,3 +413,139 @@ async def test_adapter_force_rebuild_reruns_provider(
 
     assert len(provider.calls) > first_calls
     assert state.skip_standardization_reason is None
+
+
+AGE_QUOTES = (
+    "首次就诊时年龄为48岁。",
+    "另一处记录为52岁。",
+)
+
+
+@pytest.mark.asyncio
+async def test_adapter_writes_event_and_conflict_artifacts(parsed_state: PipelineGraphState, tmp_path: Path) -> None:
+    text = "".join(f"背景介绍。{quote}" for quote in AGE_QUOTES) + "背景介绍。"
+    rewrite_document(parsed_state, text)
+    facts = [
+        {
+            "field_id": "B.age_of_onset",
+            "raw_value": "48岁",
+            "polarity": "positive",
+            "subject_status": "unknown",
+            "subject_id": None,
+            "quote": AGE_QUOTES[0],
+        },
+        {
+            "field_id": "B.age_of_onset",
+            "raw_value": "52岁",
+            "polarity": "positive",
+            "subject_status": "unknown",
+            "subject_id": None,
+            "quote": AGE_QUOTES[1],
+        },
+    ]
+    adapter, _ = build_adapter(tmp_path, facts)
+
+    state = await adapter.run(parsed_state)
+
+    output = state.fact_chain_output
+    assert output is not None
+    assert output.events_path and Path(output.events_path).exists()
+    assert output.event_relations_path and Path(output.event_relations_path).exists()
+    assert output.conflicts_path and Path(output.conflicts_path).exists()
+    events = [json.loads(line) for line in Path(output.events_path).read_text(encoding="utf-8").splitlines()]
+    conflicts = [json.loads(line) for line in Path(output.conflicts_path).read_text(encoding="utf-8").splitlines()]
+    assert events and all(event["fact_ids"] for event in events)
+    assert len(conflicts) == 1
+    assert conflicts[0]["status"] == "unresolved"
+    assert {claim["raw_value"] for claim in conflicts[0]["claims"]} == {"48岁", "52岁"}
+    summary = state.fact_chain_status.summary
+    assert summary is not None
+    assert summary["events"] == len(events)
+    assert summary["conflicts"] == 1
+
+
+class _RecordingFactStore:
+    def __init__(self, *, broken: bool = False) -> None:
+        self.calls: list[tuple[str, object, tuple]] = []
+        self.broken = broken
+
+    async def save_timeline(self, *, document_id, timeline, conflicts) -> None:
+        if self.broken:
+            raise RuntimeError("database unavailable")
+        self.calls.append((document_id, timeline, tuple(conflicts)))
+
+
+def age_facts() -> list[dict[str, object]]:
+    return [
+        {
+            "field_id": "B.age_of_onset",
+            "raw_value": "48岁",
+            "polarity": "positive",
+            "subject_status": "unknown",
+            "subject_id": None,
+            "quote": AGE_QUOTES[0],
+        },
+        {
+            "field_id": "B.age_of_onset",
+            "raw_value": "52岁",
+            "polarity": "positive",
+            "subject_status": "unknown",
+            "subject_id": None,
+            "quote": AGE_QUOTES[1],
+        },
+    ]
+
+
+def age_document(state: PipelineGraphState) -> None:
+    rewrite_document(state, "".join(f"背景介绍。{quote}" for quote in AGE_QUOTES))
+
+
+@pytest.mark.asyncio
+async def test_adapter_persists_the_timeline_for_review(parsed_state: PipelineGraphState, tmp_path: Path) -> None:
+    age_document(parsed_state)
+    store = _RecordingFactStore()
+    provider = StubProvider(age_facts())
+    cfg = SimpleNamespace(
+        llm=SimpleNamespace(model="fast-model"),
+        reasoning=SimpleNamespace(model="reasoning-model"),
+    )
+    service = SourceFactChainService(cfg, provider=provider)
+    adapter = FactChainAdapter(
+        service,
+        output_root=tmp_path / "runs",
+        translation_service=StubTranslationService(),
+        fact_store=store,
+    )
+
+    state = await adapter.run(parsed_state)
+
+    assert state.fact_chain_status.status == PhaseStatus.COMPLETED
+    assert len(store.calls) == 1
+    document_id, timeline, conflicts = store.calls[0]
+    assert document_id == "doc-1"
+    assert timeline.events
+    assert all(event.fact_ids for event in timeline.events)
+
+
+@pytest.mark.asyncio
+async def test_adapter_survives_a_failing_timeline_store(parsed_state: PipelineGraphState, tmp_path: Path) -> None:
+    age_document(parsed_state)
+    store = _RecordingFactStore(broken=True)
+    provider = StubProvider(age_facts())
+    cfg = SimpleNamespace(
+        llm=SimpleNamespace(model="fast-model"),
+        reasoning=SimpleNamespace(model="reasoning-model"),
+    )
+    service = SourceFactChainService(cfg, provider=provider)
+    adapter = FactChainAdapter(
+        service,
+        output_root=tmp_path / "runs",
+        translation_service=StubTranslationService(),
+        fact_store=store,
+    )
+
+    state = await adapter.run(parsed_state)
+
+    assert state.fact_chain_status.status == PhaseStatus.COMPLETED
+    assert state.fact_chain_output is not None
+    assert Path(state.fact_chain_output.events_path).exists()
