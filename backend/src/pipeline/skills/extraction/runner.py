@@ -9,6 +9,8 @@ and model access goes through the ``Provider`` protocol.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import json
 from typing import Any
 
@@ -34,9 +36,13 @@ from src.core.shared.tools.fact_chain.contracts import (
 )
 from src.core.shared.tools.fact_chain.core import (
     candidate_to_fact,
+    comparison_needle,
     reconcile,
     validate_reply_schema,
 )
+from src.core.tools.fact_chain.contracts import FactCandidate
+from src.core.tools.fact_chain.extraction.llm_fallback import LLMFallbackExtractor, merge_candidates
+from src.core.tools.fact_chain.extraction.rule_extractor import RuleExtractor
 from src.core.shared.tools.fact_chain.windowing import chunk_document
 from src.pipeline.skills.extraction.prompts import (
     EXTRACT_PROMPT,
@@ -68,10 +74,18 @@ class ChainRunner(TranslationStage):
         config: ChainConfig,
         *,
         presentation_version: str = PRESENTATION_VERSION,
+        rule_extractor: RuleExtractor | None = None,
     ) -> None:
         self.provider = provider
         self.config = config
         self.presentation_version = presentation_version
+        # Deterministic rules run before any provider call when configured. The
+        # default is ``None`` so callers that only exercise the model path (and
+        # their audits) are unchanged; the production service always passes one.
+        self._rule_extractor = rule_extractor
+        self._llm_fallback = LLMFallbackExtractor()
+        self._rule_candidates: dict[int, list[FactCandidate]] = {}
+        self._rule_skipped: set[int] = set()
 
     def run(self, document: SourceDocument, *, manifest_hash: str | None = None) -> ChainRun:
         run = ChainRun(
@@ -89,14 +103,20 @@ class ChainRunner(TranslationStage):
 
         windows = list(chunk_document(document.text, self.config.window_chars, self.config.window_overlap))
         self._plan_windows(run, windows)
+        self._plan_rules(document, windows, run)
         from src.pipeline.runtime.agent import run_coroutine_sync
         from src.pipeline.runtime.stage_sop import CallStep, run_sop
+
+        def make_step(stage: StageName, action: Any) -> Callable[[], None]:
+            def step() -> None:
+                self._run_stage(document, windows, run, stage, action)
+            return step
 
         steps = [
             CallStep(
                 stage.value,
                 f"Run {stage.value} on every source window.",
-                lambda stage=stage, action=action: self._run_stage(document, windows, run, stage, action),
+                make_step(stage, action),
             )
             for stage, action in (
                 (StageName.EXTRACT, self._extract),
@@ -164,26 +184,114 @@ class ChainRunner(TranslationStage):
 
     # -- stages -------------------------------------------------------------
 
-    def _extract(self, document: SourceDocument, window: DocumentWindow, run: ChainRun) -> tuple[StageOutcome, str]:
-        parsed, error = self._call_json(
-            run,
-            stage=StageName.EXTRACT,
-            model_id=self.config.extract_model,
-            prompt=EXTRACT_PROMPT,
-            prompt_version=EXTRACT_PROMPT_VERSION,
-            payload={
-                "document_id": document.document_id,
-                "language": document.language,
-                "window_id": window.label,
-                "window_text": window.text,
-            },
-            window_id=window.label,
+    def _plan_rules(self, document: SourceDocument, windows: list[DocumentWindow], run: ChainRun) -> None:
+        """Run the deterministic pass once, before any provider call."""
+        self._rule_candidates = {}
+        self._rule_skipped = set()
+        if self._rule_extractor is None:
+            return
+        result = self._rule_extractor.extract(document, windows)
+        self._rule_skipped = set(result.skipped_windows)
+        for candidate in result.candidates:
+            self._rule_candidates.setdefault(candidate.window_id, []).append(candidate)
+        run.event(
+            StageName.EXTRACT,
+            "rule_extraction",
+            detail=(
+                f"candidates={len(result.candidates)}"
+                f" skipped_windows={len(result.skipped_windows)}"
+                f" pending_windows={len(result.pending_windows)}"
+            ),
         )
-        if parsed is None:
+
+    def _extract(self, document: SourceDocument, window: DocumentWindow, run: ChainRun) -> tuple[StageOutcome, str]:
+        rule_candidates = self._rule_candidates.get(window.window_id, [])
+        if window.window_id in self._rule_skipped:
+            added = self._add_candidates(
+                run,
+                document,
+                window,
+                [candidate.to_candidate_dict() for candidate in rule_candidates],
+            )
+            run.event(
+                StageName.EXTRACT,
+                "rule_covered",
+                window_id=window.label,
+                detail=f"{added} facts, no provider call",
+            )
+            return StageOutcome.SUCCESS, f"rule-covered: {added} facts, no provider call"
+
+        fallback = self._llm_fallback.extract_window(window, self._invoke_extract(run, document))
+        for rejected in fallback.rejected:
+            run.rejections.append(
+                Rejection(
+                    stage=StageName.EXTRACT,
+                    window_id=window.label,
+                    reason=rejected.problems[0].split(":", 1)[0],
+                    detail=",".join(rejected.problems),
+                )
+            )
+            run.event(
+                StageName.EXTRACT,
+                "rejected",
+                window_id=window.label,
+                detail=f"{','.join(rejected.problems)}: {rejected.candidate}",
+            )
+        error = fallback.errors_by_window.get(window.window_id)
+        if error is not None:
+            # Rules still contribute when the model fails: the deterministic facts
+            # never depend on provider availability.
+            self._add_candidates(
+                run,
+                document,
+                window,
+                [candidate.to_candidate_dict() for candidate in rule_candidates],
+            )
             return StageOutcome.FAILURE, f"provider or schema failure after retries: {error}"
 
-        candidates = parsed.get("facts") or []
-        seen = {fact.fact_id for fact in run.facts}
+        llm_candidates = list(fallback.candidates_by_window.get(window.window_id, ()))
+        merged = merge_candidates(rule_candidates, llm_candidates)
+        added = self._add_candidates(run, document, window, merged)
+        return StageOutcome.SUCCESS, f"{added} facts from {len(merged)} candidates"
+
+    def _invoke_extract(self, run: ChainRun, document: SourceDocument) -> Any:
+        """Bind the extract stage's provider call for one run and document."""
+
+        def invoke(window: DocumentWindow) -> tuple[list[dict[str, Any]], str | None]:
+            parsed, error = self._call_json(
+                run,
+                stage=StageName.EXTRACT,
+                model_id=self.config.extract_model,
+                prompt=EXTRACT_PROMPT,
+                prompt_version=EXTRACT_PROMPT_VERSION,
+                payload={
+                    "document_id": document.document_id,
+                    "language": document.language,
+                    "window_id": window.label,
+                    "window_text": window.text,
+                },
+                window_id=window.label,
+            )
+            if parsed is None:
+                return [], error or "extract_failed"
+            return list(parsed.get("facts") or []), None
+
+        return invoke
+
+    def _add_candidates(
+        self,
+        run: ChainRun,
+        document: SourceDocument,
+        window: DocumentWindow,
+        candidates: list[dict[str, Any]],
+    ) -> int:
+        """Validate candidates into facts, recording one rejection per violation."""
+        added = 0
+        seen_ids = {fact.fact_id for fact in run.facts}
+        seen_values = {
+            (fact.field_id, comparison_needle(fact.raw_value), fact.subject.status.value, fact.subject.subject_id)
+            for fact in run.facts
+        }
         for candidate in candidates:
             try:
                 fact = candidate_to_fact(
@@ -203,7 +311,7 @@ class ChainRunner(TranslationStage):
                 )
                 run.event(StageName.EXTRACT, "rejected", window_id=window.label, detail=str(exc))
                 continue
-            if fact.fact_id in seen:
+            if fact.fact_id in seen_ids:
                 run.event(
                     StageName.EXTRACT,
                     "merged_duplicate",
@@ -212,10 +320,27 @@ class ChainRunner(TranslationStage):
                     detail="same source fact found in overlap",
                 )
                 continue
-            seen.add(fact.fact_id)
+            identity = (
+                fact.field_id,
+                comparison_needle(fact.raw_value),
+                fact.subject.status.value,
+                fact.subject.subject_id,
+            )
+            if identity in seen_values:
+                run.event(
+                    StageName.EXTRACT,
+                    "merged_duplicate",
+                    window_id=window.label,
+                    fact_id=fact.fact_id,
+                    detail="same field, value and subject found in another window",
+                )
+                continue
+            seen_ids.add(fact.fact_id)
+            seen_values.add(identity)
             run.facts.append(fact)
+            added += 1
             run.event(StageName.EXTRACT, "fact_added", window_id=window.label, fact_id=fact.fact_id)
-        return StageOutcome.SUCCESS, f"{len(candidates)} candidates"
+        return added
 
     def _verify(self, document: SourceDocument, window: DocumentWindow, run: ChainRun) -> tuple[StageOutcome, str]:
         items = [fact for fact in run.facts if fact.window_id == window.label]
