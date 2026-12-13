@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from src.utils.rust_io import files_io
 from loguru import logger
 
+from .blocks import DocumentBlockSink, ParsedBlock, blocks_from_parse_result
 from .contracts import (
     DedupResult,
     MinerUBatchStatus,
@@ -180,6 +181,29 @@ class ParseDocumentService:
             images_dir=images_dir,
             failed_images=tuple(failed_images),
         )
+
+    async def save_blocks(
+        self,
+        result: ParseResult,
+        *,
+        document_id: str,
+        repository: DocumentBlockSink,
+        pipeline_version: str,
+    ) -> list[ParsedBlock]:
+        """Persist the parse result's layout blocks as fact anchors.
+
+        Args:
+            result: ParseResult from a previous parse() call.
+            document_id: Product document id the blocks belong to.
+            repository: Block sink (``DocumentBlockRepository`` in production).
+            pipeline_version: Parser/pipeline identity stored with each block.
+
+        Returns:
+            The persisted ``ParsedBlock`` rows, in document order.
+        """
+        blocks = blocks_from_parse_result(result, document_id=document_id, pipeline_version=pipeline_version)
+        await repository.upsert_blocks(document_id, blocks)
+        return blocks
 
     async def dedup(
         self,

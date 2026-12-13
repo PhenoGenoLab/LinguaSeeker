@@ -19,9 +19,11 @@ from src.runs.contracts import (
     build_retryable_errors,
     classify_phase_error,
 )
+from src.core.tools.parsing.contracts import DocumentMetadata, PageContent, ParseResult
 from src.pipeline.graph.phases.lifecycle import begin_phase, complete_phase
 
 if TYPE_CHECKING:
+    from src.core.tools.parsing.blocks import ParsedBlockStore
     from src.pipeline.skills.parsing import ParsingSkill
 
 _RETRYABLE_ERRORS = build_retryable_errors()
@@ -38,8 +40,10 @@ class ParsingAdapter:
     def __init__(
         self,
         parse_service: ParsingSkill,
+        block_store: "ParsedBlockStore | None" = None,
     ):
         self._parse = parse_service
+        self._block_store = block_store
 
     async def run(self, state: PipelineGraphState) -> PipelineGraphState:
         """Execute Phase 2: parse document into markdown + metadata.
@@ -116,6 +120,8 @@ class ParsingAdapter:
                     characters = len(Path(first_file.md_path).read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     pass
+            if parsed_document is not None:
+                await self._persist_blocks(state, parsed_document)
             complete_phase(
                 state,
                 2,
@@ -132,6 +138,21 @@ class ParsingAdapter:
 
         except Exception as e:
             classify_phase_error(2, e, _RETRYABLE_ERRORS)
+
+    async def _persist_blocks(self, state: PipelineGraphState, result) -> None:
+        """Store parsed blocks as fact anchors; never fail the phase for it."""
+        if self._block_store is None:
+            return
+        try:
+            count = await self._block_store.save_blocks(document_id=state.source_document_id, result=result)
+        except Exception as exc:  # noqa: BLE001 - anchors are derived data, not parse output
+            logger.warning(
+                "Phase 2 block anchors not persisted for run={}: {}",
+                state.processing_run_id,
+                exc,
+            )
+            return
+        logger.debug("Phase 2 block anchors persisted: run={}, blocks={}", state.processing_run_id, count)
 
     async def _build_from_pre_parsed(
         self,
@@ -185,6 +206,14 @@ class ParsingAdapter:
             metadata_path=str(meta_path),
             output_dir=str(output_dir),
             images_dir=None,
+        )
+        await self._persist_blocks(
+            state,
+            ParseResult(
+                metadata=DocumentMetadata(total_pages=1, title=title),
+                pages=[PageContent(page_number=1, markdown=markdown_text)],
+                parser_used="unknown",
+            ),
         )
 
         complete_phase(

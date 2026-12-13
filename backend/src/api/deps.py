@@ -5,6 +5,7 @@ from __future__ import annotations
 from src.api.wiring import (
     get_graph_repository as _get_wiring_graph_repository,
     make_annotation_store,
+    make_fact_chain_read_store,
     make_audit_store,
     make_evidence_store,
     make_feedback_store,
@@ -15,6 +16,7 @@ from src.api.wiring import (
 )
 from src.pipeline.skills.review.factory import ReviewServiceFactory
 from src.runs import RunStateStore
+from src.ports.fact_chain import FactChainReadStore
 from src.ports.graph import GraphRepository
 from src.ports.review import (
     AnnotationStore,
@@ -83,6 +85,11 @@ def get_annotation_store() -> AnnotationStore:
 def get_run_state_store() -> RunStateStore:
     """Return a run state store for the current session factory."""
     return make_run_state_store()
+
+
+def get_fact_chain_read_store() -> FactChainReadStore:
+    """Return the read-only fact-chain store for the current session factory."""
+    return make_fact_chain_read_store()
 
 
 def get_standardization_runner() -> StandardizationRunner:

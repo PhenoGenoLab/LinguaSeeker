@@ -12,8 +12,11 @@ from loguru import logger
 
 from src.core.config import Settings, get_config
 from src.dao.postgresql.connection import async_session_factory, build_async_engine
+from src.dao.postgresql.fact_chain.read_store import PostgresFactChainReadStore
+from src.dao.postgresql.fact_chain.writer import PostgresFactChainWriter
 from src.dao.postgresql.graph_repository import PostgresGraphRepository
 from src.dao.postgresql.job_queue import JobQueueRepository
+from src.dao.postgresql.parsing.store import PostgresDocumentBlockStore
 from src.dao.postgresql.review.annotation_store import PostgresAnnotationStore
 from src.dao.postgresql.review.audit_store import PostgresAuditStore
 from src.dao.postgresql.review.evidence_store import PostgresEvidenceStore
@@ -185,6 +188,11 @@ def make_annotation_store() -> PostgresAnnotationStore:
 def make_run_state_store() -> PostgresRunStateStore:
     """Build a run state store."""
     return PostgresRunStateStore(get_session_factory())
+
+
+def make_fact_chain_read_store() -> PostgresFactChainReadStore:
+    """Build the read-only fact-chain store (timeline + conflicts)."""
+    return PostgresFactChainReadStore(get_session_factory())
 
 
 def make_standardization_runner() -> PostgresStandardizationRunner:
@@ -450,6 +458,7 @@ def wire_dependencies() -> None:
     )
     parse_orchestrator = DocumentParseOrchestrator(remote=_remote_parser)
     parse_service = ParseDocumentService(parse_orchestrator)
+    block_store = PostgresDocumentBlockStore(session_factory, pipeline_version=cfg.pipeline_version)
     parsing_skill = ParsingSkill(cfg=cfg, service=parse_service)
     graph_rag_service = (
         GraphRagService(
@@ -472,8 +481,11 @@ def wire_dependencies() -> None:
 
     phase_adapters = {
         "acquisition": AcquisitionAdapter(acquisition_skill),
-        "parsing": ParsingAdapter(parsing_skill),
-        "fact_chain": FactChainAdapter(source_fact_chain),
+        "parsing": ParsingAdapter(parsing_skill, block_store=block_store),
+        "fact_chain": FactChainAdapter(
+            source_fact_chain,
+            fact_store=PostgresFactChainWriter(session_factory, pipeline_version=cfg.pipeline_version),
+        ),
         "standardization": StandardizationAdapter(standardization_skill),
     }
 

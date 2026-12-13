@@ -107,6 +107,9 @@ class EntityMatch:
     match_method: MatchMethod = MatchMethod.PRECISE
     similarity_score: float | None = None
     raw_payload: dict[str, Any] = field(default_factory=dict)
+    # Set only for ``UNMAPPED`` matches: abbreviation / nonstandard_term /
+    # language_gap / unsupported_entity_type / ontology_gap.
+    unmapped_reason: str | None = None
 
 
 class EntityMatcher(Protocol):

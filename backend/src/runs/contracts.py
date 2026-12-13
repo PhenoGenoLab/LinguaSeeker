@@ -378,6 +378,9 @@ class TranslationExtractionOutput(BaseModel):
     bilingual_rows_path: str | None = None  # Fact-level bilingual rows
     source_facts_path: str | None = None  # Source facts (JSONL)
     chain_run_path: str | None = None  # Full typed chain run
+    events_path: str | None = None  # Clinical events (JSONL)
+    event_relations_path: str | None = None  # Timeline relations (JSONL)
+    conflicts_path: str | None = None  # Source conflicts (JSONL)
 
 
 class StandardizationOutput(BaseModel):

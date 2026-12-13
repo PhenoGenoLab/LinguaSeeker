@@ -16,6 +16,7 @@ from __future__ import annotations
 from enum import Enum
 import hashlib
 import json
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -32,6 +33,21 @@ class SubjectStatus(str, Enum):
     """Whether the fact is attributed to an identifiable subject."""
 
     KNOWN = "known"
+    UNKNOWN = "unknown"
+
+
+class SubjectScope(str, Enum):
+    """Whose clinical reality a fact describes.
+
+    ``CURRENT_CASE`` is the patient described by the case report, ``COHORT`` a
+    study population, ``EXTERNAL_CASE`` a cited patient from another report and
+    ``GENERAL_BACKGROUND`` disease background prose with no single subject.
+    """
+
+    CURRENT_CASE = "current_case"
+    COHORT = "cohort"
+    EXTERNAL_CASE = "external_case"
+    GENERAL_BACKGROUND = "general_background"
     UNKNOWN = "unknown"
 
 
@@ -87,6 +103,36 @@ FIELD_MODES: dict[str, PresentationMode] = {
     "B.mode_of_inheritance_reported": PresentationMode.PRESENTED,
 }
 ALLOWED_FIELD_IDS: tuple[str, ...] = tuple(FIELD_MODES)
+
+# Registry v2 keeps the six v1 fields and adds the clinical facts the Phase 4
+# standardization layer already standardizes (age, duration, symptoms, imaging,
+# laboratory, functional, hemodynamic, diagnosis, treatment, follow-up, outcome,
+# zygosity, variant consequence, ACMG classification and criteria).
+FIELD_MODES_V2: dict[str, PresentationMode] = {
+    **FIELD_MODES,
+    "B.age_at_presentation": PresentationMode.PRESERVED,
+    "B.symptom_duration": PresentationMode.PRESERVED,
+    "B.clinical_symptoms": PresentationMode.PRESENTED,
+    "B.clinical_signs": PresentationMode.PRESENTED,
+    "B.imaging_findings": PresentationMode.PRESENTED,
+    "B.laboratory_results": PresentationMode.PRESERVED,
+    "B.functional_test_results": PresentationMode.PRESERVED,
+    "B.hemodynamic_findings": PresentationMode.PRESERVED,
+    "B.diagnosis": PresentationMode.PRESENTED,
+    "B.treatment": PresentationMode.PRESENTED,
+    "B.treatment_response": PresentationMode.PRESENTED,
+    "B.followup": PresentationMode.PRESENTED,
+    "B.outcome": PresentationMode.PRESENTED,
+    "A.zygosity": PresentationMode.PRESERVED,
+    "A.variant_consequence": PresentationMode.PRESERVED,
+    "A.acmg_classification": PresentationMode.PRESERVED,
+    "A.acmg_criteria": PresentationMode.PRESERVED,
+}
+ALLOWED_FIELD_IDS_V2: tuple[str, ...] = tuple(FIELD_MODES_V2)
+FIELD_REGISTRIES: dict[str, dict[str, PresentationMode]] = {
+    "v1": FIELD_MODES,
+    "v2": FIELD_MODES_V2,
+}
 POLARITIES: frozenset[str] = frozenset(item.value for item in Polarity)
 VERIFY_LABELS: frozenset[str] = frozenset(
     {VerificationLabel.SUPPORTED.value, VerificationLabel.UNSUPPORTED.value, VerificationLabel.UNCERTAIN.value}
@@ -122,13 +168,17 @@ class Subject(BaseModel):
 
     status: SubjectStatus
     subject_id: str | None = None
+    scope: SubjectScope = SubjectScope.UNKNOWN
 
     @model_validator(mode="after")
     def validate_subject(self) -> Subject:
         if self.status == SubjectStatus.KNOWN and not self.subject_id:
             raise ValueError("subject_known_without_id")
-        if self.status == SubjectStatus.UNKNOWN and self.subject_id is not None:
-            raise ValueError("subject_unknown_with_id")
+        if self.status == SubjectStatus.UNKNOWN:
+            if self.subject_id is not None:
+                raise ValueError("subject_unknown_with_id")
+            if self.scope != SubjectScope.UNKNOWN:
+                raise ValueError("subject_unknown_with_scope")
         return self
 
 
@@ -185,10 +235,22 @@ class SourceFact(BaseModel):
     span_start: int
     span_end: int
     window_id: str
+    # Exact span of ``raw_value`` inside the frozen source. ``None`` means the
+    # value was not uniquely locatable (whitespace/entity differences) and the
+    # quote span remains the only attribution.
+    value_span_start: int | None = None
+    value_span_end: int | None = None
+    offset_unit: str = "unicode_codepoint"
 
     @property
     def span(self) -> tuple[int, int]:
         return self.span_start, self.span_end
+
+    @property
+    def value_span(self) -> tuple[int, int] | None:
+        if self.value_span_start is None or self.value_span_end is None:
+            return None
+        return self.value_span_start, self.value_span_end
 
 
 class Verification(BaseModel):
@@ -275,6 +337,11 @@ class ChainConfig(BaseModel):
     # 0 disables the hard call cap; positive values abort the run when reached.
     max_provider_calls: int = 0
     allowed_field_ids: tuple[str, ...] = ALLOWED_FIELD_IDS
+    field_registry_version: Literal["v1", "v2"] = "v1"
+    # Skip the model for windows whose fields the rules already cover. Off by
+    # default: a mixed registry still expects phenotypes and inheritance from
+    # the model, and dropping those is a product decision, not an optimisation.
+    rule_short_circuit: bool = False
 
     @model_validator(mode="after")
     def validate_window(self) -> ChainConfig:
@@ -284,7 +351,8 @@ class ChainConfig(BaseModel):
             raise ValueError("window_overlap must be >= 0 and < window_chars")
         if self.max_attempts < 1:
             raise ValueError("max_attempts must be >= 1")
-        unknown = [field for field in self.allowed_field_ids if field not in FIELD_MODES]
+        registry = FIELD_REGISTRIES[self.field_registry_version]
+        unknown = [field for field in self.allowed_field_ids if field not in registry]
         if unknown:
             raise ValueError(f"unknown extraction field ids: {unknown}")
         return self

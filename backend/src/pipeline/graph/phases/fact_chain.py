@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 import aiofiles
 from loguru import logger
 
+from src.ports.fact_chain import FactChainWriter
 from src.runs.contracts import (
     PermanentPhaseError,
     PipelineGraphState,
@@ -104,10 +105,12 @@ class FactChainAdapter:
         chain_service: SourceFactChainService,
         output_root: Path | None = None,
         translation_service=None,
+        fact_store: "FactChainWriter | None" = None,
     ):
         self._chain = chain_service
         self._output_root = output_root
         self._translation_service = translation_service
+        self._fact_store = fact_store
 
     def _get_translation_service(self):
         """Lazily build the dedicated full-document translation service."""
@@ -117,6 +120,23 @@ class FactChainAdapter:
 
             self._translation_service = TranslationService(cfg=get_config())
         return self._translation_service
+
+    async def _persist_timeline(self, state: PipelineGraphState, artifacts) -> None:
+        """Store events and conflicts for Review; never fail Phase 3 for it."""
+        if self._fact_store is None:
+            return
+        try:
+            await self._fact_store.save_timeline(
+                document_id=state.source_document_id,
+                timeline=artifacts.timeline,
+                conflicts=artifacts.conflicts,
+            )
+        except Exception as exc:  # noqa: BLE001 - derived data, JSONL files remain authoritative
+            logger.warning(
+                "Phase 3 timeline not persisted for run={}: {}",
+                state.processing_run_id,
+                exc,
+            )
 
     async def _translate_full_document(
         self,
@@ -181,7 +201,8 @@ class FactChainAdapter:
                 run = await self._chain.run_async(document)
             # Always rewrite the full artifact set: a crash between
             # chain_run.json and the JSONL files must be recoverable on retry.
-            self._chain.write_outputs(run, doc_dir)
+            artifacts = self._chain.write_outputs(run, doc_dir)
+            await self._persist_timeline(state, artifacts)
 
             target = state.extraction_target
             dual_result = project_dual_result(
@@ -318,6 +339,9 @@ class FactChainAdapter:
                 bilingual_rows_path=str(doc_dir / "bilingual.jsonl"),
                 source_facts_path=str(doc_dir / "facts.jsonl"),
                 chain_run_path=str(chain_run_path),
+                events_path=artifacts.events_jsonl,
+                event_relations_path=artifacts.event_relations_jsonl,
+                conflicts_path=artifacts.conflicts_jsonl,
             )
             complete_phase(
                 state,
@@ -328,6 +352,9 @@ class FactChainAdapter:
                     "facts": len(run.facts),
                     "supported_facts": supported,
                     "provider_calls": run.provider_calls,
+                    "events": artifacts.event_count,
+                    "event_relations": artifacts.relation_count,
+                    "conflicts": artifacts.conflict_count,
                     "source_language": language,
                     "full_text_translation": translation_status,
                     "translation": translation_quality.model_dump() if translation_quality else None,

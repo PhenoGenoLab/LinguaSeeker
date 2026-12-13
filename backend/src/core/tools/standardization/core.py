@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from src.core.tools.standardization.contracts import (
+    EntityMatch,
     EntityMatcher,
     MatchStatus,
     StandardizationInput,
     StandardizationResult,
 )
+from src.core.tools.standardization.unmapped import classify_unmapped_reason
 from src.core.tools.standardization.acmg_projection import AcmgReadyProjector
 from src.ports.standardization import TerminologyRepository
+
+
+def _with_unmapped_reason(match: EntityMatch) -> EntityMatch:
+    """Attach a triage reason to an unmapped match; leave mapped matches alone."""
+    if match.status is not MatchStatus.UNMAPPED or match.unmapped_reason is not None:
+        return match
+    return replace(match, unmapped_reason=classify_unmapped_reason(match.candidate, match.candidate.raw_text))
 
 
 class StandardizationService:
@@ -29,7 +40,7 @@ class StandardizationService:
         )
         matches_list = []
         for candidate in input_data.candidates:
-            matches_list.append(await self._matcher.match(candidate))
+            matches_list.append(_with_unmapped_reason(await self._matcher.match(candidate)))
         matches = tuple(matches_list)
 
         entity_ids_list = []

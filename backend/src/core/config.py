@@ -409,6 +409,15 @@ class Settings(BaseSettings):
     # "postgres" uses the configured database; "memory" runs the lifecycle in
     # process so the API and pipeline work without a database service.
     persistence_backend: Literal["postgres", "memory"] = "postgres"
+    # Parser/pipeline identity written to every fact-chain provenance column
+    # (document_blocks, clinical_events, source_conflicts). Format "major.minor.patch".
+    pipeline_version: str = "1.0.0"
+    # Fact-chain field registry. "v1" keeps the original six fields; "v2" adds the
+    # seventeen clinical fields (age, duration, laboratory, treatment, ACMG ...).
+    fact_chain_field_registry: Literal["v1", "v2"] = "v1"
+    # Let deterministic rules skip the model for windows they already cover.
+    # Off by default: a v1 registry still expects phenotypes from the model.
+    fact_chain_rule_short_circuit: bool = False
     api_key: str = ""  # X-API-Key for route auth; empty = disabled (insecure)
     session_signing_key: str = ""  # HMAC secret for ce_session cookies; falls back to api_key if empty
 

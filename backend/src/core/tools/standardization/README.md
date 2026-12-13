@@ -26,6 +26,8 @@ standardization/
 ├── contracts.py             # 类型化数据契约（EntityType, EntityMatch, StandardizationResult 等）
 ├── adapters.py              # DualResultAdapter：Phase 2 输出 → Phase 3 输入
 ├── matchers.py              # HybridTerminologyMatcher：精确 + 语义混合匹配门面
+├── local_matcher.py         # LocalOntologyMatcher：本地本体精确/别名匹配（零网络调用）
+├── unmapped.py              # 未映射归因：缩写 / 非标准写法 / 语种缺口 / 类型不支持 / 本体缺口
 ├── normalizers.py           # 共享规范化工具（文本折叠、基因符号、疾病跨语言映射）
 ├── variant_id.py            # 未匹配变异的确定性内部 ID 生成
 ├── hgvs_normalizer.py       # HGVS 变异规范化与别名扩展
@@ -40,6 +42,30 @@ standardization/
 持久化适配器（仓储、导入器、索引器、跨语言解析器、事务型 runner）位于
 `src/dao/postgresql/standardization/`，通过 `src/ports/standardization.py`
 暴露给业务层。
+
+## 本地优先匹配层（Local-first）
+
+`LocalOntologyMatcher` 在既有 precise → 跨语言 → similarity → MCP 链路**之前**插入一层离线本体匹配：
+
+| 实体类型 | 索引来源 | 索引文件 |
+|---|---|---|
+| gene | HGNC complete set | `database/seeds/hgnc_complete_set.tsv` |
+| phenotype | HPO | `database/seeds/hp.obo` |
+| disease | MONDO | `database/seeds/mondo.json` |
+| variant | 无（沿用 precise 的 NM_ accession 匹配） | — |
+
+命中即返回 `MatchStatus.STANDARDIZED` / `MatchMethod.PRECISE`，`rationale` 记录 `local_<match_type>:<源文件>`，
+并且**不发起任何 embedding、rerank 或 MCP 调用**；未命中则原样委派给下游匹配器。索引缺失或解析失败时按层降级并记录日志，
+不会阻断标准化流程（`load_available_indexes()`）。
+
+每个候选的匹配结果（含未映射）都会写入 `terminology_cache`，键为 `(source_text, language, entity_type)`，
+其中 `language` 取文档 `source_language`（缺失记 `unknown`，不做猜测）。未映射结果带 `unmapped_reason`：
+
+```
+abbreviation → nonstandard_term → language_gap → unsupported_entity_type → ontology_gap
+```
+
+顺序即优先级：缩写即使带重音仍归为缩写，实体类型不支持优先于任何文本启发式。
 
 ## 核心组件
 

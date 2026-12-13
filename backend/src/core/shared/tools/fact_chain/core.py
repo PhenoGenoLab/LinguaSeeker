@@ -12,7 +12,7 @@ import unicodedata
 
 from .contracts import (
     ALLOWED_FIELD_IDS,
-    FIELD_MODES,
+    FIELD_MODES_V2,
     POLARITIES,
     VERIFY_LABELS,
     ChainContractError,
@@ -21,6 +21,7 @@ from .contracts import (
     SourceDocument,
     SourceFact,
     Subject,
+    SubjectScope,
     SubjectStatus,
     canonical_json,
     sha256_text,
@@ -71,7 +72,7 @@ def is_atomic(value: str) -> bool:
 _HTML_ENTITY_RE = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]+);")
 
 
-def _comparison_needle(text: str) -> str:
+def comparison_needle(text: str) -> str:
     """Comparison form of a candidate value or quote (entities decoded, NFKC)."""
     return "".join(
         normalized
@@ -137,7 +138,25 @@ def locate_quote(source: str, quote: str) -> tuple[int, int]:
     HTML decoding expands one source unit into several comparison characters.
     """
     compact_source, starts, ends = _comparison_units(source)
-    return _locate_needle(compact_source, starts, ends, _comparison_needle(quote))
+    return _locate_needle(compact_source, starts, ends, comparison_needle(quote))
+
+
+def _locate_value_span(source: str, span: tuple[int, int], raw_value: str) -> tuple[int | None, int | None]:
+    """Locate ``raw_value`` inside the located quote, exactly once.
+
+    Offsets index the frozen source text. A value that does not appear verbatim,
+    or appears more than once inside the quote, keeps ``None``: the quote span
+    stays authoritative and no guessed offset is stored.
+    """
+    needle = raw_value.strip()
+    if not needle:
+        return None, None
+    quote_text = source[span[0] : span[1]]
+    position = quote_text.find(needle)
+    if position < 0 or quote_text.find(needle, position + 1) >= 0:
+        return None, None
+    start = span[0] + position
+    return start, start + len(needle)
 
 
 def derive_fact_id(
@@ -191,7 +210,9 @@ def candidate_to_fact(
     field_id = candidate["field_id"]
     if not isinstance(field_id, str) or field_id not in allowed_field_ids:
         raise ChainContractError("unknown_field", str(field_id))
-    if field_id not in FIELD_MODES:
+    # The run's registry is enforced through ``allowed_field_ids``; the known
+    # universe here is the v2 catalog so v2 runs can pass their own ids.
+    if field_id not in FIELD_MODES_V2:
         raise ChainContractError("unknown_field", field_id)
 
     raw_value = candidate["raw_value"]
@@ -204,8 +225,8 @@ def candidate_to_fact(
 
     if not is_atomic(raw_value) or has_semicolon_equivalent(raw_value):
         raise ChainContractError("non_atomic_value", raw_value)
-    value_needle = _comparison_needle(raw_value)
-    quote_needle = _comparison_needle(quote)
+    value_needle = comparison_needle(raw_value)
+    quote_needle = comparison_needle(quote)
     if not quote_needle:
         raise ChainContractError("quote_missing")
     if not value_needle or value_needle not in quote_needle:
@@ -223,7 +244,14 @@ def candidate_to_fact(
         raise ChainContractError("subject_unknown_with_id")
     if subject_status == SubjectStatus.KNOWN.value and not isinstance(subject_id, str):
         raise ChainContractError("subject_known_without_id")
-    subject = Subject(status=SubjectStatus(subject_status), subject_id=subject_id)
+    raw_scope = candidate.get("subject_scope")
+    if raw_scope is not None:
+        if not isinstance(raw_scope, str) or raw_scope not in {scope.value for scope in SubjectScope}:
+            raise ChainContractError("invalid_subject_scope", str(raw_scope))
+        scope = SubjectScope(raw_scope)
+    else:
+        scope = SubjectScope.UNKNOWN
+    subject = Subject(status=SubjectStatus(subject_status), subject_id=subject_id, scope=scope)
 
     # A quote occurring twice in the window cannot be attributed to one location.
     # Compare in the same normalized form used for location so whitespace or
@@ -237,7 +265,7 @@ def candidate_to_fact(
         raise ChainContractError("quote_not_in_source", str(exc)) from exc
 
     span = (window.start_offset + local_start, window.start_offset + local_end)
-    if _comparison_needle(document.text[span[0] : span[1]]) != quote_needle:
+    if comparison_needle(document.text[span[0] : span[1]]) != quote_needle:
         raise ChainContractError("span_quote_mismatch", f"{span[0]}:{span[1]}")
 
     fact_id = derive_fact_id(
@@ -249,6 +277,7 @@ def candidate_to_fact(
         subject=subject,
         span=span,
     )
+    value_start, value_end = _locate_value_span(document.text, span, raw_value)
     return SourceFact(
         fact_id=fact_id,
         document_id=document.document_id,
@@ -261,6 +290,8 @@ def candidate_to_fact(
         span_start=span[0],
         span_end=span[1],
         window_id=window.label,
+        value_span_start=value_start,
+        value_span_end=value_end,
     )
 
 
@@ -318,6 +349,7 @@ __all__ = [
     "Reconciled",
     "candidate_to_fact",
     "compact",
+    "comparison_needle",
     "derive_fact_id",
     "has_semicolon_equivalent",
     "is_atomic",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -10,9 +11,11 @@ from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.core.tools.extraction.contracts import DualEvidenceExtractionResult
+from src.core.tools.fact_chain.ontology import OntologyIndex, load_available_indexes
 from src.core.tools.standardization.adapters import DualResultAdapter
-from src.core.tools.standardization.contracts import StandardizationResult
+from src.core.tools.standardization.contracts import EntityType, StandardizationResult
 from src.core.tools.standardization.core import StandardizationService
+from src.core.tools.standardization.local_matcher import LocalOntologyMatcher
 from src.core.tools.standardization.matchers import HybridTerminologyMatcher
 from src.core.tools.standardization.mcp_match.core import HpoMcpTerminologyMatcher
 from src.core.tools.standardization.precise_match.core import PreciseTerminologyMatcher
@@ -28,10 +31,14 @@ from src.core.tools.standardization.similarity_match.providers import (
 )
 from src.dao.postgresql.standardization.cross_lingual_disease import CrossLingualDiseaseResolver
 from src.dao.postgresql.standardization.repositories import StandardizationRepository
+from src.dao.postgresql.standardization.repositories.cache import CachedMapping, TerminologyCacheRepository
 from src.dao.postgresql.standardization.similarity_repositories import PgvectorTerminologyRepository
 
 if TYPE_CHECKING:
     from src.core.config import Settings
+
+# Local ontology seeds live at the repository root; absent files disable the layer.
+ONTOLOGY_SEED_DIR = Path(__file__).resolve().parents[5] / "database" / "seeds"
 
 
 class PostgresStandardizationRunner:
@@ -47,6 +54,7 @@ class PostgresStandardizationRunner:
         self._cfg = cfg
         self._session_factory = session_factory
         self._graph_rag_service = graph_rag_service
+        self._ontology_indexes: dict[EntityType, OntologyIndex] | None = None
 
     async def run_dual_result(
         self,
@@ -68,6 +76,47 @@ class PostgresStandardizationRunner:
             )
             await session.commit()
         return std_result
+
+    async def _cache_mappings(self, session: AsyncSession, matches, source_document_id: str) -> None:
+        """Record every outcome (including misses) for reuse and curation review."""
+        if not matches:
+            return
+        cache = TerminologyCacheRepository(session)
+        language = await cache.document_language(source_document_id)
+        ontology_versions = {
+            entity_type.value: index.version
+            for entity_type, index in (self._ontology_indexes or {}).items()
+            if index.version
+        }
+        mappings = [
+            CachedMapping(
+                source_text=match.candidate.raw_text,
+                language=language,
+                entity_type=match.candidate.entity_type.value,
+                ontology_id=match.external_id,
+                canonical_label=match.display_name,
+                mapping_method=match.match_method.value,
+                mapping_status=match.status.value,
+                unmapped_reason=match.unmapped_reason,
+                ontology_version=ontology_versions.get(match.candidate.entity_type.value),
+            )
+            for match in matches
+        ]
+        try:
+            await cache.upsert_mappings(mappings)
+        except Exception as exc:  # noqa: BLE001 - the cache is a read-model, not evidence
+            logger.warning("terminology cache write failed for {}: {}", source_document_id, exc)
+
+    def _load_ontology_indexes(self) -> dict[EntityType, OntologyIndex]:
+        """Load the seed-backed indexes once per runner instance."""
+        if self._ontology_indexes is None:
+            self._ontology_indexes = load_available_indexes(ONTOLOGY_SEED_DIR)
+            if self._ontology_indexes:
+                logger.info(
+                    "local ontology layers active: {}",
+                    ", ".join(sorted(entity.value for entity in self._ontology_indexes)),
+                )
+        return self._ontology_indexes
 
     async def _run(
         self,
@@ -130,6 +179,10 @@ class PostgresStandardizationRunner:
             from src.core.adapters.mcp.hpocr import McpHpocrClient
 
             matcher = HpoMcpTerminologyMatcher(McpHpocrClient(self._cfg), matcher)
+        indexes = self._load_ontology_indexes()
+        if indexes:
+            # Local exact/alias matches are authoritative and cost no network call.
+            matcher = LocalOntologyMatcher(indexes, matcher)
         input_data = DualResultAdapter().to_standardization_input(
             result,
             source_document_id=source_document_id,
@@ -137,6 +190,7 @@ class PostgresStandardizationRunner:
         )
         input_data = replace(input_data, owner_user_id=owner_user_id)
         std_result = await StandardizationService(matcher, repository).run(input_data)
+        await self._cache_mappings(session, std_result.matches, source_document_id)
 
         if self._graph_rag_service is not None:
             try:

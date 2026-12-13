@@ -928,3 +928,139 @@ class DocumentAnnotation(Base, TimestampMixin):
     color: Mapped[str | None] = mapped_column(String(16), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     author: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+
+class DocumentBlock(Base, TimestampMixin):
+    """One parsed-layout block of a source document (MinerU content_list row).
+
+    Blocks are the deterministic evidence anchor for the fact chain: a fact
+    quote can always be mapped back to ``(document_id, page_number,
+    block_index)`` plus its character offsets. ``pipeline_version`` records the
+    parser/pipeline that produced the block so a re-parse is auditable.
+    """
+
+    __tablename__ = "document_blocks"
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id",
+            "page_number",
+            "block_index",
+            name="uq_document_blocks_position",
+        ),
+        Index("ix_document_blocks_document_page", "document_id", "page_number"),
+    )
+
+    block_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    page_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    block_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bbox: Mapped[dict[str, float] | None] = mapped_column(JSONB, nullable=True)
+    section_heading: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    pipeline_version: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class ClinicalEventRecord(Base):
+    """One timeline node built from source facts of a document."""
+
+    __tablename__ = "clinical_events"
+    __table_args__ = (
+        Index("ix_clinical_events_document_type", "document_id", "event_type"),
+    )
+
+    event_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    subject_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    fact_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    time_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    time_value: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    anchor_event_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pipeline_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class EventRelationRecord(Base):
+    """Directed relation between two clinical events."""
+
+    __tablename__ = "event_relations"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_event_id",
+            "target_event_id",
+            "relation_type",
+            name="uq_event_relations_edge",
+        ),
+    )
+
+    relation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_event_id: Mapped[str] = mapped_column(
+        String(32),
+        ForeignKey("clinical_events.event_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    target_event_id: Mapped[str] = mapped_column(
+        String(32),
+        ForeignKey("clinical_events.event_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    relation_type: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class TerminologyCacheEntry(Base):
+    """Cached standardization outcome for one source text and entity type.
+
+    The cache keeps unmapped mentions too, with their triage reason: a repeated
+    miss is re-used instead of re-queried, and curation can review misses.
+    """
+
+    __tablename__ = "terminology_cache"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_text",
+            "language",
+            "entity_type",
+            name="uq_terminology_cache_source",
+        ),
+        Index("ix_terminology_cache_status", "mapping_status"),
+    )
+
+    cache_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    source_text: Mapped[str] = mapped_column(Text, nullable=False)
+    language: Mapped[str] = mapped_column(String(16), nullable=False, default="pt")
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    ontology_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    canonical_label: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mapping_method: Mapped[str] = mapped_column(String(32), nullable=False)
+    mapping_status: Mapped[str] = mapped_column(String(32), nullable=False)
+    unmapped_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    ontology_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class SourceConflictRecord(Base):
+    """One unresolved intra-document disagreement awaiting review."""
+
+    __tablename__ = "source_conflicts"
+    __table_args__ = (
+        Index("ix_source_conflicts_document_status", "document_id", "status"),
+    )
+
+    conflict_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    conflict_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    claims: Mapped[list[dict[str, object]]] = mapped_column(JSONB, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="unresolved")
+    resolved_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pipeline_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

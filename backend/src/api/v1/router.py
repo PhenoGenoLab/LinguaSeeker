@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from src.api.v1 import annotations, auth, chat, delta_audit, evidence, graph_rag, pipeline, source_link
+from src.api.v1 import annotations, auth, chat, delta_audit, evidence, fact_chain, graph_rag, pipeline, source_link
 
 router = APIRouter(prefix="/api/v1")
 
@@ -19,3 +19,4 @@ router.include_router(chat.router, prefix="/chat", tags=["chat"])
 router.include_router(auth.router, prefix="/auth", tags=["auth"])
 router.include_router(graph_rag.router, prefix="/graphrag", tags=["graphrag"])
 router.include_router(annotations.router, prefix="/documents", tags=["annotations"])
+router.include_router(fact_chain.router, prefix="/fact-chain", tags=["fact-chain"])
