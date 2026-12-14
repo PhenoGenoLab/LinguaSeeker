@@ -49,6 +49,9 @@ class SkillResult:
     data: dict[str, Any]
     provider_calls: int = 1
     latency_ms: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_input_tokens: int = 0
 
 
 __all__ = [

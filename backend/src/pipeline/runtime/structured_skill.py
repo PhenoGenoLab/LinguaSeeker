@@ -70,11 +70,12 @@ class StructuredStageSkill:
             )
         started = time.perf_counter()
         try:
-            from src.pipeline.runtime.agent import load_structured, run_reply_sync
+            from src.pipeline.runtime.agent import extract_usage, load_structured, run_reply_sync
 
             message = run_reply_sync(self._build_agent(), request.payload, self.reply_schema)
             data = load_structured(message, self.reply_schema)
             validate_reply_schema(data, self.stage)
+            in_tok, out_tok, cache_tok = extract_usage(message)
         except SkillError:
             raise
         except (ValidationError, ValueError, ChainContractError) as exc:
@@ -85,6 +86,9 @@ class StructuredStageSkill:
             stage=request.stage,
             data=data,
             latency_ms=round((time.perf_counter() - started) * 1000, 1),
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_input_tokens=cache_tok,
         )
 
     def invoke(self, *, stage: str, model_id: str, prompt: str, payload: str) -> str:
@@ -95,10 +99,13 @@ class StructuredStageSkill:
         except SkillError as exc:
             raise ProviderError(str(exc)) from exc
         logger.debug(
-            "fact chain {} agent ok: model={}, latency_ms={}",
+            "fact chain {} agent ok: model={}, latency_ms={}, input_tokens={}, output_tokens={}, cache_input_tokens={}",
             self.stage,
             model_id,
             result.latency_ms,
+            result.input_tokens,
+            result.output_tokens,
+            result.cache_input_tokens,
         )
         return canonical_json(result.data)
 

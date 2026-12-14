@@ -151,12 +151,13 @@ class ExtractSkill:
 
         started = time.perf_counter()
         try:
-            from src.pipeline.runtime.agent import load_structured, run_reply_sync
+            from src.pipeline.runtime.agent import extract_usage, load_structured, run_reply_sync
 
             agent = self._build_agent(window_text, prompt, registry_version)
             message = run_reply_sync(agent, request.payload, ExtractReply)
             data = load_structured(message, ExtractReply)
             validate_reply_schema(data, "extract")
+            in_tok, out_tok, cache_tok = extract_usage(message)
         except SkillError:
             raise
         except (ValidationError, ValueError, ChainContractError) as exc:
@@ -167,6 +168,9 @@ class ExtractSkill:
             stage=request.stage,
             data=data,
             latency_ms=round((time.perf_counter() - started) * 1000, 1),
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            cache_input_tokens=cache_tok,
         )
 
     def invoke(self, *, stage: str, model_id: str, prompt: str, payload: str) -> str:
@@ -184,10 +188,14 @@ class ExtractSkill:
             raise ProviderError(str(exc)) from exc
         registry_version = _payload_registry(payload)
         logger.debug(
-            "fact chain extract agent ok: model={}, prompt_version={}, latency_ms={}",
+            "fact chain extract agent ok: model={}, prompt_version={}, latency_ms={}, "
+            "input_tokens={}, output_tokens={}, cache_input_tokens={}",
             model_id,
             extraction_prompt_version(registry_version),
             result.latency_ms,
+            result.input_tokens,
+            result.output_tokens,
+            result.cache_input_tokens,
         )
         return canonical_json(result.data)
 

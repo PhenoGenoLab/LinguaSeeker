@@ -68,4 +68,16 @@ def load_structured(message: Msg, schema: type[BaseModel]) -> dict[str, Any]:
     return schema.model_validate(structured).model_dump()
 
 
-__all__ = ["load_structured", "run_coroutine_sync", "run_reply_sync"]
+def extract_usage(message: Any) -> tuple[int, int, int]:
+    """Return ``(input_tokens, output_tokens, cache_input_tokens)`` from an AgentScope reply."""
+    usage = getattr(message, "usage", None)
+    if usage is None:
+        return 0, 0, 0
+    return (
+        int(getattr(usage, "input_tokens", 0) or 0),
+        int(getattr(usage, "output_tokens", 0) or 0),
+        int(getattr(usage, "cache_input_tokens", 0) or 0),
+    )
+
+
+__all__ = ["extract_usage", "load_structured", "run_coroutine_sync", "run_reply_sync"]
