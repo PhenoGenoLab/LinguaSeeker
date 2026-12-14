@@ -58,9 +58,7 @@ _ALPHABETIC = re.compile(r"[^\W\d_]{2,}")
 _MARKUP_PREFIX = re.compile(r"^[#>*\-\s]+")
 MAX_QUOTE_CHARS = 400
 QUOTE_CONTEXT_CHARS = 120
-_CLINICAL_RULE_IDS = frozenset(
-    {"zygosity", "variant_consequence", "acmg_classification", "acmg_criteria", "diagnosis"}
-)
+_CLINICAL_RULE_IDS = frozenset({"zygosity", "variant_consequence", "acmg_classification", "acmg_criteria", "diagnosis"})
 _CLASSIFICATION_VALUE_HEDGES = frozenset({"likely", "probable", "provável", "provavel"})
 
 BIBLIOGRAPHY_HEADINGS: tuple[str, ...] = (
@@ -196,11 +194,7 @@ def section_heading(text: str, position: int, *, chinese_numbering: bool = False
         if any(
             lowered == heading
             or lowered.startswith(f"{heading} ")
-            or (
-                chinese_numbering
-                and any("一" <= char <= "鿿" for char in heading)
-                and lowered.startswith(heading)
-            )
+            or (chinese_numbering and any("一" <= char <= "鿿" for char in heading) and lowered.startswith(heading))
             for heading in headings
         ):
             return candidate
@@ -273,9 +267,9 @@ class RuleExtractor:
         self._allowed_field_ids = allowed_field_ids
         if field_registry_version is None:
             has_v2_only = any(field not in FIELD_MODES for field in allowed_field_ids)
-            field_registry_version = "v2" if has_v2_only and all(
-                field in FIELD_MODES_V2 for field in allowed_field_ids
-            ) else "v1"
+            field_registry_version = (
+                "v2" if has_v2_only and all(field in FIELD_MODES_V2 for field in allowed_field_ids) else "v1"
+            )
         self._registry_version = field_registry_version
         self._extended_assertions = field_registry_version == "v2"
         self._density_threshold = rule_density_threshold
@@ -455,19 +449,14 @@ class RuleExtractor:
             hits.append(_Hit("B.treatment", medication.name, medication.span, "medication"))
         if self._extended_assertions:
             for clinical in extract_clinical_hits(text):
-                hits.append(
-                    _Hit(clinical.field_id, clinical.raw_value, clinical.span, clinical.rule_id)
-                )
+                hits.append(_Hit(clinical.field_id, clinical.raw_value, clinical.span, clinical.rule_id))
             med_spans = [hit.span for hit in hits if hit.field_id == "B.treatment"]
             for narrative in extract_narrative_hits(text):
                 if narrative.field_id == "B.treatment" and any(
-                    narrative.span[0] < m_end and m_start < narrative.span[1]
-                    for m_start, m_end in med_spans
+                    narrative.span[0] < m_end and m_start < narrative.span[1] for m_start, m_end in med_spans
                 ):
                     continue
-                hits.append(
-                    _Hit(narrative.field_id, narrative.raw_value, narrative.span, narrative.rule_id)
-                )
+                hits.append(_Hit(narrative.field_id, narrative.raw_value, narrative.span, narrative.rule_id))
         hits.sort(key=lambda hit: (hit.span[0], hit.span[1]))
         return hits
 

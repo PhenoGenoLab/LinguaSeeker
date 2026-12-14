@@ -195,11 +195,7 @@ def extract_clinical_hits(text: str) -> list[ClinicalHit]:
                 continue
             if _DIAGNOSIS_VARIANT_ONLY_RE.search(raw) and not _COMPLETE_DISEASE_WORD_RE.search(raw):
                 continue
-            if (
-                " " not in raw
-                and raw.isascii()
-                and not _COMPLETE_DISEASE_WORD_RE.search(raw)
-            ):
+            if " " not in raw and raw.isascii() and not _COMPLETE_DISEASE_WORD_RE.search(raw):
                 # A line-broken phrase such as "diagnosed with breast" is not a
                 # complete disease value; do not store the orphaned prefix.
                 continue

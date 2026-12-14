@@ -61,8 +61,7 @@ class FakeProvider:
         return json.dumps(
             {
                 "translations": [
-                    {"fact_id": item["fact_id"], "english_text": "translated clinical text"}
-                    for item in data["items"]
+                    {"fact_id": item["fact_id"], "english_text": "translated clinical text"} for item in data["items"]
                 ]
             }
         )

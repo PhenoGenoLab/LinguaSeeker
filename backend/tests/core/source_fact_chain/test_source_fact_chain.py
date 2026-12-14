@@ -410,8 +410,7 @@ def test_projection_strips_gene_suffix_from_group_id_and_target_guard() -> None:
 
     assert result.original_result.evidence_chains[0].gene_text == "GLA"
     assert all(
-        item.group_id == "gene=GLA|variant=c.92C>A"
-        and item.status == EvidenceStatus.FOUND
+        item.group_id == "gene=GLA|variant=c.92C>A" and item.status == EvidenceStatus.FOUND
         for item in result.original_result.evidence_items
     )
 

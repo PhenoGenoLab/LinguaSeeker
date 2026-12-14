@@ -7,7 +7,16 @@ import ast
 from src.core.tools.standardization.hgvs_normalizer import expand_hgvs_aliases
 
 from src.core.tools.extraction.domain.catalog import EVIDENCE_FIELD_SPECS, EvidenceFieldSpec
-from src.core.tools.extraction.contracts import EvidenceChain, EvidenceItem, EvidenceStatus, ExtractionTarget, QualityIssue, QualityReport, SourcePrecision, SpecialEvidenceRecord
+from src.core.tools.extraction.contracts import (
+    EvidenceChain,
+    EvidenceItem,
+    EvidenceStatus,
+    ExtractionTarget,
+    QualityIssue,
+    QualityReport,
+    SourcePrecision,
+    SpecialEvidenceRecord,
+)
 
 
 class TargetEntityGuard:

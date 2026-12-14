@@ -17,7 +17,10 @@ from __future__ import annotations
 from enum import Enum
 
 from src.core.tools.extraction.domain.catalog import CATALOG_GROUPS, EvidenceFieldSpec
-from src.core.tools.extraction.domain.channel_contracts import DocumentChannelClassification, compute_channel_eligibility
+from src.core.tools.extraction.domain.channel_contracts import (
+    DocumentChannelClassification,
+    compute_channel_eligibility,
+)
 
 
 class ExtractionProfile(str, Enum):

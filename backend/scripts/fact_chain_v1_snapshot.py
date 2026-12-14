@@ -41,8 +41,7 @@ class EmptyExtractProvider:
         return json.dumps(
             {
                 "translations": [
-                    {"fact_id": item["fact_id"], "english_text": item["raw_value"]}
-                    for item in data["items"]
+                    {"fact_id": item["fact_id"], "english_text": item["raw_value"]} for item in data["items"]
                 ]
             }
         )

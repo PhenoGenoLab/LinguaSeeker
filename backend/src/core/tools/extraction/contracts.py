@@ -365,6 +365,7 @@ class PrimaryBroadEvidenceCandidate(BaseModel):
     @classmethod
     def coerce_confidence(cls, data: Any) -> Any:
         return _coerce_confidence_field(data)
+
     source_quote: str = ""
     notes: str = ""
 
@@ -388,6 +389,7 @@ class EvidenceReviewDecision(BaseModel):
     @classmethod
     def coerce_confidence(cls, data: Any) -> Any:
         return _coerce_confidence_field(data)
+
     source_quote: str = ""
     reason: str = ""
 

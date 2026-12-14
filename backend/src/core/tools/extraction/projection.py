@@ -321,11 +321,7 @@ def project_dual_result(
             translated_result=translated_empty,
         )
 
-    identity_facts = (
-        [fact for fact in supported if _usable_v2_identity(fact)]
-        if registry_version == "v2"
-        else None
-    )
+    identity_facts = [fact for fact in supported if _usable_v2_identity(fact)] if registry_version == "v2" else None
     group_ids, groups, fact_group = _group_plan(
         supported,
         fallback_gene=target_gene,
@@ -346,10 +342,7 @@ def project_dual_result(
         group_facts = [fact for fact in supported if fact_group[fact.fact_id] == group_id]
         if registry_version == "v2":
             field_ids = list(
-                dict.fromkeys(
-                    resolve_catalog_field_id(fact.field_id, registry_version)
-                    for fact in group_facts
-                )
+                dict.fromkeys(resolve_catalog_field_id(fact.field_id, registry_version) for fact in group_facts)
             )
         else:
             # Keep the historical list ordering and duplicate behavior for v1.
@@ -376,11 +369,7 @@ def project_dual_result(
         # Phase 4 candidate generation, matching the legacy target guard.
         off_target = bool(target_token) and group_id not in relevant_group_set
         context_warnings = _v2_context_warnings(fact) if registry_version == "v2" else []
-        status = (
-            EvidenceStatus.CONTEXT_CONTAMINATION
-            if off_target or context_warnings
-            else EvidenceStatus.FOUND
-        )
+        status = EvidenceStatus.CONTEXT_CONTAMINATION if off_target or context_warnings else EvidenceStatus.FOUND
         note = f"verification={label}"
         if verification is not None and verification.reason:
             note += f"; {verification.reason}"

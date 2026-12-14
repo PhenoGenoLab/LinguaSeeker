@@ -144,8 +144,7 @@ class ExtractSkill:
         if not window_text:
             raise SkillError("extract: payload has no window_text", kind=SkillFailureKind.PERMANENT)
         registry_version = str(
-            payload.get("field_registry_version")
-            or getattr(self._cfg, "fact_chain_field_registry", "v1")
+            payload.get("field_registry_version") or getattr(self._cfg, "fact_chain_field_registry", "v1")
         )
         prompt = request.prompt or EXTRACT_PROMPT
 

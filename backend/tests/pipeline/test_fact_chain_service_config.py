@@ -51,7 +51,9 @@ class _Provider:
                     ]
                 }
             )
-        return json.dumps({"translations": [{"fact_id": item["fact_id"], "english_text": "EN"} for item in data["items"]]})
+        return json.dumps(
+            {"translations": [{"fact_id": item["fact_id"], "english_text": "EN"} for item in data["items"]]}
+        )
 
 
 def make_service(cfg: SimpleNamespace | None = None, provider: _Provider | None = None) -> SourceFactChainService:

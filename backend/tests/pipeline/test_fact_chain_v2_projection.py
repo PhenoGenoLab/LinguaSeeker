@@ -76,8 +76,7 @@ def make_run() -> ChainRun:
         config=config,
         facts=facts,
         verifications=[
-            Verification(fact_id=fact.fact_id, label=VerificationLabel.SUPPORTED, reason="in window")
-            for fact in facts
+            Verification(fact_id=fact.fact_id, label=VerificationLabel.SUPPORTED, reason="in window") for fact in facts
         ],
     )
     return run
@@ -109,9 +108,7 @@ def test_v2_projection_maps_aliases_and_never_crosses_gene_groups() -> None:
     assert "B.clinical_phenotypes" not in chains["ABCC8"].evidence_field_ids
     assert "B.clinical_phenotypes" in chains["EIF2AK4"].evidence_field_ids
     assert "B.disease_diagnosis" in chains["EIF2AK4"].evidence_field_ids
-    assert len(chains["EIF2AK4"].evidence_field_ids) == len(
-        set(chains["EIF2AK4"].evidence_field_ids)
-    )
+    assert len(chains["EIF2AK4"].evidence_field_ids) == len(set(chains["EIF2AK4"].evidence_field_ids))
 
 
 def test_unknown_field_is_unresolved_and_survives_normalization() -> None:
@@ -170,9 +167,11 @@ def test_cohort_measurement_is_not_patient_found_evidence() -> None:
 
 def test_negative_family_fact_is_visible_but_not_found_evidence() -> None:
     run = make_run()
-    template = next(fact for fact in run.facts if fact.field_id == "A.zygosity") if any(
-        fact.field_id == "A.zygosity" for fact in run.facts
-    ) else run.facts[0]
+    template = (
+        next(fact for fact in run.facts if fact.field_id == "A.zygosity")
+        if any(fact.field_id == "A.zygosity" for fact in run.facts)
+        else run.facts[0]
+    )
     family = template.model_copy(
         update={
             "fact_id": "F-family-negative",

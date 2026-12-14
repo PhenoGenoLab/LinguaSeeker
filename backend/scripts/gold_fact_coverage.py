@@ -115,14 +115,9 @@ class QuoteMatch:
     @property
     def quote_hit(self) -> bool:
         fuzzy = min(self.gold_recall, self.fact_precision) > 0.0 and (
-            self.gold_recall >= 0.62
-            or (self.fact_precision >= 0.72 and self.gold_recall >= 0.12)
+            self.gold_recall >= 0.62 or (self.fact_precision >= 0.72 and self.gold_recall >= 0.12)
         )
-        anchored = (
-            self.value_in_gold
-            and self.gold_recall >= 0.03
-            and self.fact_precision >= 0.20
-        )
+        anchored = self.value_in_gold and self.gold_recall >= 0.03 and self.fact_precision >= 0.20
         return self.exact or fuzzy or anchored
 
 
@@ -184,8 +179,7 @@ class EmptyExtractProvider:
         return json.dumps(
             {
                 "translations": [
-                    {"fact_id": item["fact_id"], "english_text": item["raw_value"]}
-                    for item in data["items"]
+                    {"fact_id": item["fact_id"], "english_text": item["raw_value"]} for item in data["items"]
                 ]
             }
         )
@@ -233,11 +227,7 @@ def _match(gold_index: int, fact: Any, fragment_index: int, fragment: str) -> Qu
     intersection = len(gold_ngrams & fact_ngrams)
     gold_recall = intersection / len(gold_ngrams) if gold_ngrams else 0.0
     fact_precision = intersection / len(fact_ngrams) if fact_ngrams else 0.0
-    dice = (
-        2 * intersection / (len(gold_ngrams) + len(fact_ngrams))
-        if gold_ngrams and fact_ngrams
-        else 0.0
-    )
+    dice = 2 * intersection / (len(gold_ngrams) + len(fact_ngrams)) if gold_ngrams and fact_ngrams else 0.0
     exact = bool(fragment and fact_text) and (fragment in fact_text or fact_text in fragment)
     value_in_gold = any(form in fragment for form in _value_forms(fact.raw_value))
     return QuoteMatch(
@@ -353,9 +343,7 @@ def evaluate_article(
             "missed_gold_indexes": [entry.gold_index for entry in entries if not entry.typed_hit],
         }
 
-    in_schema_count = sum(
-        1 for gold in gold_audits if FACT_TYPE_FIELDS.get(gold.fact_type, frozenset())
-    )
+    in_schema_count = sum(1 for gold in gold_audits if FACT_TYPE_FIELDS.get(gold.fact_type, frozenset()))
     return ArticleEvaluation(
         document_id=pdf_path.stem,
         registry=registry,
@@ -392,9 +380,7 @@ def _summary(evaluations: list[ArticleEvaluation]) -> dict[str, Any]:
         for reason, count in evaluation.rejection_counts.items()
         for _ in range(count)
     )
-    unresolved_fields = sorted(
-        {field_id for evaluation in evaluations for field_id in evaluation.unresolved_fields}
-    )
+    unresolved_fields = sorted({field_id for evaluation in evaluations for field_id in evaluation.unresolved_fields})
     return {
         "gold": sum(evaluation.gold_count for evaluation in evaluations),
         "in_schema_gold": sum(evaluation.in_schema_gold_count for evaluation in evaluations),

@@ -52,7 +52,6 @@ class TranslationStage:
     ) -> tuple[dict[str, Any] | None, str | None]:
         raise NotImplementedError("provided by the composing ChainRunner")
 
-
     def _translate(self, document: SourceDocument, window: DocumentWindow, run: ChainRun) -> tuple[StageOutcome, str]:
         items = [fact for fact in run.facts if fact.window_id == window.label]
         presented: list[SourceFact] = []

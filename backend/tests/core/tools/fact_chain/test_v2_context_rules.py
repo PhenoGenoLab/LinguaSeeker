@@ -18,19 +18,13 @@ ENGLISH = (
     "She was heterozygous for the missense variant and was classified as likely pathogenic. "
     "The ACMG criteria included PVS1 and PM2."
 )
-CHINESE = (
-    "患儿被诊断为马方综合征，携带复合杂合错义突变。"
-    "依据ACMG分类为可能致病，证据包括PVS1和PM2。"
-)
+CHINESE = "患儿被诊断为马方综合征，携带复合杂合错义突变。依据ACMG分类为可能致病，证据包括PVS1和PM2。"
 NEGATED_ENGLISH = (
     "No heterozygous variant was identified. "
     "Her father was heterozygous for the same missense variant but was unaffected. "
     "The variant was not classified as pathogenic, and PVS1 was not met."
 )
-NEGATED_CHINESE = (
-    "未见杂合变异。其母亲为纯合子。"
-    "该变异不符合致病分类，PVS1不满足。"
-)
+NEGATED_CHINESE = "未见杂合变异。其母亲为纯合子。该变异不符合致病分类，PVS1不满足。"
 
 
 def extract(text: str, allowed: tuple[str, ...] = ALLOWED_FIELD_IDS_V2):
@@ -105,9 +99,7 @@ def test_chinese_negation_and_family_history_are_not_current_case_positive() -> 
     _, _, result = extract(NEGATED_CHINESE)
 
     assert any(
-        candidate.field_id == "A.zygosity"
-        and candidate.raw_value == "杂合"
-        and candidate.polarity == "negative"
+        candidate.field_id == "A.zygosity" and candidate.raw_value == "杂合" and candidate.polarity == "negative"
         for candidate in result.candidates
     )
     assert any(candidate.subject_scope == "external_case" for candidate in result.candidates)
@@ -184,7 +176,9 @@ def test_english_generic_percentages_operational_days_and_technical_years_are_sk
     values = {(candidate.field_id, candidate.raw_value) for candidate in result.candidates}
 
     assert not any(field == "B.laboratory_results" and raw in {"27%", "42%"} for field, raw in values)
-    assert not any(field == "B.symptom_duration" and raw in {"252 days", "30 years", "10 years"} for field, raw in values)
+    assert not any(
+        field == "B.symptom_duration" and raw in {"252 days", "30 years", "10 years"} for field, raw in values
+    )
     assert not any(field == "B.age_at_presentation" and raw in {"30 years", "10 years"} for field, raw in values)
 
 
@@ -205,10 +199,7 @@ def test_english_seizure_event_age_is_not_relabelled_as_presentation_age() -> No
 
 
 def test_chinese_age_rule_skips_onset_followup_bone_age_and_reference_ranges() -> None:
-    text = (
-        "患儿2岁时出现反复出血。目前随访至4岁，复查显示骨龄为3岁。"
-        "文献报道20岁以下人群亦可发病。"
-    )
+    text = "患儿2岁时出现反复出血。目前随访至4岁，复查显示骨龄为3岁。文献报道20岁以下人群亦可发病。"
     _, _, result = extract(text)
     ages = [candidate for candidate in result.candidates if candidate.field_id == "B.age_at_presentation"]
     assert ages == []
@@ -228,10 +219,7 @@ def test_reference_title_diagnosis_is_filtered_by_chinese_bibliography_heading()
 
 
 def test_discussion_cited_patient_is_background_even_when_sentence_says_患儿() -> None:
-    text = (
-        "3 讨论\n在1998年Martin等报道了1例FMPP的患儿，"
-        "其在35岁时被诊断为睾丸精原细胞瘤。"
-    )
+    text = "3 讨论\n在1998年Martin等报道了1例FMPP的患儿，其在35岁时被诊断为睾丸精原细胞瘤。"
     _, _, result = extract(text)
     diagnoses = [candidate for candidate in result.candidates if candidate.field_id == "B.diagnosis"]
     assert len(diagnoses) == 1

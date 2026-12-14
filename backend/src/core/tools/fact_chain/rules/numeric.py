@@ -24,9 +24,7 @@ GESTATIONAL_PATTERN = re.compile(
     r"(?<!\d)(?P<value>\d{1,2})\s*(?:semanas?|weeks?)\s+de\s+gesta[çc][ãa]o",
     re.IGNORECASE,
 )
-CHINESE_AGE_PATTERN = re.compile(
-    r"(?<![\d.])(?P<value>\d{1,2})[^\S\r\n]*(?P<unit>岁|月龄)"
-)
+CHINESE_AGE_PATTERN = re.compile(r"(?<![\d.])(?P<value>\d{1,2})[^\S\r\n]*(?P<unit>岁|月龄)")
 DURATION_PATTERN = re.compile(
     r"(?<!\d)(?P<value>\d{1,3})\s*(?P<unit>meses|m[êe]s|semanas?|dias?|anos?|months?|weeks?|days?|years?)(?![\w])",
     re.IGNORECASE,

@@ -99,8 +99,7 @@ class EmptyExtractProvider:
         return json.dumps(
             {
                 "translations": [
-                    {"fact_id": item["fact_id"], "english_text": item["raw_value"]}
-                    for item in data["items"]
+                    {"fact_id": item["fact_id"], "english_text": item["raw_value"]} for item in data["items"]
                 ]
             }
         )
@@ -168,21 +167,13 @@ def _run_registry(path: Path, text: str, registry: str, example_limit: int = 3) 
 
     source_counts = _counts([fact.field_id for fact in run.facts])
     status_counts = _counts([item.status.value for item in original.evidence_items])
-    catalog_found = _counts(
-        [item.field_id for item in original.evidence_items if item.status == EvidenceStatus.FOUND]
-    )
+    catalog_found = _counts([item.field_id for item in original.evidence_items if item.status == EvidenceStatus.FOUND])
     rejection_counts = _counts([rejection.reason for rejection in run.rejections])
     unresolved = sorted(
-        {
-            item.field_id
-            for item in original.evidence_items
-            if item.status == EvidenceStatus.UNRESOLVED
-        }
+        {item.field_id for item in original.evidence_items if item.status == EvidenceStatus.UNRESOLVED}
         | set(missing_catalog_field_mappings((fact.field_id for fact in run.facts), registry))
     )
-    chain_fields = sorted(
-        {field_id for chain in original.evidence_chains for field_id in chain.evidence_field_ids}
-    )
+    chain_fields = sorted({field_id for chain in original.evidence_chains for field_id in chain.evidence_field_ids})
     non_catalog_chain_fields = [field_id for field_id in chain_fields if field_id in unresolved]
 
     examples: list[FactExample] = []
@@ -261,9 +252,7 @@ def main() -> int:
     args = parser.parse_args()
 
     paths = sorted(
-        path
-        for path in args.samples.iterdir()
-        if path.is_file() and path.suffix.lower() in {".pdf", ".txt", ".md"}
+        path for path in args.samples.iterdir() if path.is_file() and path.suffix.lower() in {".pdf", ".txt", ".md"}
     )
     if not paths:
         parser.error(f"no PDF/TXT/MD samples found in {args.samples}")
@@ -298,11 +287,7 @@ def main() -> int:
     else:
         print(rendered)
 
-    invalid = [
-        report.document_id
-        for report in reports
-        if report.unresolved_fields or report.non_catalog_chain_fields
-    ]
+    invalid = [report.document_id for report in reports if report.unresolved_fields or report.non_catalog_chain_fields]
     return 1 if invalid else 0
 
 

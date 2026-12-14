@@ -68,9 +68,9 @@ def _field_registry_block(registry_version: str) -> str:
 
 EXTRACT_PROMPT_V2 = f"{EXTRACT_PROMPT_V2_CARD}\n\n{_field_registry_block('v2')}"
 EXTRACT_PROMPT_VERSION_V2 = "extract:" + sha256_text(EXTRACT_PROMPT_V2)[:12]
-PRESENTATION_VERSION_V2 = "en-presentation-v2:" + sha256_text(
-    TRANSLATE_PROMPT + canonical_json(FIELD_REGISTRIES["v2"])
-)[:12]
+PRESENTATION_VERSION_V2 = (
+    "en-presentation-v2:" + sha256_text(TRANSLATE_PROMPT + canonical_json(FIELD_REGISTRIES["v2"]))[:12]
+)
 
 _EXTRACT_PROMPTS: dict[str, str] = {
     "v1": EXTRACT_PROMPT,
@@ -128,11 +128,7 @@ def current_prompt_versions(
 
 def presented_field_ids(registry_version: str = "v1") -> tuple[str, ...]:
     """Return only fields that require English presentation for a registry."""
-    return tuple(
-        field_id
-        for field_id, mode in FIELD_REGISTRIES[registry_version].items()
-        if mode.value == "presented"
-    )
+    return tuple(field_id for field_id, mode in FIELD_REGISTRIES[registry_version].items() if mode.value == "presented")
 
 
 PRESENTED_FIELD_IDS: tuple[str, ...] = presented_field_ids("v1")

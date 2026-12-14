@@ -20,10 +20,7 @@ from src.core.tools.extraction.contracts import EvidenceStatus  # noqa: E402
 from src.core.tools.extraction.projection import project_dual_result  # noqa: E402
 from src.pipeline.skills.extraction.service import SourceFactChainService  # noqa: E402
 
-TEXT = (
-    "患儿男，8岁，诊断为血友病乙，携带ABCC8基因c.4306C>T杂合错义变异，"
-    "ACMG分类为可能致病，证据包括PVS1和PM2。"
-)
+TEXT = "患儿男，8岁，诊断为血友病乙，携带ABCC8基因c.4306C>T杂合错义变异，ACMG分类为可能致病，证据包括PVS1和PM2。"
 
 
 class FakeProvider:
@@ -43,8 +40,7 @@ class FakeProvider:
         return json.dumps(
             {
                 "translations": [
-                    {"fact_id": item["fact_id"], "english_text": "translated clinical fact"}
-                    for item in data["items"]
+                    {"fact_id": item["fact_id"], "english_text": "translated clinical fact"} for item in data["items"]
                 ]
             }
         )
