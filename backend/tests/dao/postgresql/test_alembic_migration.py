@@ -183,7 +183,7 @@ def test_head_revision_points_to_terminology_schema() -> None:
 
 
 def test_head_revision_chain_is_current() -> None:
-    """The Alembic head reaches the latest migration (variant index)."""
+    """The Alembic head reaches the latest migration (fact-chain tables)."""
     backend_str = str(BACKEND_DIR)
     if backend_str not in sys.path:
         sys.path.insert(0, backend_str)
@@ -198,8 +198,36 @@ def test_head_revision_chain_is_current() -> None:
     head = script.get_revision("head")
 
     assert head is not None
-    assert head.revision == "variant_index_20261201"
-    assert head.down_revision == "graph_tables_20261130"
+    assert head.revision == "source_conflicts_20261212"
+    assert head.down_revision == "terminology_cache_20261212"
+
+
+def test_fact_chain_migrations_form_linear_chain() -> None:
+    """The fact-chain revisions extend the variant index in one linear chain."""
+    backend_str = str(BACKEND_DIR)
+    if backend_str not in sys.path:
+        sys.path.insert(0, backend_str)
+
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    config = Config(str(ALEMBIC_INI))
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    script = ScriptDirectory.from_config(config)
+
+    blocks = script.get_revision("document_blocks_20261212")
+    clinical = script.get_revision("clinical_events_20261212")
+    terminology = script.get_revision("terminology_cache_20261212")
+    conflicts = script.get_revision("source_conflicts_20261212")
+
+    assert blocks is not None
+    assert blocks.down_revision == "variant_index_20261201"
+    assert clinical is not None
+    assert clinical.down_revision == "document_blocks_20261212"
+    assert terminology is not None
+    assert terminology.down_revision == "clinical_events_20261212"
+    assert conflicts is not None
+    assert conflicts.down_revision == "terminology_cache_20261212"
 
 
 def test_pipeline_run_leases_migration_chain() -> None:

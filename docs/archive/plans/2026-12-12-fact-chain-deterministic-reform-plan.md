@@ -1,8 +1,8 @@
 # Fact Chain 确定性改造执行计划
 
-**Status:** planned
+**Status:** implemented (code + tests)
 **Created:** 2026-12-12
-**Completed:** —
+**Completed:** 2026-12-12
 **PR:** —
 
 ---
@@ -679,3 +679,74 @@ backend/src/dao/postgresql/models.py
 4. **Review 服务边界不变**：`src/pipeline/skills/review/` 目录只读。新数据通过 `/api/v1/` 版本前缀向 Review 服务暴露。
 
 5. **进度记录**：每个里程碑完成后写入 `progress.txt`；调试迭代记录到 `lesson.md`。
+
+---
+
+## 实施记录（2026-12-12）
+
+### 已落地
+
+| 里程碑 | 交付 | 验证 |
+|---|---|---|
+| M1 | `SourceFact.value_span_start/value_span_end/offset_unit`；`SubjectScope` + `Subject.scope`；`document_blocks` ORM/仓储/`save_blocks()`；Phase 2 经 `PostgresDocumentBlockStore` 落库 | `tests/core/source_fact_chain`、`tests/dao/postgresql/parsing`；真实 PostgreSQL round-trip |
+| M2 | `src/core/tools/fact_chain/`（7 条规则、规则聚合器、LLM 残留合并、三类校验）；`ChainRunner` 规则前置 | `tests/core/tools/fact_chain`，ABCC8/EIF2AK4/c.4306C>T/48 anos/5 meses 全部规则命中且通过事实契约 |
+| M3 | `FIELD_MODES_V2`（23 字段）+ `field_registry_version`；`EventBuilder`/`TimelineBuilder`；`clinical_events`/`event_relations`；Phase 3 产出 `events.jsonl`/`event_relations.jsonl` 并经 `PostgresFactChainWriter` 落库 + `GET /api/v1/fact-chain/{id}/timeline` | 示例病例 7 事件节点，DLCO 53% 与 42% 分挂不同事件；真实库 timeline 替换幂等 |
+| M4 | 本体索引（HGNC/HPO/MONDO/UCUM）+ `LocalOntologyMatcher` + `terminology_cache`（每 run 写入）+ unmapped 五类归因 | ABCC8 本地命中不发下游调用；真实种子加载；缓存 upsert 幂等 |
+| M5 | `ConflictDetector`（五类）+ `source_conflicts`（Phase 3 落库）+ `evaluation/metrics.py`（十项）+ `Settings.pipeline_version`；Phase 3 产出 `conflicts.jsonl` + `GET /api/v1/fact-chain/{id}/conflicts` | 肺移植 vs 肝移植、表格 vs 正文、反向日期均被检出；真实库 resolve 往返 |
+
+### 与计划的偏差（均为环境/仓库约束导致，已在代码注释与本记录中标注）
+
+1. **迁移文件**：计划写 `database/migrations/0012_add_document_blocks.sql` 等裸 SQL；
+   实际按仓库约定交付 Alembic revision
+   （`document_blocks_20261212 → clinical_events_20261212 → terminology_cache_20261212 → source_conflicts_20261212`，父修订 `variant_index_20261201`）。
+2. **`clinical_events.fact_ids`**：计划为 `TEXT[]`，实现为 `JSONB` 列表——访问方式相同，且可在 SQLite 单元测试库上建表。
+3. **`uv add hgvs`**：本环境不可安装（`hgvs` → `psycopg2` 无编译工具链）。改为内置离线 HGVS 语法校验，`hgvs` 库仅作安装时的二次校验。
+4. **HGNC 标识符**：未下载 `hgnc_complete_set.tsv` 时使用 bootstrap 符号表且 `hgnc_id=None`；下载后自动改为官方 ID（`scripts/download_ontologies.sh`）。真实文件已验证：`ABCC8 → HGNC:59`，计划里写的 `HGNC:76` 与官方数据不符，以官方为准。
+5. **`TABLE_TEXT_MISMATCH`**：不依赖 `document_blocks` 关联，按“引用内容是否为表格标记（`|` / `<table>`）”判定。
+
+### 真实数据验证（临时目录，验后已删除）
+
+| 本体 | 条目 | 别名 | 备注 |
+|---|---|---|---|
+| HGNC `hgnc_complete_set.txt` | 45,632 | 57,851 | `ABCC8 → HGNC:59` |
+| HPO `hp.obo` | 20,605 | 27,876 | `Hypotonia`、`Low muscle tone`、`HP:0011398` 均解析到 `HP:0001252` |
+| MONDO `mondo.json` | 31,830 | 90,600 | 真实发布使用 OBO IRI，加载器已按 IRI→CURIE 归一 |
+
+### 历史事实无损验证（直接读 `data/pipeline` 下已落盘产物）
+
+```
+15 个 chain_run.json / 843 条已落盘 SourceFact
+  → 全部可用新契约反序列化，fact_id 保持原值
+  → 新字段 value_span_* 为 None、offset_unit 默认 unicode_codepoint、subject.scope=unknown（旧数据应有的默认值）
+  → 用 derive_fact_id() 按新代码重算 843 条 identity：0 条不匹配
+```
+
+### 配置开关（可环境变量注入，默认保持旧行为）
+
+| 键 | 默认 | 作用 |
+|---|---|---|
+| `fact_chain_field_registry` (`FACT_CHAIN_FIELD_REGISTRY`) | `v1` | `v1` 六字段 / `v2` 二十三字段；切换会使已持久化 chain run 因 config 指纹变化而重建 |
+| `fact_chain_rule_short_circuit` (`FACT_CHAIN_RULE_SHORT_CIRCUIT`) | `false` | 规则覆盖的窗口是否跳过模型；关闭时不改变既有行为 |
+| `pipeline_version` (`PIPELINE_VERSION`) | `1.0.0` | 写入 `document_blocks` / `clinical_events` / `source_conflicts` 的来源版本 |
+
+### 暂存文件落位演练
+
+合并 30 个现有 + 4 个暂存 Alembic revision 后静态解析：34 个 revision、唯一 head
+`source_conflicts_20261212`、无悬空父修订；`scripts/download_ontologies.sh` 通过 `bash -n`。
+
+### PostgreSQL 迁移验证（临时库，验后已删除）
+
+```
+upgrade head                              → alembic_version = source_conflicts_20261212
+information_schema 列比对                  → 5 张新表列全集与 ORM 完全一致（missing=[] extra=[]）
+仓储 round-trip                            → document_blocks 幂等、timeline 替换幂等、冲突 resolve、缓存 upsert/未映射过滤、read store 映射
+第二轮（含 Phase 3 writer）                 → writer 两次写入同一 doc 幂等；read store 读出 2 个 DIAGNOSTIC_TEST 事件（2021-03/2021-09）+ 1 条 BEFORE 关系
+downgrade variant_index_20261201           → 新表全部删除，version 回退
+upgrade head (再次) / DROP DATABASE        → 通过 / 探针库已清理
+```
+
+### 待办（不在本次代码范围内）
+
+- 将种子放入 `database/seeds/`（执行 `scripts/download_ontologies.sh`；当前离线环境已验证加载器可用）。
+- 在**生产库**上执行 `upgrade head`（探针库已验证迁移与仓储可用；生产库本次未触碰）。
+- 金标集建立后接入 `evaluation/metrics.py`（`laboratory`、`followup` 独立金标，不与其他字段混算召回）。

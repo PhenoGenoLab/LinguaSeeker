@@ -7,7 +7,7 @@
 ```text
 docs/
 ├── active/                  # 在推进或作为当前依据的文档（16 篇）
-├── planned/                 # 待实施计划（1 篇）
+├── planned/                 # 待实施计划（0 篇）
 ├── codereview/              # 活跃代码审查
 ├── diagrams/                # Mermaid 流程图（phase1–phase4）
 ├── templates/               # plan.md、codereview.md 模板
@@ -55,7 +55,7 @@ docs/
 
 | 日期 | 文档 | 状态 |
 |---|---|---|
-| 2026-12-12 | [Fact Chain 确定性改造执行计划](planned/2026-12-12-fact-chain-deterministic-reform-plan.md) | planned |
+| — | （无待实施计划） | — |
 
 > 开始实施时移入 `active/`；完成合并后移入 `archive/plans/`。
 

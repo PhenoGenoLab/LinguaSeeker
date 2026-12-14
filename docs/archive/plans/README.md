@@ -108,3 +108,4 @@
 | 2026-09-22 | [npj 稿件证据审阅与修订](2026-09-22-npj-paper-review.md) | completed | — |
 | 2026-11-16 | [Pipeline Phase 3 切换为原文事实链](2026-11-16-source-fact-chain-pipeline-cutover.md) | completed | — |
 | 2026-12-06 | [Variant-case DORA 文献筛选替换 — R1](2026-12-06-variant-case-dora-screening.md) | completed | — |
+| 2026-12-12 | [Fact Chain 确定性改造执行计划](2026-12-12-fact-chain-deterministic-reform-plan.md) | implemented | —

@@ -220,3 +220,18 @@ web_search:
   tavily_search_depth: "basic"
   serpapi_api_key: ""
   serpapi_engine: "google_scholar"
+
+# ── Fact chain (Phase 3) ──────────────────────────────────────────────────
+# Field registry: "v1" keeps the original six fields (gene, variants, onset age,
+# phenotypes, inheritance); "v2" adds the 17 clinical fields (age at presentation,
+# symptom duration, laboratory, functional, hemodynamic, diagnosis, treatment,
+# treatment response, follow-up, outcome, zygosity, variant consequence, ACMG
+# classification and criteria). Switching the registry invalidates persisted
+# chain runs (their config fingerprint no longer matches) and triggers a rebuild.
+fact_chain_field_registry: "v1"
+# Let deterministic rules skip the model for windows whose fields they already
+# cover. Keep false while phenotypes/inheritance still come from the model.
+fact_chain_rule_short_circuit: false
+# Provenance identity written to document_blocks / clinical_events /
+# source_conflicts. Bump on every parser-or-extraction behaviour change.
+pipeline_version: "1.0.0"

@@ -15,7 +15,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import JSON
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from src.dao.postgresql.models import Base
@@ -75,6 +75,30 @@ def _cleanup_test_artifacts():
     artifact_dir = Path("data/pipeline")
     if artifact_dir.exists():
         shutil.rmtree(artifact_dir, ignore_errors=True)
+
+
+@pytest_asyncio.fixture
+async def db_engine_and_factory() -> AsyncGenerator[async_sessionmaker[AsyncSession], None]:
+    """Session factory over an in-memory SQLite database (for transaction owners)."""
+    engine = create_async_engine(SQLITE_DATABASE_URL, echo=False)
+
+    original_types: list[tuple] = []
+    for table in Base.metadata.tables.values():
+        for col in table.columns:
+            if isinstance(col.type, JSONB):
+                original_types.append((col, col.type))
+                col.type = JSON()
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    for col, original_type in original_types:
+        col.type = original_type
+
+    yield sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
 
 
 @pytest_asyncio.fixture

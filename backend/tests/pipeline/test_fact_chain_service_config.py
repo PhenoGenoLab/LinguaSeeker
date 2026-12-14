@@ -1,0 +1,160 @@
+"""Service-level configuration: field registry, short circuit and run reuse."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from src.core.shared.tools.fact_chain.contracts import (
+    ALLOWED_FIELD_IDS,
+    ALLOWED_FIELD_IDS_V2,
+    ChainConfig,
+    ChainRun,
+    PromptVersions,
+    SourceDocument,
+    sha256_text,
+)
+from src.pipeline.skills.extraction.runner import ChainRunner
+from src.pipeline.skills.extraction.service import SourceFactChainService
+
+TEXT = "Paciente de 48 anos com dispneia há 5 meses e variante NM_000352.6:c.4306C>T no gene ABCC8."
+
+
+def make_cfg(**overrides: object) -> SimpleNamespace:
+    values: dict[str, object] = {
+        "llm": SimpleNamespace(model="fast-model"),
+        "reasoning": SimpleNamespace(model="reasoning-model"),
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+class _Provider:
+    """Minimal provider: the model finds nothing, rules must carry the facts."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def invoke(self, *, stage: str, model_id: str, prompt: str, payload: str) -> str:
+        self.calls.append(stage)
+        data = json.loads(payload)
+        if stage == "extract":
+            return json.dumps({"facts": []})
+        if stage == "verify":
+            return json.dumps(
+                {
+                    "verdicts": [
+                        {"fact_id": item["fact_id"], "label": "supported", "reason": "in window"}
+                        for item in data["items"]
+                    ]
+                }
+            )
+        return json.dumps({"translations": [{"fact_id": item["fact_id"], "english_text": "EN"} for item in data["items"]]})
+
+
+def make_service(cfg: SimpleNamespace | None = None, provider: _Provider | None = None) -> SourceFactChainService:
+    return SourceFactChainService(cfg or make_cfg(), provider=provider or _Provider(), memory=None)
+
+
+def make_document() -> SourceDocument:
+    return SourceDocument(document_id="doc-1", text=TEXT, language="pt", source_hash=sha256_text(TEXT))
+
+
+def test_registry_defaults_to_v1_with_the_original_fields() -> None:
+    service = make_service()
+
+    assert service.field_registry_version == "v1"
+    assert service.config.field_registry_version == "v1"
+    assert service.config.allowed_field_ids == ALLOWED_FIELD_IDS
+    assert service.config.rule_short_circuit is False
+
+
+def test_v2_registry_admits_the_extended_fields() -> None:
+    service = make_service(make_cfg(fact_chain_field_registry="v2"))
+
+    assert service.config.field_registry_version == "v2"
+    assert service.config.allowed_field_ids == ALLOWED_FIELD_IDS_V2
+
+
+def test_v2_run_emits_extended_fields_end_to_end() -> None:
+    service = make_service(make_cfg(fact_chain_field_registry="v2"))
+
+    run = service.run(make_document())
+
+    fields = {fact.field_id for fact in run.facts}
+    assert {"A.gene_symbol", "A.variant_hgvs_c", "B.age_at_presentation", "B.symptom_duration"} <= fields
+    assert "B.age_of_onset" not in fields  # the v1 name is not used under v2
+
+
+def test_v1_run_keeps_the_legacy_field_names() -> None:
+    run = make_service().run(make_document())
+
+    fields = {fact.field_id for fact in run.facts}
+    assert "B.age_of_onset" in fields
+    assert "B.age_at_presentation" not in fields
+
+
+def test_short_circuit_setting_reaches_the_rule_extractor() -> None:
+    service = make_service(make_cfg(fact_chain_rule_short_circuit=True))
+
+    assert service.config.rule_short_circuit is True
+    assert service.rule_extractor._short_circuit is True  # noqa: SLF001 - wiring assertion
+
+
+def test_registry_change_invalidates_a_persisted_run() -> None:
+    service_v1 = make_service()
+    run = service_v1.run(make_document())
+
+    service_v2 = make_service(make_cfg(fact_chain_field_registry="v2"))
+
+    assert service_v2.reuse_blocker(run, source_hash=run.source_hash) == "config_changed"
+
+
+def test_persisted_runs_without_the_new_config_fields_are_still_reusable() -> None:
+    """A run written before the registry settings existed keeps its defaults."""
+    legacy_config = ChainConfig(
+        extract_model="fast-model",
+        verify_model="reasoning-model",
+        translate_model="fast-model",
+        window_chars=4000,
+        window_overlap=200,
+        max_attempts=2,
+    )
+    run = ChainRun(
+        document_id="doc-1",
+        source_hash=sha256_text(TEXT),
+        language="pt",
+        config=legacy_config,
+        prompt_versions=None,
+    )
+    service = make_service()
+
+    blocker = service.reuse_blocker(run, source_hash=sha256_text(TEXT))
+
+    assert blocker == "prompt_version_changed"  # config matches; only versions are missing
+    assert run.config == service.config
+    assert run.config.model_dump()["field_registry_version"] == "v1"
+
+
+def test_runner_honours_the_configured_registry() -> None:
+    from src.core.tools.fact_chain.extraction.rule_extractor import RuleExtractor
+
+    provider = _Provider()
+    config = make_service(make_cfg(fact_chain_field_registry="v2")).config
+
+    run = ChainRunner(
+        provider,
+        config,
+        rule_extractor=RuleExtractor(allowed_field_ids=config.allowed_field_ids),
+    ).run(make_document())
+
+    assert "B.age_at_presentation" in {fact.field_id for fact in run.facts}
+
+
+@pytest.mark.parametrize("registry", ["v1", "v2"])
+def test_prompt_versions_are_registry_independent(registry: str) -> None:
+    service = make_service(make_cfg(fact_chain_field_registry=registry))
+
+    assert isinstance(service.prompt_versions, PromptVersions)
