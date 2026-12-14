@@ -109,3 +109,4 @@
 | 2026-11-16 | [Pipeline Phase 3 切换为原文事实链](2026-11-16-source-fact-chain-pipeline-cutover.md) | completed | — |
 | 2026-12-06 | [Variant-case DORA 文献筛选替换 — R1](2026-12-06-variant-case-dora-screening.md) | completed | — |
 | 2026-12-12 | [Fact Chain 确定性改造执行计划](2026-12-12-fact-chain-deterministic-reform-plan.md) | implemented | —
+| 2026-12-14 | [Fact Chain v2 字段对齐、中文金标覆盖增强与灰度上线记录](2026-12-14-fact-chain-v2-catalog-alignment.md) | completed | 保留 23 个 v2 字段并将 12 个新增字段对齐 Phase 4 catalog；默认切 v2，`FACT_CHAIN_FIELD_REGISTRY=v1` 可回滚。 |
