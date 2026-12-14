@@ -177,6 +177,8 @@ benchmark/analysis/paper_artifacts/
 benchmark/layer3/analysis/main_paper_*.py
 benchmark/annotation/**/*.md
 benchmark/annotation/**/images
+# 金标发布数据集（14 MB，含盲审标注导出）只随工作树保留，不入库
+benchmark/gold/
 
 # ── Archive ───────────────────────────────────────────────────────────────
 **/archive/*
