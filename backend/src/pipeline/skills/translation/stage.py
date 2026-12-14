@@ -12,12 +12,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from src.core.shared.tools.fact_chain.contracts import (
-    FIELD_MODES,
+    FIELD_REGISTRIES,
     ChainRun,
     DocumentWindow,
     EnglishStatus,
     EnglishView,
     PresentationMode,
+    Rejection,
     SourceDocument,
     SourceFact,
     StageName,
@@ -55,8 +56,37 @@ class TranslationStage:
     def _translate(self, document: SourceDocument, window: DocumentWindow, run: ChainRun) -> tuple[StageOutcome, str]:
         items = [fact for fact in run.facts if fact.window_id == window.label]
         presented: list[SourceFact] = []
+        registry = FIELD_REGISTRIES[self.config.field_registry_version]
         for fact in items:
-            if FIELD_MODES[fact.field_id] == PresentationMode.PRESERVED:
+            mode = registry.get(fact.field_id)
+            if mode is None:
+                # A legacy/corrupt fact outside this run's registry must not
+                # abort presentation or silently acquire a default mode.
+                run.rejections.append(
+                    Rejection(
+                        stage=StageName.TRANSLATE,
+                        window_id=window.label,
+                        reason="unknown_field",
+                        detail=fact.field_id,
+                    )
+                )
+                run.event(
+                    StageName.TRANSLATE,
+                    "rejected",
+                    window_id=window.label,
+                    fact_id=fact.fact_id,
+                    detail=f"unknown_field:{fact.field_id}",
+                )
+                run.english.append(
+                    self._view(
+                        fact,
+                        mode=PresentationMode.PRESENTED,
+                        status=EnglishStatus.FAILED,
+                        text=None,
+                        error=f"unknown_field:{fact.field_id}",
+                    )
+                )
+            elif mode == PresentationMode.PRESERVED:
                 run.english.append(
                     self._view(
                         fact, mode=PresentationMode.PRESERVED, status=EnglishStatus.PRESERVED, text=fact.raw_value

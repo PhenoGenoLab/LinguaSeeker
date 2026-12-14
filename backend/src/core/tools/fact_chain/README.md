@@ -45,7 +45,10 @@ SourceDocument ──► chunk_document() ──► DocumentWindow[]
 
 Rules always speak the **v2 field vocabulary**; `resolve_field_id()` maps each
 candidate onto the registry the run allows, so a v1 chain still produces exactly
-the original six fields.
+the original six fields. Phase 4 projection then maps source facets to canonical
+catalog ids through `FACT_CHAIN_V2_TO_CATALOG_FIELD_ID`. See
+[the alignment and rollback guide](../../../../../docs/active/2026-12-13-fact-chain-v2-catalog-alignment.md)
+for the full mapping table.
 
 ## Public API
 
@@ -65,7 +68,8 @@ the original six fields.
 |---|---|---|
 | `gene.py` | `load_hgnc_index(path)`, `match_gene(text, index)` | `GeneHit` (approved symbol, HGNC id, match type, span) |
 | `hgvs.py` | `extract_hgvs_candidates(text)` | `HGVSCandidate` (c., p., transcript, gene, syntax validity, exact token spans) |
-| `numeric.py` | `extract_numeric_facts(text)` | `NumericFact` (field id, UCUM unit, normalised value, span) |
+| `numeric.py` | `extract_numeric_facts(text, clinical_context=False)` | `NumericFact` (age, duration, lab/function/hemodynamics, UCUM unit, span); v2 enables clinical precision guards |
+| `clinical.py` | `extract_clinical_hits(text)` | zygosity, consequence, ACMG classification/criteria and diagnosis hits with exact spans |
 | `medication.py` | `extract_medications(text)` | `MedicationHit` (INN name, span) |
 | `assertion.py` | `detect_assertion(sentence, span)` | `Assertion` (polarity, certainty) |
 | `subject.py` | `assign_subject_scope(sentence, heading, mentions)` | `SubjectScopeAssignment` (scope, subject id, reason) |
@@ -110,9 +114,12 @@ quote is therefore a real sentence, which is what the verification stage expects
 candidate reports the same `(field_id, value)`: the rule's span and subject are
 deterministic.
 
-**Subject scope.** `SubjectScope.CURRENT_CASE` always carries `patient-1`; unknown
-subjects may not carry an identifier *or* a non-unknown scope (`Subject`
-validator).
+**Subject scope.** `SubjectScope.CURRENT_CASE` always carries `patient-1`. In v2,
+an unknown patient id may carry `external_case`, `cohort` or
+`general_background`; v1 candidate validation preserves the historical
+`subject_unknown_with_scope` rejection. Negative/uncertain and non-current scopes
+remain in the chain for audit but project as `context_contamination`, not found
+Phase 4 evidence.
 
 ## Usage Patterns
 
@@ -132,10 +139,14 @@ RuleExtractor(allowed_field_ids=ALLOWED_FIELD_IDS)  # v1: age -> B.age_of_onset
 ## Extension Guide
 
 1. Add the new field id to `FIELD_MODES_V2` in the shared contracts.
-2. Add it to `RULE_COVERED_FIELDS` in `contracts.py` if a rule can produce it.
-3. Emit `_Hit` records from your rule in `RuleExtractor._rule_hits`.
-4. Add a value-shape check in `validation/value_validator.py` when the field is
+2. Add an explicit target in `FACT_CHAIN_V2_TO_CATALOG_FIELD_ID` and, when no
+   semantic equivalent exists, an `EvidenceFieldSpec` in the Phase 4 catalog.
+3. Add it to `RULE_COVERED_FIELDS` in `contracts.py` if a rule can produce it.
+4. Emit `_Hit` records from your rule in `RuleExtractor._rule_hits`.
+5. Add a value-shape check in `validation/value_validator.py` when the field is
    not free text, otherwise a rule typo becomes an accepted fact.
+6. Add bilingual positive and negation/family counterexamples plus the registry
+   alignment test; an unmapped field must make the suite red.
 
 Pitfalls: never rewrite the source value (facts must match the frozen text);
 never emit a fact whose quote is not a verbatim sentence; keep `span` exact so

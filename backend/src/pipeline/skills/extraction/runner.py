@@ -9,8 +9,6 @@ and model access goes through the ``Provider`` protocol.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 import json
 from typing import Any
 
@@ -45,12 +43,13 @@ from src.core.tools.fact_chain.extraction.llm_fallback import LLMFallbackExtract
 from src.core.tools.fact_chain.extraction.rule_extractor import RuleExtractor
 from src.core.shared.tools.fact_chain.windowing import chunk_document
 from src.pipeline.skills.extraction.prompts import (
-    EXTRACT_PROMPT,
-    EXTRACT_PROMPT_VERSION,
     PRESENTATION_VERSION,
     VERIFY_PROMPT,
     VERIFY_PROMPT_VERSION,
     current_prompt_versions,
+    extraction_prompt,
+    extraction_prompt_version,
+    presentation_version_for_registry,
 )
 from src.pipeline.runtime.llm import Provider, ProviderError
 from src.pipeline.runtime.stage_sop import StageAbort
@@ -78,7 +77,10 @@ class ChainRunner(TranslationStage):
     ) -> None:
         self.provider = provider
         self.config = config
-        self.presentation_version = presentation_version
+        registry_version = config.field_registry_version
+        self._extract_prompt = extraction_prompt(registry_version)
+        self._extract_prompt_version = extraction_prompt_version(registry_version)
+        self.presentation_version = presentation_version_for_registry(registry_version, presentation_version)
         # Deterministic rules run before any provider call when configured. The
         # default is ``None`` so callers that only exercise the model path (and
         # their audits) are unchanged; the production service always passes one.
@@ -93,7 +95,10 @@ class ChainRunner(TranslationStage):
             source_hash=document.source_hash,
             language=document.language,
             config=self.config,
-            prompt_versions=current_prompt_versions(self.presentation_version),
+            prompt_versions=current_prompt_versions(
+                self.presentation_version,
+                field_registry_version=self.config.field_registry_version,
+            ),
         )
         expected = manifest_hash or document.source_hash
         if document.source_hash != expected or sha256_text(document.text) != document.source_hash:
@@ -107,16 +112,11 @@ class ChainRunner(TranslationStage):
         from src.pipeline.runtime.agent import run_coroutine_sync
         from src.pipeline.runtime.stage_sop import CallStep, run_sop
 
-        def make_step(stage: StageName, action: Any) -> Callable[[], None]:
-            def step() -> None:
-                self._run_stage(document, windows, run, stage, action)
-            return step
-
         steps = [
             CallStep(
                 stage.value,
                 f"Run {stage.value} on every source window.",
-                make_step(stage, action),
+                lambda stage=stage, action=action: self._run_stage(document, windows, run, stage, action),
             )
             for stage, action in (
                 (StageName.EXTRACT, self._extract),
@@ -262,13 +262,14 @@ class ChainRunner(TranslationStage):
                 run,
                 stage=StageName.EXTRACT,
                 model_id=self.config.extract_model,
-                prompt=EXTRACT_PROMPT,
-                prompt_version=EXTRACT_PROMPT_VERSION,
+                prompt=self._extract_prompt,
+                prompt_version=self._extract_prompt_version,
                 payload={
                     "document_id": document.document_id,
                     "language": document.language,
                     "window_id": window.label,
                     "window_text": window.text,
+                    "field_registry_version": self.config.field_registry_version,
                 },
                 window_id=window.label,
             )
@@ -299,6 +300,7 @@ class ChainRunner(TranslationStage):
                     document=document,
                     window=window,
                     allowed_field_ids=self.config.allowed_field_ids,
+                    registry_version=self.config.field_registry_version,
                 )
             except Exception as exc:  # noqa: BLE001 - every candidate rejection is recorded by reason
                 run.rejections.append(

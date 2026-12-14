@@ -79,6 +79,7 @@ def test_rule_candidates_satisfy_the_fact_contract() -> None:
             document=document,
             window=windows[0],
             allowed_field_ids=ALLOWED_FIELD_IDS_V2,
+            registry_version="v2",
         )
         for candidate in result.candidates
     ]

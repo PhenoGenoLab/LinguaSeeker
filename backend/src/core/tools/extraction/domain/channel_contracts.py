@@ -2,7 +2,7 @@
 
 A *channel* is the document-type lens through which evidence is extracted.
 The LLM first classifies a document into one or more channels
-(:class:`DocumentEvidenceChannel`); extraction then restricts the 166-field
+(:class:`DocumentEvidenceChannel`); extraction then restricts the 178-field
 catalog to the intersection with fields that are extractable from the
 detected channel(s).
 
@@ -101,7 +101,7 @@ class FieldEligibilityReason(BaseModel):
 class ChannelFieldEligibility(BaseModel):
     """Catalog fields permitted for extraction under a channel classification.
 
-    ``allowed_field_ids`` is the intersection of the 166-field catalog with
+    ``allowed_field_ids`` is the intersection of the 178-field catalog with
     the fields extractable from the effective channels. It excludes category
     K (cross-paper curation) by construction. ``reasons`` provides a
     per-field audit trail; ``allowed`` and ``excluded`` partition the full
@@ -185,13 +185,13 @@ def compute_channel_eligibility(
 ) -> ChannelFieldEligibility:
     """Compute the catalog field set permitted by a channel classification.
 
-    The result intersects the 166-field catalog with the fields extractable
+    The result intersects the 178-field catalog with the fields extractable
     from the classification's effective channels. Category K (cross-paper
     curation) is always excluded.
 
     **Permissive fallback**: when the effective channels are empty (i.e. the
     classification is ``UNKNOWN``), every single-paper (non-curation) field
-    is permitted — 143 fields — so an undetectable document type never
+    is permitted — 155 fields — so an undetectable document type never
     silently drops extractable fields.
     """
     effective = classification.effective_channels

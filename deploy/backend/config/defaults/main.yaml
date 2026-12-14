@@ -228,7 +228,7 @@ web_search:
 # treatment response, follow-up, outcome, zygosity, variant consequence, ACMG
 # classification and criteria). Switching the registry invalidates persisted
 # chain runs (their config fingerprint no longer matches) and triggers a rebuild.
-fact_chain_field_registry: "v1"
+fact_chain_field_registry: "v2"
 # Let deterministic rules skip the model for windows whose fields they already
 # cover. Keep false while phenotypes/inheritance still come from the model.
 fact_chain_rule_short_circuit: false

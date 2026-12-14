@@ -414,7 +414,8 @@ class Settings(BaseSettings):
     pipeline_version: str = "1.0.0"
     # Fact-chain field registry. "v1" keeps the original six fields; "v2" adds the
     # seventeen clinical fields (age, duration, laboratory, treatment, ACMG ...).
-    fact_chain_field_registry: Literal["v1", "v2"] = "v1"
+    # Rollback: set FACT_CHAIN_FIELD_REGISTRY=v1 and restart Phase 3/4 workers.
+    fact_chain_field_registry: Literal["v1", "v2"] = "v2"
     # Let deterministic rules skip the model for windows they already cover.
     # Off by default: a v1 registry still expects phenotypes from the model.
     fact_chain_rule_short_circuit: bool = False

@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from src.core.shared.tools.fact_chain.contracts import (
+    ALLOWED_FIELD_IDS,
     DocumentWindow,
     SourceDocument,
     Subject,
@@ -41,6 +42,8 @@ def build_fact(text: str, *, raw_value: str, quote: str) -> object:
         },
         document=make_document(text),
         window=make_window(text),
+        allowed_field_ids=ALLOWED_FIELD_IDS,
+        registry_version="v1",
     )
 
 

@@ -15,7 +15,7 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from src.core.shared.contracts.skill_io import SkillError, SkillFailureKind, SkillRequest, SkillResult
-from src.pipeline.skills.extraction.prompts import EXTRACT_PROMPT, EXTRACT_PROMPT_VERSION
+from src.pipeline.skills.extraction.prompts import EXTRACT_PROMPT, extraction_prompt_version
 from src.pipeline.runtime.llm import ProviderError
 from src.core.shared.tools.fact_chain.contracts import ChainContractError, canonical_json
 from src.core.shared.tools.fact_chain.core import is_atomic, locate_quote, validate_reply_schema
@@ -89,15 +89,20 @@ class ExtractSkill:
             top_k = int(getattr(memory_cfg, "top_k", 5))
         self._top_k = top_k
 
-    def _system_prompt(self, payload: dict[str, Any]) -> str:
+    def _system_prompt(self, payload: dict[str, Any], prompt: str = EXTRACT_PROMPT) -> str:
         """Append reference-only ReMe recall; failures already degrade to empty."""
         if self._memory is None:
-            return EXTRACT_PROMPT
+            return prompt
         query = str(payload.get("window_text") or "")[:400]
         block = self._memory.search(query, top_k=self._top_k).as_prompt_block()
-        return f"{EXTRACT_PROMPT}\n\n{block}" if block else EXTRACT_PROMPT
+        return f"{prompt}\n\n{block}" if block else prompt
 
-    def _build_agent(self, window_text: str) -> Any:
+    def _build_agent(
+        self,
+        window_text: str,
+        prompt: str = EXTRACT_PROMPT,
+        registry_version: str = "v1",
+    ) -> Any:
         if self._agent_factory is not None:
             return self._agent_factory(window_text)
         from agentscope.agent import Agent
@@ -114,15 +119,16 @@ class ExtractSkill:
             allowed_tool(fn, "read-only window helper; always allowed in this pipeline")
             for fn in window_tools(window_text)
         ]
+        skill_name = "extract_skill_v2" if registry_version == "v2" else "extract_skill"
         return Agent(
             name=self.name,
-            system_prompt=self._system_prompt({"window_text": window_text}),
+            system_prompt=self._system_prompt({"window_text": window_text}, prompt),
             model=self._model,
             react_config=bounded_react_config(),
             state=unattended_state(),
             toolkit=Toolkit(
                 tools=tools,
-                skills_or_loaders=[str(skill_dir(__file__, "extract_skill"))],
+                skills_or_loaders=[str(skill_dir(__file__, skill_name))],
             ),
         )
 
@@ -137,12 +143,17 @@ class ExtractSkill:
         window_text = str(payload.get("window_text") or "")
         if not window_text:
             raise SkillError("extract: payload has no window_text", kind=SkillFailureKind.PERMANENT)
+        registry_version = str(
+            payload.get("field_registry_version")
+            or getattr(self._cfg, "fact_chain_field_registry", "v1")
+        )
+        prompt = request.prompt or EXTRACT_PROMPT
 
         started = time.perf_counter()
         try:
             from src.pipeline.runtime.agent import load_structured, run_reply_sync
 
-            agent = self._build_agent(window_text)
+            agent = self._build_agent(window_text, prompt, registry_version)
             message = run_reply_sync(agent, request.payload, ExtractReply)
             data = load_structured(message, ExtractReply)
             validate_reply_schema(data, "extract")
@@ -171,10 +182,11 @@ class ExtractSkill:
             result = self.call(request)
         except SkillError as exc:
             raise ProviderError(str(exc)) from exc
+        registry_version = _payload_registry(payload)
         logger.debug(
             "fact chain extract agent ok: model={}, prompt_version={}, latency_ms={}",
             model_id,
-            EXTRACT_PROMPT_VERSION,
+            extraction_prompt_version(registry_version),
             result.latency_ms,
         )
         return canonical_json(result.data)
@@ -185,6 +197,13 @@ def _payload_window(payload: str) -> str:
         return str(json.loads(payload).get("window_id", ""))
     except (json.JSONDecodeError, AttributeError):
         return ""
+
+
+def _payload_registry(payload: str) -> str:
+    try:
+        return str(json.loads(payload).get("field_registry_version", "v1"))
+    except (json.JSONDecodeError, AttributeError):
+        return "v1"
 
 
 class ExtractInvoker(Protocol):

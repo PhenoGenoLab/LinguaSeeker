@@ -6,7 +6,7 @@ fields that are not scored in the evaluation and not needed for evidence
 chain assembly.
 
 Profiles are **opt-in**.  The default production behavior extracts all
-non-curation catalog fields (143 fields).  Named profiles such as
+non-curation catalog fields (155 fields).  Named profiles such as
 ``DATASET_D_FIELDS`` must be explicitly requested — typically by a
 benchmark runner or evaluation config — so that field-budgeted extraction
 is never a hidden default.
@@ -118,8 +118,8 @@ def resolve_channel_profile_fields(
 
     Delegates to :func:`compute_channel_eligibility` so the channel→field
     matrix has a single source of truth.  Category K (cross-paper curation)
-    is always excluded.  ``UNKNOWN`` yields all single-paper fields (143);
-    bare ``MIXED`` yields the union of all three concrete channels (143).
+    is always excluded.  ``UNKNOWN`` yields all single-paper fields (155);
+    bare ``MIXED`` yields the union of all three concrete channels (155).
 
     This is the extraction-workflow-facing bridge to the channel contracts:
     callers (e.g. ``CatalogExtractionStage``) consume the returned

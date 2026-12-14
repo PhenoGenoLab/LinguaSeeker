@@ -406,11 +406,11 @@ def test_decide_with_channels_no_target_and_unknown_is_all_non_k():
 
 
 def test_decide_with_channels_no_target_and_case_report_is_case_fields():
-    """No target → base = all extractable (143). Case report filter → 73."""
+    """No target → base = all extractable (155). Case report filter → 85."""
     composed = FieldEligibilityPolicy().decide_with_channels(
         extraction_target=None,
         channel_classification=_cls([DocumentEvidenceChannel.CASE_REPORT]),
     )
-    assert len(composed.allowed_field_ids) == 73
+    assert len(composed.allowed_field_ids) == 85
     assert composed.allowed_field_ids <= _ALL_FIELD_IDS
     assert "rejected:not_extractable_for_channel" in composed.reasons

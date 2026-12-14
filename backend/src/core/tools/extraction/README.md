@@ -1,6 +1,6 @@
 # Extract Evidence 证据提取核心
 
-> 166 字段 A–K ACMG/GDV 证据目录及其确定性工具；抽取由 Phase 3 原文事实链驱动
+> 178 字段 A–K ACMG/GDV 证据目录及其确定性工具；抽取由 Phase 3 原文事实链驱动
 
 ## 概述
 
@@ -16,7 +16,7 @@
 extraction/
 ├── contracts.py              # 数据契约（EvidenceItem、TrackDocument、DualEvidenceExtractionResult 等）
 ├── projection.py             # 事实链 → 双轨证据投影
-├── domain/                   # 166 字段目录、通道与字段资格、字段 profile、值规范化
+├── domain/                   # 178 字段目录、通道与字段资格、字段 profile、值规范化
 ├── core/                     # 分组、证据链、质量规则、源文本定位、特殊证据校验
 ├── postprocess/              # 目标字段恢复、英文→原文溯源
 ├── reconcile/                # 双轨交叉校验
@@ -33,7 +33,7 @@ extraction/
 | `TrackDocument` | 单轨文档：文档 ID、格式化文本、内容块、提取目标 |
 | `ExtractionTarget` | 基因-疾病假设目标（gene_symbol、disease_name、primary_variant） |
 | `EvidenceItem` | 单字段证据项，含 field_id、value、status、source、confidence |
-| `EvidenceStatus` | FOUND / NOT_FOUND / NOT_APPLICABLE / NOT_ATTEMPTED / CONTEXT_CONTAMINATION |
+| `EvidenceStatus` | FOUND / NOT_FOUND / NOT_APPLICABLE / NOT_ATTEMPTED / SOURCE_INVALID / OCR_GAP / TABLE_UNGROUNDED / CONTEXT_CONTAMINATION / UNRESOLVED |
 | `EvidenceRole` | PRIMARY / PHENOTYPE / CONTEXT |
 | `SourceLocation` | 源文本定位：span_id、text_snippet、offsets、page、source_precision |
 | `EvidenceChain` | 变异中心证据链 |
@@ -43,9 +43,9 @@ extraction/
 
 ### 证据目录 (`domain/catalog.py`)
 
-166 字段 A–K 类目，分 3 组：
+178 字段 A–K 类目，分 3 组：
 
-- **high_signal (62)**：A/B/D/E/J — 变异、病例、人群、预测、权威
+- **high_signal (74)**：A/B/D/E/J — 变异、病例、人群、预测、权威
 - **supporting (81)**：C/F/G/H/I — 分离、功能、病例对照、矛盾、基因
 - **curation (23)**：K — 跨论文 GDV 元数据（下游 GDV 管线填充，不参与单篇抽取）
 
@@ -54,6 +54,7 @@ extraction/
 `project_dual_result()` 把事实链的 `ChainRun` 转成 `DualEvidenceExtractionResult`：
 
 - 只投影 `supported` 事实进 Phase 4，其余标签保留审计
+- 通过 `FACT_CHAIN_V2_TO_CATALOG_FIELD_ID` 将抽取 facet 映射到规范目录 id；未知字段标为 `unresolved`，不伪造 category
 - 按 `gene=X|variant=Y` 组装分组 ID
 - 原文值保留原语言，英文呈现来自事实链的 presentation 字段
 

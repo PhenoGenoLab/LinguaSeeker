@@ -34,11 +34,16 @@ RULE_COVERED_FIELDS: frozenset[str] = frozenset(
         "A.gene_symbol",
         "A.variant_hgvs_c",
         "A.variant_hgvs_p",
+        "A.zygosity",
+        "A.variant_consequence",
+        "A.acmg_classification",
+        "A.acmg_criteria",
         "B.age_at_presentation",
         "B.symptom_duration",
         "B.laboratory_results",
         "B.functional_test_results",
         "B.hemodynamic_findings",
+        "B.diagnosis",
         "B.treatment",
     }
 )

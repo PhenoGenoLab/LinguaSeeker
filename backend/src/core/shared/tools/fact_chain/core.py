@@ -11,8 +11,6 @@ import re
 import unicodedata
 
 from .contracts import (
-    ALLOWED_FIELD_IDS,
-    FIELD_MODES_V2,
     POLARITIES,
     VERIFY_LABELS,
     ChainContractError,
@@ -193,7 +191,8 @@ def candidate_to_fact(
     *,
     document: SourceDocument,
     window: DocumentWindow,
-    allowed_field_ids: tuple[str, ...] = ALLOWED_FIELD_IDS,
+    allowed_field_ids: tuple[str, ...],
+    registry_version: str,
 ) -> SourceFact:
     """Validate one extraction candidate into an immutable source fact.
 
@@ -209,11 +208,10 @@ def candidate_to_fact(
 
     field_id = candidate["field_id"]
     if not isinstance(field_id, str) or field_id not in allowed_field_ids:
+        # ``allowed_field_ids`` is derived from this run's registry. Do not add
+        # a second global field table here: future registries and test doubles
+        # must be able to validate exactly the whitelist they were given.
         raise ChainContractError("unknown_field", str(field_id))
-    # The run's registry is enforced through ``allowed_field_ids``; the known
-    # universe here is the v2 catalog so v2 runs can pass their own ids.
-    if field_id not in FIELD_MODES_V2:
-        raise ChainContractError("unknown_field", field_id)
 
     raw_value = candidate["raw_value"]
     if not isinstance(raw_value, str) or not raw_value.strip():
@@ -251,7 +249,14 @@ def candidate_to_fact(
         scope = SubjectScope(raw_scope)
     else:
         scope = SubjectScope.UNKNOWN
-    subject = Subject(status=SubjectStatus(subject_status), subject_id=subject_id, scope=scope)
+    subject = Subject.model_validate(
+        {
+            "status": SubjectStatus(subject_status),
+            "subject_id": subject_id,
+            "scope": scope,
+        },
+        context={"allow_scoped_unknown": registry_version == "v2"},
+    )
 
     # A quote occurring twice in the window cannot be attributed to one location.
     # Compare in the same normalized form used for location so whitespace or

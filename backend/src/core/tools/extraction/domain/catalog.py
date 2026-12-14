@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 
@@ -206,6 +207,36 @@ EVIDENCE_FIELD_SPECS: tuple[EvidenceFieldSpec, ...] = (
         ("variant_evidence",),
     ),
     EvidenceFieldSpec(
+        "A.zygosity",
+        "A",
+        "Variant Information",
+        "Observed zygosity or allelic state",
+        "Author-stated heterozygous, homozygous, hemizygous or compound-heterozygous state. "
+        "PM3/BP2 are contextual hints only: applicability depends on inheritance and confirmed phase.",
+        ("PM3", "BP2"),
+        ("variant_evidence", "segregation"),
+    ),
+    EvidenceFieldSpec(
+        "A.acmg_classification",
+        "A",
+        "Variant Information",
+        "Author-reported ACMG/AMP classification",
+        "Classification stated for this variant in the source (for example pathogenic, likely pathogenic, "
+        "uncertain significance, likely benign or benign). This is not itself a PP5/BP6 authority assertion.",
+        (),
+        ("variant_evidence",),
+    ),
+    EvidenceFieldSpec(
+        "A.acmg_criteria",
+        "A",
+        "Variant Information",
+        "Author-reported ACMG/AMP criterion codes",
+        "One source-stated criterion code or strength modifier per atomic value. These are claims from the "
+        "paper, not codes granted by the extraction or adjudication pipeline.",
+        (),
+        ("variant_evidence",),
+    ),
+    EvidenceFieldSpec(
         "A.identity_by_descent_variant",
         "A",
         "Variant Information",
@@ -378,6 +409,89 @@ EVIDENCE_FIELD_SPECS: tuple[EvidenceFieldSpec, ...] = (
         "Healthy adult observation",
         ("BS2",),
         ("variant_evidence",),
+    ),
+    EvidenceFieldSpec(
+        "B.age_at_presentation",
+        "B",
+        "Case/Phenotype Information",
+        "Age at clinical presentation or examination",
+        "Age at the described presentation/examination; distinct from age of onset and age at last follow-up.",
+        (),
+        ("phenotype_consistency",),
+    ),
+    EvidenceFieldSpec(
+        "B.symptom_duration",
+        "B",
+        "Case/Phenotype Information",
+        "Reported symptom duration",
+        "Elapsed symptom duration stated by the source; not the age at onset unless the source says so.",
+        (),
+        ("phenotype_consistency",),
+    ),
+    EvidenceFieldSpec(
+        "B.imaging_findings",
+        "B",
+        "Case/Phenotype Information",
+        "Clinical imaging findings",
+        "Patient imaging observations (for example echocardiography, MRI, CT or ultrasound). "
+        "This is clinical phenotype evidence, not a variant functional assay.",
+        ("PP4",),
+        ("phenotype_consistency",),
+    ),
+    EvidenceFieldSpec(
+        "B.functional_test_results",
+        "B",
+        "Case/Phenotype Information",
+        "Clinical physiological or organ-function test results",
+        "Patient-level tests such as DLCO, spirometry, six-minute walk distance or SpO2. "
+        "Do not confuse with Category F assays of variant function.",
+        ("PP4",),
+        ("phenotype_consistency",),
+    ),
+    EvidenceFieldSpec(
+        "B.hemodynamic_findings",
+        "B",
+        "Case/Phenotype Information",
+        "Clinical hemodynamic findings",
+        "Patient-level pressure, vascular or catheterization measurements, including pulmonary arterial pressure.",
+        ("PP4",),
+        ("phenotype_consistency",),
+    ),
+    EvidenceFieldSpec(
+        "B.treatment",
+        "B",
+        "Case/Phenotype Information",
+        "Reported treatment or management",
+        "Medication, procedure, surgery, transplantation or other management stated for the subject.",
+        (),
+        ("case_level",),
+    ),
+    EvidenceFieldSpec(
+        "B.treatment_response",
+        "B",
+        "Case/Phenotype Information",
+        "Response to treatment",
+        "Improvement, worsening, stability or adverse response attributed to a stated treatment.",
+        (),
+        ("case_level",),
+    ),
+    EvidenceFieldSpec(
+        "B.followup",
+        "B",
+        "Case/Phenotype Information",
+        "Follow-up observations",
+        "Longitudinal examination, interval history or surveillance findings; not only the follow-up age.",
+        (),
+        ("case_level",),
+    ),
+    EvidenceFieldSpec(
+        "B.outcome",
+        "B",
+        "Case/Phenotype Information",
+        "Clinical outcome",
+        "Reported final or interval clinical status, including survival, death, recovery or disease progression.",
+        (),
+        ("case_level",),
     ),
     # Category C: Segregation/Family Information
     EvidenceFieldSpec(
@@ -1494,20 +1608,108 @@ EVIDENCE_FIELD_SPECS: tuple[EvidenceFieldSpec, ...] = (
 
 _FIELD_BY_ID = {spec.field_id: spec for spec in EVIDENCE_FIELD_SPECS}
 
+# Fact-chain registry ids are extraction facets. Several facets intentionally
+# converge on one Phase 4 catalog field (symptoms/signs -> phenotypes). Keeping
+# this map explicit makes the loss of facet distinction visible in notes while
+# preventing duplicate Phase 4 columns.
+FACT_CHAIN_V1_TO_CATALOG_FIELD_ID: dict[str, str] = {
+    "A.gene_symbol": "A.gene_symbol",
+    "A.variant_hgvs_c": "A.variant_hgvs_c",
+    "A.variant_hgvs_p": "A.variant_hgvs_p",
+    "B.age_of_onset": "B.age_of_onset",
+    "B.clinical_phenotypes": "B.clinical_phenotypes",
+    "B.mode_of_inheritance_reported": "B.mode_of_inheritance_reported",
+}
+FACT_CHAIN_V2_TO_CATALOG_FIELD_ID: dict[str, str] = {
+    **FACT_CHAIN_V1_TO_CATALOG_FIELD_ID,
+    "B.age_at_presentation": "B.age_at_presentation",
+    "B.symptom_duration": "B.symptom_duration",
+    "B.clinical_symptoms": "B.clinical_phenotypes",
+    "B.clinical_signs": "B.clinical_phenotypes",
+    "B.imaging_findings": "B.imaging_findings",
+    "B.laboratory_results": "B.biochemical_markers",
+    "B.functional_test_results": "B.functional_test_results",
+    "B.hemodynamic_findings": "B.hemodynamic_findings",
+    "B.diagnosis": "B.disease_diagnosis",
+    "B.treatment": "B.treatment",
+    "B.treatment_response": "B.treatment_response",
+    "B.followup": "B.followup",
+    "B.outcome": "B.outcome",
+    "A.zygosity": "A.zygosity",
+    "A.variant_consequence": "A.variant_type",
+    "A.acmg_classification": "A.acmg_classification",
+    "A.acmg_criteria": "A.acmg_criteria",
+}
+FACT_CHAIN_FIELD_CATALOG_MAPS: dict[str, dict[str, str]] = {
+    "v1": FACT_CHAIN_V1_TO_CATALOG_FIELD_ID,
+    "v2": FACT_CHAIN_V2_TO_CATALOG_FIELD_ID,
+}
+# Convenience aliases for callers that only deal with the current registry.
+V2_TO_CATALOG_FIELD_ID = FACT_CHAIN_V2_TO_CATALOG_FIELD_ID
+FIELD_CATALOG_MAP = FACT_CHAIN_V2_TO_CATALOG_FIELD_ID
 
-def get_field_spec(field_id: str) -> EvidenceFieldSpec:
-    return _FIELD_BY_ID[field_id]
+
+class FieldCatalogAlignmentError(ValueError):
+    """A fact-chain field has no explicit, existing Phase 4 catalog target."""
+
+
+def resolve_catalog_field_id(field_id: str, registry_version: str = "v2") -> str:
+    """Resolve one registry id to its Phase 4 catalog id.
+
+    Canonical catalog ids pass through unchanged. Unknown source ids also pass
+    through so the projection can mark them unresolved instead of inventing a
+    category; callers that require alignment use the validation helper below.
+    """
+    try:
+        mapping = FACT_CHAIN_FIELD_CATALOG_MAPS[registry_version]
+    except KeyError as exc:
+        raise ValueError(f"unknown field registry version: {registry_version}") from exc
+    if field_id in _FIELD_BY_ID:
+        return field_id
+    return mapping.get(field_id, field_id)
+
+
+def get_field_spec(field_id: str, *, registry_version: str | None = None) -> EvidenceFieldSpec:
+    """Return a canonical spec, resolving a fact-chain alias when requested."""
+    if registry_version is None:
+        resolved = field_id if field_id in _FIELD_BY_ID else FACT_CHAIN_V2_TO_CATALOG_FIELD_ID.get(field_id, field_id)
+    else:
+        resolved = resolve_catalog_field_id(field_id, registry_version)
+    return _FIELD_BY_ID[resolved]
+
+
+def missing_catalog_field_mappings(field_ids: Iterable[str], registry_version: str = "v2") -> tuple[str, ...]:
+    """Return fields without an explicit, existing catalog target, in input order."""
+    try:
+        mapping = FACT_CHAIN_FIELD_CATALOG_MAPS[registry_version]
+    except KeyError as exc:
+        raise ValueError(f"unknown field registry version: {registry_version}") from exc
+    missing: list[str] = []
+    for field_id in field_ids:
+        resolved = mapping.get(field_id)
+        if resolved is None or resolved not in _FIELD_BY_ID:
+            missing.append(field_id)
+    return tuple(missing)
+
+
+def assert_registry_catalog_alignment(field_ids: Iterable[str], registry_version: str = "v2") -> None:
+    """Fail fast when a registry field is not mapped to a real catalog spec."""
+    missing = missing_catalog_field_mappings(field_ids, registry_version)
+    if missing:
+        raise FieldCatalogAlignmentError(
+            f"{registry_version} fact-chain fields missing Phase 4 catalog alignment: {', '.join(missing)}"
+        )
 
 
 # ── Catalog groups ─────────────────────────────────────────────────────
-# 166 fields split into 3 groups:
-#   - high_signal (62): A,B,D,E,J — variant, case, population, prediction, authority
+# 178 fields split into 3 groups:
+#   - high_signal (74): A,B,D,E,J — variant, case, population, prediction, authority
 #   - supporting  (81): C,F,G,H,I — segregation, functional, case-control, contradiction, gene
 #   - curation    (23): K         — cross-paper GDV (NOT for single-paper LLM extraction)
 # CatalogExtractionStage filters out `curation`; it is consumed downstream by the
 # cross-paper GDV pipeline.
 _CATALOG_GROUP_CATEGORIES = {
-    "high_signal": ("A", "B", "D", "E", "J"),  # 62 fields: variant, case, population, prediction, authority
+    "high_signal": ("A", "B", "D", "E", "J"),  # 74 fields: variant, case, population, prediction, authority
     "supporting": ("C", "F", "G", "H", "I"),  # 81 fields: segregation, functional, case-control, contradiction, gene
     "curation": ("K",),  # 23 fields: gene-disease validity curation (cross-paper, GDV SOP v12)
 }

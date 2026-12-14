@@ -89,6 +89,32 @@ HISTORICAL_TRIGGERS: frozenset[str] = frozenset(
     }
 )
 
+V2_NEGATION_TRIGGERS: frozenset[str] = NEGATION_TRIGGERS | frozenset(
+    {
+        "did not meet",
+        "does not meet",
+        "not meet",
+        "failed to meet",
+        "not satisfied",
+        "no evidence for",
+        "未发现",
+        "未检出",
+        "未见",
+        "没有",
+        "否认",
+        "不符合",
+        "不满足",
+        "未达到",
+        "排除",
+    }
+)
+V2_UNCERTAINTY_TRIGGERS: frozenset[str] = UNCERTAINTY_TRIGGERS | frozenset(
+    {"可能", "疑似", "疑诊", "推测", "提示", "考虑"}
+)
+V2_HISTORICAL_TRIGGERS: frozenset[str] = HISTORICAL_TRIGGERS | frozenset(
+    {"既往", "既往史", "家族史", "此前", "曾经", "曾"}
+)
+
 # Context window, in tokens, scanned to the left of the mention.
 LEFT_CONTEXT_TOKENS = 15
 _CLAUSE_BREAK = re.compile(r"[.;:!?\n]")
@@ -130,23 +156,45 @@ def _contains_trigger(context: str, triggers: frozenset[str]) -> bool:
     return False
 
 
-def detect_assertion(sentence: str, span: tuple[int, int]) -> Assertion:
+def detect_assertion(
+    sentence: str,
+    span: tuple[int, int],
+    *,
+    extended: bool = False,
+    ignored_uncertainty: frozenset[str] = frozenset(),
+) -> Assertion:
     """Classify one mention from the clause that precedes it.
 
     Args:
         sentence: Sentence-level text containing the mention.
         span: Mention offsets inside ``sentence``.
+        extended: Include Chinese and additional English clinical triggers.
+            Registry v1 leaves this off to preserve its historical output.
+        ignored_uncertainty: Terms that are part of a field's value rather
+            than hedging (for example "likely" in "likely pathogenic").
 
     Returns:
         Negated mentions win over uncertainty, which wins over historical
         framing: a negated suspected finding is still absent.
     """
     context = _left_context(sentence, span[0])
-    if _contains_trigger(context, NEGATION_TRIGGERS):
+    if extended:
+        # "可能致病(性)杂合突变" hedges the classification, not the zygosity
+        # or the separately listed ACMG criterion codes.
+        context = context.replace("可能致病性", "致病性").replace("可能致病", "致病")
+    negation = V2_NEGATION_TRIGGERS if extended else NEGATION_TRIGGERS
+    uncertainty = V2_UNCERTAINTY_TRIGGERS if extended else UNCERTAINTY_TRIGGERS
+    historical = V2_HISTORICAL_TRIGGERS if extended else HISTORICAL_TRIGGERS
+    if _contains_trigger(context, negation):
         return Assertion(polarity="negative", certainty="asserted")
-    if _contains_trigger(context, UNCERTAINTY_TRIGGERS):
+    if extended and re.search(r"(?:^|\s)no$", context):
+        # English determiner immediately before the mention. Do not add bare
+        # "no" to the trigger set: in Portuguese it is often the contraction
+        # "em + o" ("no gene ABCC8").
+        return Assertion(polarity="negative", certainty="asserted")
+    if _contains_trigger(context, uncertainty - ignored_uncertainty):
         return Assertion(polarity="uncertain", certainty="suspected")
-    if _contains_trigger(context, HISTORICAL_TRIGGERS):
+    if _contains_trigger(context, historical):
         return Assertion(polarity="positive", certainty="historical")
     return Assertion()
 
@@ -157,5 +205,8 @@ __all__ = [
     "LEFT_CONTEXT_TOKENS",
     "NEGATION_TRIGGERS",
     "UNCERTAINTY_TRIGGERS",
+    "V2_HISTORICAL_TRIGGERS",
+    "V2_NEGATION_TRIGGERS",
+    "V2_UNCERTAINTY_TRIGGERS",
     "detect_assertion",
 ]

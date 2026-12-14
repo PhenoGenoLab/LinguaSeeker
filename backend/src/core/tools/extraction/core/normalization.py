@@ -5,10 +5,17 @@ from __future__ import annotations
 import re
 
 
-from src.core.tools.extraction.domain.catalog import EVIDENCE_FIELD_SPECS, EvidenceFieldSpec
+from src.core.tools.extraction.domain.catalog import (
+    EVIDENCE_FIELD_SPECS,
+    EvidenceFieldSpec,
+    resolve_catalog_field_id,
+)
 from src.core.tools.extraction.contracts import EvidenceItem, EvidenceStatus, SpecialEvidenceRecord
 
 _MISSING_GROUP_VALUE = "__missing__"
+_GLOBAL_CATALOG_FIELD_IDS = frozenset(spec.field_id for spec in EVIDENCE_FIELD_SPECS)
+_UNRESOLVED_CATEGORY = "unresolved"
+_UNRESOLVED_FIELD_NAME = "Unresolved Phase 4 catalog field"
 
 
 def normalize_group_token(value: object) -> str:
@@ -42,7 +49,8 @@ class EvidenceItemNormalizer:
 
     def normalize(self, items: list[EvidenceItem]) -> list[EvidenceItem]:
         by_field: dict[str, EvidenceItem] = {}
-        for item in items:
+        for original in items:
+            item = self._prepare_field_id(original)
             if item.field_id not in by_field:
                 by_field[item.field_id] = item
                 continue
@@ -54,6 +62,7 @@ class EvidenceItemNormalizer:
             if item is None:
                 item = self._not_found_item(spec)
             normalized.append(self._normalize_one(spec, item))
+        normalized.extend(item for field_id, item in by_field.items() if field_id not in _GLOBAL_CATALOG_FIELD_IDS)
         return normalized
 
     def normalize_grouped(
@@ -68,7 +77,8 @@ class EvidenceItemNormalizer:
             grouped.setdefault(group_id, []).append(item)
 
         normalized: list[EvidenceItem] = []
-        for group_id, group_items in grouped.items():
+        for group_id, original_group_items in grouped.items():
+            group_items = [self._prepare_field_id(item) for item in original_group_items]
             by_field: dict[str, EvidenceItem] = {}
             for item in group_items:
                 current = by_field.get(item.field_id)
@@ -92,7 +102,32 @@ class EvidenceItemNormalizer:
                 elif not item.group_id:
                     item = item.model_copy(update={"group_id": group_id})
                 normalized.append(self._normalize_one(spec, item))
+            for field_id, item in by_field.items():
+                if field_id in _GLOBAL_CATALOG_FIELD_IDS:
+                    continue
+                if not item.group_id:
+                    item = item.model_copy(update={"group_id": group_id})
+                normalized.append(item)
         return normalized
+
+    @staticmethod
+    def _prepare_field_id(item: EvidenceItem) -> EvidenceItem:
+        """Resolve known fact-chain aliases and make unknown ids unresolved."""
+        resolved = resolve_catalog_field_id(item.field_id, "v2")
+        if resolved in _GLOBAL_CATALOG_FIELD_IDS:
+            if resolved == item.field_id:
+                return item
+            note = f"{item.notes}; source_field_id={item.field_id}".strip("; ")
+            return item.model_copy(update={"field_id": resolved, "notes": note})
+        note = f"{item.notes}; unresolved_field:{item.field_id}".strip("; ")
+        return item.model_copy(
+            update={
+                "category": _UNRESOLVED_CATEGORY,
+                "field_name": _UNRESOLVED_FIELD_NAME,
+                "status": EvidenceStatus.UNRESOLVED,
+                "notes": note,
+            }
+        )
 
     def _normalize_one(self, spec: EvidenceFieldSpec, item: EvidenceItem) -> EvidenceItem:
         status = item.status
@@ -183,6 +218,7 @@ class EvidenceItemNormalizer:
             EvidenceStatus.NOT_APPLICABLE: -1,
             EvidenceStatus.NOT_ATTEMPTED: -2,
             EvidenceStatus.CONTEXT_CONTAMINATION: 0,
+            EvidenceStatus.UNRESOLVED: 0,
         }
         current_score = (rank[current.status], current.confidence)
         candidate_score = (rank[candidate.status], candidate.confidence)

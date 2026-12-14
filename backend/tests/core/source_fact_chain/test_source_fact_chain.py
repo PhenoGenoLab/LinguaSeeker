@@ -518,7 +518,11 @@ def test_non_atomic_value_cannot_hide_entity_semicolons() -> None:
 
 
 def test_candidate_rejections_name_each_contract() -> None:
-    from src.core.shared.tools.fact_chain.contracts import ChainContractError, DocumentWindow
+    from src.core.shared.tools.fact_chain.contracts import (
+        ALLOWED_FIELD_IDS,
+        ChainContractError,
+        DocumentWindow,
+    )
     from src.core.shared.tools.fact_chain.core import candidate_to_fact
 
     text = "The patient had severe hypotonia."
@@ -536,15 +540,33 @@ def test_candidate_rejections_name_each_contract() -> None:
     def reject(overrides: dict[str, object], reason: str) -> None:
         candidate = {**valid, **overrides}
         with pytest.raises(ChainContractError) as error:
-            candidate_to_fact(candidate, document=document, window=window)
+            candidate_to_fact(
+                candidate,
+                document=document,
+                window=window,
+                allowed_field_ids=ALLOWED_FIELD_IDS,
+                registry_version="v1",
+            )
         assert error.value.reason == reason
 
     with pytest.raises(ChainContractError) as error:
-        candidate_to_fact("not-an-object", document=document, window=window)
+        candidate_to_fact(
+            "not-an-object",
+            document=document,
+            window=window,
+            allowed_field_ids=ALLOWED_FIELD_IDS,
+            registry_version="v1",
+        )
     assert error.value.reason == "candidate_not_object"
 
     with pytest.raises(ChainContractError) as error:
-        candidate_to_fact({k: v for k, v in valid.items() if k != "quote"}, document=document, window=window)
+        candidate_to_fact(
+            {k: v for k, v in valid.items() if k != "quote"},
+            document=document,
+            window=window,
+            allowed_field_ids=ALLOWED_FIELD_IDS,
+            registry_version="v1",
+        )
     assert error.value.reason == "candidate_missing_key"
 
     reject({"field_id": "Z.unknown"}, "unknown_field")
@@ -565,7 +587,13 @@ def test_candidate_rejections_name_each_contract() -> None:
         source_hash=sha256_text("XXXX"),
     )
     with pytest.raises(ChainContractError) as error:
-        candidate_to_fact(valid, document=mismatched, window=window)
+        candidate_to_fact(
+            valid,
+            document=mismatched,
+            window=window,
+            allowed_field_ids=ALLOWED_FIELD_IDS,
+            registry_version="v1",
+        )
     assert error.value.reason == "span_quote_mismatch"
 
 

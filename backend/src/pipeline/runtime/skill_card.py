@@ -11,28 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import frontmatter
-import yaml
-from frontmatter.default_handlers import YAMLHandler
-
-
-def _safe_yaml_handler() -> YAMLHandler:
-    """Return a YAML handler pinned to the pure-Python SafeLoader.
-
-    python-frontmatter prefers the compiled ``CSafeLoader`` whenever the host
-    PyYAML wheel ships libyaml. On PyYAML 6.0.x that C loader mis-parses some
-    plain scalar metadata and raises ``ConstructorError`` where the pure-Python
-    ``SafeLoader`` succeeds, so CI and local runs diverge silently. Pinning the
-    loader here makes skill-card parsing identical on every host.
-    """
-
-    handler = YAMLHandler()
-
-    def load(fm: str, **kwargs: object) -> object:
-        kwargs.setdefault("Loader", yaml.SafeLoader)
-        return yaml.load(fm, **kwargs)
-
-    handler.load = load  # type: ignore[method-assign]
-    return handler
 
 
 def skill_dir(package_file: str | Path, *parts: str) -> Path:
@@ -52,7 +30,7 @@ def skill_root(directory: str | Path) -> str:
 
 def load_skill(directory: str | Path) -> Any:
     """Parse the skill card in ``directory`` (front matter plus instructions)."""
-    return frontmatter.loads((Path(skill_root(directory)) / "SKILL.md").read_text(encoding="utf-8-sig"), handler=_safe_yaml_handler())
+    return frontmatter.loads((Path(skill_root(directory)) / "SKILL.md").read_text(encoding="utf-8-sig"))
 
 
 def render_instruction(directory: str | Path, **values: str) -> str:

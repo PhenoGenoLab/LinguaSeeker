@@ -190,6 +190,9 @@ class EvidenceStatus(str, Enum):
     OCR_GAP = "ocr_gap"
     TABLE_UNGROUNDED = "table_ungrounded"
     CONTEXT_CONTAMINATION = "context_contamination"
+    # A chain field has no Phase 4 catalog mapping; retained for audit instead
+    # of being assigned a fabricated category or silently dropped.
+    UNRESOLVED = "unresolved"
 
 
 class EvidenceAlignmentLabel(str, Enum):
@@ -420,6 +423,7 @@ class QualityIssue(BaseModel):
         "contradiction",
         "missing_required",
         "context_contamination",
+        "unresolved_field",
     ]
     field_id: str
     description: str

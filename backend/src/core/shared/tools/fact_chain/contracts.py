@@ -16,9 +16,17 @@ from __future__ import annotations
 from enum import Enum
 import hashlib
 import json
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SkipValidation,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 
 class Polarity(str, Enum):
@@ -133,6 +141,10 @@ FIELD_REGISTRIES: dict[str, dict[str, PresentationMode]] = {
     "v1": FIELD_MODES,
     "v2": FIELD_MODES_V2,
 }
+# Application default. ChainConfig itself keeps the v1 wire default so a
+# persisted pre-registry JSON document deserializes with its original six
+# allowed ids; SourceFactChainService passes this default explicitly.
+DEFAULT_FIELD_REGISTRY_VERSION: Literal["v1", "v2"] = "v2"
 POLARITIES: frozenset[str] = frozenset(item.value for item in Polarity)
 VERIFY_LABELS: frozenset[str] = frozenset(
     {VerificationLabel.SUPPORTED.value, VerificationLabel.UNSUPPORTED.value, VerificationLabel.UNCERTAIN.value}
@@ -162,7 +174,13 @@ def canonical_json(obj: object) -> str:
 
 
 class Subject(BaseModel):
-    """Subject attribution. ``unknown`` never receives an identifier."""
+    """Subject attribution. ``unknown`` never receives an identifier.
+
+    The historical direct-construction invariant also requires unknown ids to
+    have unknown scope. Registry v2 validates candidates and deserializes
+    facts with ``allow_scoped_unknown`` so a missing patient id can still carry
+    an external/cohort/background scope.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -171,13 +189,14 @@ class Subject(BaseModel):
     scope: SubjectScope = SubjectScope.UNKNOWN
 
     @model_validator(mode="after")
-    def validate_subject(self) -> Subject:
+    def validate_subject(self, info: ValidationInfo) -> Subject:
         if self.status == SubjectStatus.KNOWN and not self.subject_id:
             raise ValueError("subject_known_without_id")
         if self.status == SubjectStatus.UNKNOWN:
             if self.subject_id is not None:
                 raise ValueError("subject_unknown_with_id")
-            if self.scope != SubjectScope.UNKNOWN:
+            allow_scope = bool((info.context or {}).get("allow_scoped_unknown"))
+            if self.scope != SubjectScope.UNKNOWN and not allow_scope:
                 raise ValueError("subject_unknown_with_scope")
         return self
 
@@ -230,7 +249,7 @@ class SourceFact(BaseModel):
     field_id: str
     raw_value: str
     polarity: Polarity
-    subject: Subject
+    subject: Annotated[Subject, SkipValidation()]
     quote: str
     span_start: int
     span_end: int
@@ -241,6 +260,16 @@ class SourceFact(BaseModel):
     value_span_start: int | None = None
     value_span_end: int | None = None
     offset_unit: str = "unicode_codepoint"
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def allow_scoped_unknown_subject_on_read(cls, value: object) -> object:
+        """Validate subject once, permitting scoped anonymous subjects on read."""
+        if isinstance(value, Subject):
+            return value
+        if isinstance(value, dict):
+            return Subject.model_validate(value, context={"allow_scoped_unknown": True})
+        raise ValueError("subject_invalid")
 
     @property
     def span(self) -> tuple[int, int]:
@@ -342,6 +371,30 @@ class ChainConfig(BaseModel):
     # default: a mixed registry still expects phenotypes and inheritance from
     # the model, and dropping those is a product decision, not an optimisation.
     rule_short_circuit: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def default_allowed_fields_for_registry(cls, data: object) -> object:
+        """Fill the complete registry only when the caller did not constrain it.
+
+        Older persisted configs contain ``allowed_field_ids`` but no registry
+        version. Infer v2 only when every allowed id belongs to v2 and at least
+        one is absent from v1; otherwise they remain legacy v1 configs.
+        """
+        if not isinstance(data, dict):
+            return data
+        values = dict(data)
+        version = values.get("field_registry_version")
+        allowed = values.get("allowed_field_ids")
+        if version is None and isinstance(allowed, (list, tuple)):
+            allowed_ids = tuple(allowed)
+            if any(field not in FIELD_MODES for field in allowed_ids) and all(
+                field in FIELD_MODES_V2 for field in allowed_ids
+            ):
+                values["field_registry_version"] = "v2"
+        if "allowed_field_ids" not in values and version in FIELD_REGISTRIES:
+            values["allowed_field_ids"] = tuple(FIELD_REGISTRIES[version])
+        return values
 
     @model_validator(mode="after")
     def validate_window(self) -> ChainConfig:

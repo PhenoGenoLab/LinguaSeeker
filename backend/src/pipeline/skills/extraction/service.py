@@ -18,8 +18,7 @@ from src.core.tools.extraction.contracts import DualEvidenceExtractionResult
 from src.core.adapters.mcp.registry import build_memory_client
 from src.core.adapters.mcp.reme.client import MemoryClient
 from src.core.shared.tools.fact_chain.contracts import (
-    ALLOWED_FIELD_IDS,
-    ALLOWED_FIELD_IDS_V2,
+    DEFAULT_FIELD_REGISTRY_VERSION,
     ChainConfig,
     ChainRun,
     PromptVersions,
@@ -27,7 +26,9 @@ from src.core.shared.tools.fact_chain.contracts import (
     canonical_json,
     sha256_text,
 )
+from src.core.tools.extraction.domain.catalog import assert_registry_catalog_alignment
 from src.core.tools.extraction.projection import project_dual_result, supported_facts
+from src.core.tools.fact_chain.contracts import allowed_fields_for
 from src.core.tools.fact_chain.events.event_builder import ClinicalEvent, EventBuilder
 from src.core.tools.fact_chain.events.timeline_builder import EventRelation, Timeline, TimelineBuilder
 from src.core.tools.fact_chain.validation.conflict_detector import ConflictDetector, SourceConflict
@@ -105,6 +106,9 @@ class SourceFactChainService:
     def config(self) -> ChainConfig:
         if self._config is None:
             cfg = self._cfg
+            registry_version = self.field_registry_version
+            allowed_field_ids = allowed_fields_for(registry_version)
+            assert_registry_catalog_alignment(allowed_field_ids, registry_version)
             self._config = ChainConfig(
                 extract_model=cfg.llm.model,
                 verify_model=cfg.reasoning.model or cfg.llm.model,
@@ -112,27 +116,24 @@ class SourceFactChainService:
                 window_chars=self._window_chars,
                 window_overlap=self._window_overlap,
                 max_provider_calls=self._max_provider_calls,
-                field_registry_version=self.field_registry_version,
-                allowed_field_ids=(
-                    ALLOWED_FIELD_IDS_V2 if self.field_registry_version == "v2" else ALLOWED_FIELD_IDS
-                ),
+                field_registry_version=registry_version,  # type: ignore[arg-type]
+                allowed_field_ids=allowed_field_ids,
                 rule_short_circuit=bool(getattr(cfg, "fact_chain_rule_short_circuit", False)),
             )
         return self._config
 
     @property
     def field_registry_version(self) -> str:
-        """Registry the run allows, from settings (``v1`` when unset).
-
-        ``getattr`` keeps configuration objects without the field (tests, older
-        callers) on the original six-field behaviour.
-        """
-        return getattr(self._cfg, "fact_chain_field_registry", "v1")
+        """Registry the run allows; application settings default to v2."""
+        return getattr(self._cfg, "fact_chain_field_registry", DEFAULT_FIELD_REGISTRY_VERSION)
 
     @property
     def prompt_versions(self) -> PromptVersions:
         """Prompt/presentation identities that a persisted run must match."""
-        return current_prompt_versions(PRESENTATION_VERSION)
+        return current_prompt_versions(
+            PRESENTATION_VERSION,
+            field_registry_version=self.field_registry_version,
+        )
 
     def reuse_blocker(self, run: ChainRun | None, *, source_hash: str) -> str | None:
         """Return why a persisted run cannot be reused, or ``None`` if it can.
@@ -175,6 +176,7 @@ class SourceFactChainService:
                 hgnc_index=_hgnc_index(),
                 allowed_field_ids=self.config.allowed_field_ids,
                 short_circuit=self.config.rule_short_circuit,
+                field_registry_version=self.config.field_registry_version,
             )
         return self._rule_extractor
 

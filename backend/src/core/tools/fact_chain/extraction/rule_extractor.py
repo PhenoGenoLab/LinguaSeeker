@@ -18,14 +18,17 @@ The extractor owns three decisions:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from src.core.shared.tools.fact_chain.contracts import (
     ALLOWED_FIELD_IDS,
+    FIELD_MODES,
+    FIELD_MODES_V2,
     DocumentWindow,
     SourceDocument,
 )
+from src.core.shared.tools.fact_chain.core import comparison_needle
 from src.core.tools.fact_chain.contracts import (
     FactCandidate,
     RuleResult,
@@ -33,6 +36,8 @@ from src.core.tools.fact_chain.contracts import (
     rule_covered_fields,
 )
 from src.core.tools.fact_chain.rules.assertion import detect_assertion
+from src.core.tools.fact_chain.rules.clinical import extract_clinical_hits, is_postposed_negation
+from src.core.tools.fact_chain.rules.narrative import extract_narrative_hits
 from src.core.tools.fact_chain.rules.gene import HGNCIndex, builtin_hgnc_index, match_gene
 from src.core.tools.fact_chain.rules.hgvs import extract_hgvs_candidates
 from src.core.tools.fact_chain.rules.medication import extract_medications
@@ -53,6 +58,10 @@ _ALPHABETIC = re.compile(r"[^\W\d_]{2,}")
 _MARKUP_PREFIX = re.compile(r"^[#>*\-\s]+")
 MAX_QUOTE_CHARS = 400
 QUOTE_CONTEXT_CHARS = 120
+_CLINICAL_RULE_IDS = frozenset(
+    {"zygosity", "variant_consequence", "acmg_classification", "acmg_criteria", "diagnosis"}
+)
+_CLASSIFICATION_VALUE_HEDGES = frozenset({"likely", "probable", "provável", "provavel"})
 
 BIBLIOGRAPHY_HEADINGS: tuple[str, ...] = (
     "referências",
@@ -100,6 +109,24 @@ SECTION_HEADINGS: tuple[str, ...] = (
     "abstract",
     "resumo",
 ) + BIBLIOGRAPHY_HEADINGS
+
+V2_BIBLIOGRAPHY_HEADINGS: tuple[str, ...] = BIBLIOGRAPHY_HEADINGS + ("参考文献",)
+V2_SECTION_HEADINGS: tuple[str, ...] = SECTION_HEADINGS + (
+    "病例介绍",
+    "病例资料",
+    "临床资料",
+    "临床经过",
+    "诊断及确诊依据",
+    "确诊依据",
+    "治疗与转归",
+    "治疗及转归",
+    "讨论",
+    "诊断思维",
+    "鉴别诊断",
+    "参考文献",
+    "方法",
+    "结果",
+)
 
 
 @dataclass(frozen=True)
@@ -154,15 +181,28 @@ def sentence_at(sentences: list[SentenceSpan], position: int) -> SentenceSpan | 
     return previous or (sentences[0] if sentences else None)
 
 
-def section_heading(text: str, position: int) -> str | None:
+def section_heading(text: str, position: int, *, chinese_numbering: bool = False) -> str | None:
     """Nearest heading line above ``position``, if the line looks like one."""
     head = text[:position]
     for line in reversed(head.splitlines()):
         candidate = _MARKUP_PREFIX.sub("", line).strip().rstrip(":").strip()
         if not candidate or len(candidate) > 80:
             continue
+        if chinese_numbering:
+            candidate = re.sub(r"^\d+(?:\.\d+)*\s*[、.．]?\s*", "", candidate).strip()
+            candidate = candidate.strip("[]［］【】").strip().rstrip(":：").strip()
         lowered = candidate.lower()
-        if any(lowered == heading or lowered.startswith(f"{heading} ") for heading in SECTION_HEADINGS):
+        headings = V2_SECTION_HEADINGS if chinese_numbering else SECTION_HEADINGS
+        if any(
+            lowered == heading
+            or lowered.startswith(f"{heading} ")
+            or (
+                chinese_numbering
+                and any("一" <= char <= "鿿" for char in heading)
+                and lowered.startswith(heading)
+            )
+            for heading in headings
+        ):
             return candidate
     return None
 
@@ -182,6 +222,41 @@ def _clip_quote(sentence: SentenceSpan, span: tuple[int, int]) -> str:
     return text[start:stop].strip()
 
 
+def _disambiguate_quote(
+    window_text: str,
+    sentences: list[SentenceSpan],
+    sentence: SentenceSpan,
+    quote: str,
+) -> str:
+    """Expand a repeated short sentence until it has one window location.
+
+    Rule hits carry an exact span, so a repeated sentence such as ``BRCA2.``
+    can be made attributable by including adjacent context instead of being
+    rejected as ambiguous. Only v2 opts in; v1 quote selection is unchanged.
+    """
+    compact_window = comparison_needle(window_text)
+    if compact_window.count(comparison_needle(quote)) <= 1:
+        return quote
+
+    index = next((i for i, item in enumerate(sentences) if item.start == sentence.start), 0)
+    left = right = index
+    candidate = quote
+    for _ in range(6):
+        if left > 0:
+            left -= 1
+        candidate = window_text[sentences[left].start : sentences[right].end].strip()
+        if compact_window.count(comparison_needle(candidate)) <= 1:
+            return candidate
+        if right + 1 < len(sentences):
+            right += 1
+        candidate = window_text[sentences[left].start : sentences[right].end].strip()
+        if compact_window.count(comparison_needle(candidate)) <= 1:
+            return candidate
+        if left == 0 and right + 1 >= len(sentences):
+            break
+    return candidate
+
+
 class RuleExtractor:
     """Deterministic extraction over a document's windows."""
 
@@ -192,9 +267,17 @@ class RuleExtractor:
         allowed_field_ids: tuple[str, ...] = ALLOWED_FIELD_IDS,
         rule_density_threshold: float = 0.6,
         short_circuit: bool = False,
+        field_registry_version: str | None = None,
     ) -> None:
         self._hgnc_index = hgnc_index if hgnc_index is not None else builtin_hgnc_index()
         self._allowed_field_ids = allowed_field_ids
+        if field_registry_version is None:
+            has_v2_only = any(field not in FIELD_MODES for field in allowed_field_ids)
+            field_registry_version = "v2" if has_v2_only and all(
+                field in FIELD_MODES_V2 for field in allowed_field_ids
+            ) else "v1"
+        self._registry_version = field_registry_version
+        self._extended_assertions = field_registry_version == "v2"
         self._density_threshold = rule_density_threshold
         self._short_circuit = short_circuit
 
@@ -256,7 +339,18 @@ class RuleExtractor:
             sentence = sentence_at(sentences, hit.span[0])
             if sentence is None:
                 continue
-            quote = _clip_quote(sentence, hit.span)
+            quote_start = sentence.start
+            quote_end = sentence.end
+            end_sentence = sentence_at(sentences, max(sentence.start, hit.span[1] - 1))
+            if self._extended_assertions and end_sentence is not None and end_sentence.end > quote_end:
+                # A Chinese disease name may wrap across a newline. Include the
+                # sentence containing the hit's end so raw_value stays in quote.
+                quote_end = end_sentence.end
+                quote = window.text[quote_start:quote_end].strip()
+            else:
+                quote = _clip_quote(sentence, hit.span)
+            if self._extended_assertions:
+                quote = _disambiguate_quote(window.text, sentences, sentence, quote)
             if validate_span({"span": hit.span}, window_length=len(window.text)):
                 continue
             candidate_dict: dict[str, object] = {
@@ -271,12 +365,52 @@ class RuleExtractor:
             if key in seen:
                 continue
             seen.add(key)
-            assertion = detect_assertion(sentence.text, (hit.span[0] - sentence.start, hit.span[1] - sentence.start))
-            heading = section_heading(window.text, sentence.start)
+            analysis_text = quote if self._extended_assertions else sentence.text
+            analysis_start = quote_start if self._extended_assertions else sentence.start
+            relative_span = (hit.span[0] - analysis_start, hit.span[1] - analysis_start)
+            ignored_uncertainty = (
+                _CLASSIFICATION_VALUE_HEDGES
+                if hit.rule_id in {"acmg_classification", "zygosity", "variant_consequence"}
+                else frozenset()
+            )
+            assertion = detect_assertion(
+                analysis_text,
+                relative_span,
+                extended=self._extended_assertions,
+                ignored_uncertainty=ignored_uncertainty,
+            )
+            if (
+                self._extended_assertions
+                and hit.rule_id in _CLINICAL_RULE_IDS
+                and is_postposed_negation(analysis_text, relative_span)
+            ):
+                assertion = replace(assertion, polarity="negative", certainty="asserted")
+            if self._extended_assertions and hit.rule_id == "acmg_criteria":
+                if _criterion_local_negation(analysis_text, relative_span):
+                    assertion = replace(assertion, polarity="negative", certainty="asserted")
+                elif assertion.polarity == "negative":
+                    # A distant "variants were not detected" in the same sentence
+                    # does not negate a later parenthesised PS2/PM2 claim.
+                    assertion = replace(assertion, polarity="positive", certainty="asserted")
+            if self._extended_assertions:
+                heading = section_heading(
+                    document.text,
+                    window.start_offset + sentence.start,
+                    chinese_numbering=True,
+                )
+            else:
+                # v1 only ever looked inside the current window; preserve that
+                # exact heading and subject behaviour.
+                heading = section_heading(window.text, sentence.start)
+            if self._extended_assertions and _is_bibliography(heading, extended=True):
+                continue
             assignment = assign_subject_scope(
-                sentence.text,
+                analysis_text,
                 heading,
-                [CURRENT_CASE_ID] if heading_scope(heading) is SubjectScope.CURRENT_CASE else None,
+                [CURRENT_CASE_ID]
+                if heading_scope(heading, extended=self._extended_assertions) is SubjectScope.CURRENT_CASE
+                else None,
+                extended=self._extended_assertions,
             )
             candidates.append(
                 FactCandidate(
@@ -311,11 +445,29 @@ class RuleExtractor:
                 hits.append(_Hit("A.variant_hgvs_c", raw, hgvs.hgvs_c_span, "hgvs"))
             if hgvs.hgvs_p is not None and hgvs.hgvs_p_span is not None:
                 raw = text[hgvs.hgvs_p_span[0] : hgvs.hgvs_p_span[1]]
+                if self._extended_assertions and re.fullmatch(r"p\.[A-Z][a-z]{2}\d+", raw):
+                    # A bare p.Leu1716 at a line break lacks the protein consequence.
+                    continue
                 hits.append(_Hit("A.variant_hgvs_p", raw, hgvs.hgvs_p_span, "hgvs"))
-        for numeric in extract_numeric_facts(text):
+        for numeric in extract_numeric_facts(text, clinical_context=self._extended_assertions):
             hits.append(_Hit(numeric.field_id, numeric.raw_value, numeric.span, "numeric"))
         for medication in extract_medications(text):
             hits.append(_Hit("B.treatment", medication.name, medication.span, "medication"))
+        if self._extended_assertions:
+            for clinical in extract_clinical_hits(text):
+                hits.append(
+                    _Hit(clinical.field_id, clinical.raw_value, clinical.span, clinical.rule_id)
+                )
+            med_spans = [hit.span for hit in hits if hit.field_id == "B.treatment"]
+            for narrative in extract_narrative_hits(text):
+                if narrative.field_id == "B.treatment" and any(
+                    narrative.span[0] < m_end and m_start < narrative.span[1]
+                    for m_start, m_end in med_spans
+                ):
+                    continue
+                hits.append(
+                    _Hit(narrative.field_id, narrative.raw_value, narrative.span, narrative.rule_id)
+                )
         hits.sort(key=lambda hit: (hit.span[0], hit.span[1]))
         return hits
 
@@ -333,10 +485,21 @@ class RuleExtractor:
         """
         sentences = split_sentences(window.text)
         if not candidates:
-            tail = section_heading(window.text, len(window.text))
-            return _is_bibliography(tail)
+            tail = section_heading(
+                window.text,
+                len(window.text),
+                chinese_numbering=self._extended_assertions,
+            )
+            return _is_bibliography(tail, extended=self._extended_assertions)
         first_span = candidates[0].span or (0, 0)
-        if _is_bibliography(section_heading(window.text, first_span[0])):
+        if _is_bibliography(
+            section_heading(
+                window.text,
+                first_span[0],
+                chinese_numbering=self._extended_assertions,
+            ),
+            extended=self._extended_assertions,
+        ):
             return True
         if not self.llm_only_fields:
             return True
@@ -356,8 +519,31 @@ class RuleExtractor:
         return covered / len(clinical) >= self._density_threshold
 
 
-def _is_bibliography(heading: str | None) -> bool:
-    return heading is not None and heading.lower().rstrip(":").strip() in BIBLIOGRAPHY_HEADINGS
+def _criterion_local_negation(text: str, span: tuple[int, int]) -> bool:
+    """Negation directly attached to one ACMG code, not another clause in its sentence."""
+    if is_postposed_negation(text, span):
+        return True
+    left = text[max(0, span[0] - 40) : span[0]]
+    return bool(
+        re.search(
+            r"(?:not|never)\s+(?:met|meet|satisfied|fulfilled|applied)\s*$|"
+            r"\b(?:no|without)\s*$|"
+            r"不满足\s*$|不符合\s*$|未达到\s*$|未采用\s*$|"
+            r"未发现\s*$|未检出\s*$|没有\s*$|无\s*$",
+            left,
+            re.IGNORECASE,
+        )
+    )
+
+
+def _is_bibliography(heading: str | None, *, extended: bool = False) -> bool:
+    if heading is None:
+        return False
+    lowered = heading.lower().rstrip(":").strip()
+    if extended and lowered.startswith("参考文献"):
+        return True
+    headings = V2_BIBLIOGRAPHY_HEADINGS if extended else BIBLIOGRAPHY_HEADINGS
+    return lowered in headings
 
 
 __all__ = [

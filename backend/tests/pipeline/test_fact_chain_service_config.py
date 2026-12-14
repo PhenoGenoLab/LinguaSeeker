@@ -51,9 +51,7 @@ class _Provider:
                     ]
                 }
             )
-        return json.dumps(
-            {"translations": [{"fact_id": item["fact_id"], "english_text": "EN"} for item in data["items"]]}
-        )
+        return json.dumps({"translations": [{"fact_id": item["fact_id"], "english_text": "EN"} for item in data["items"]]})
 
 
 def make_service(cfg: SimpleNamespace | None = None, provider: _Provider | None = None) -> SourceFactChainService:
@@ -64,13 +62,20 @@ def make_document() -> SourceDocument:
     return SourceDocument(document_id="doc-1", text=TEXT, language="pt", source_hash=sha256_text(TEXT))
 
 
-def test_registry_defaults_to_v1_with_the_original_fields() -> None:
+def test_registry_defaults_to_v2_with_the_extended_fields() -> None:
     service = make_service()
 
-    assert service.field_registry_version == "v1"
+    assert service.field_registry_version == "v2"
+    assert service.config.field_registry_version == "v2"
+    assert service.config.allowed_field_ids == ALLOWED_FIELD_IDS_V2
+    assert service.config.rule_short_circuit is False
+
+
+def test_v1_explicit_rollback_keeps_the_original_fields() -> None:
+    service = make_service(make_cfg(fact_chain_field_registry="v1"))
+
     assert service.config.field_registry_version == "v1"
     assert service.config.allowed_field_ids == ALLOWED_FIELD_IDS
-    assert service.config.rule_short_circuit is False
 
 
 def test_v2_registry_admits_the_extended_fields() -> None:
@@ -91,7 +96,8 @@ def test_v2_run_emits_extended_fields_end_to_end() -> None:
 
 
 def test_v1_run_keeps_the_legacy_field_names() -> None:
-    run = make_service().run(make_document())
+    service = make_service(make_cfg(fact_chain_field_registry="v1"))
+    run = service.run(make_document())
 
     fields = {fact.field_id for fact in run.facts}
     assert "B.age_of_onset" in fields
@@ -106,7 +112,7 @@ def test_short_circuit_setting_reaches_the_rule_extractor() -> None:
 
 
 def test_registry_change_invalidates_a_persisted_run() -> None:
-    service_v1 = make_service()
+    service_v1 = make_service(make_cfg(fact_chain_field_registry="v1"))
     run = service_v1.run(make_document())
 
     service_v2 = make_service(make_cfg(fact_chain_field_registry="v2"))
@@ -131,7 +137,7 @@ def test_persisted_runs_without_the_new_config_fields_are_still_reusable() -> No
         config=legacy_config,
         prompt_versions=None,
     )
-    service = make_service()
+    service = make_service(make_cfg(fact_chain_field_registry="v1"))
 
     blocker = service.reuse_blocker(run, source_hash=sha256_text(TEXT))
 
@@ -156,7 +162,15 @@ def test_runner_honours_the_configured_registry() -> None:
 
 
 @pytest.mark.parametrize("registry", ["v1", "v2"])
-def test_prompt_versions_are_registry_independent(registry: str) -> None:
+def test_prompt_versions_are_available_for_each_registry(registry: str) -> None:
     service = make_service(make_cfg(fact_chain_field_registry=registry))
 
     assert isinstance(service.prompt_versions, PromptVersions)
+
+
+def test_prompt_versions_change_with_the_registry() -> None:
+    v1 = make_service(make_cfg(fact_chain_field_registry="v1")).prompt_versions
+    v2 = make_service(make_cfg(fact_chain_field_registry="v2")).prompt_versions
+
+    assert v1.extract != v2.extract
+    assert v1.presentation != v2.presentation

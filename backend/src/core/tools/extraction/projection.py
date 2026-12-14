@@ -24,14 +24,19 @@ from src.core.tools.extraction.contracts import (
 )
 from src.core.shared.identity import canonicalize_gene, canonicalize_variant
 from src.core.tools.extraction.core.grouping import make_group_id, normalize_group_token
-from src.core.tools.extraction.domain.catalog import get_field_spec
+from src.core.tools.extraction.domain.catalog import (
+    get_field_spec,
+    resolve_catalog_field_id,
+)
 
 from src.core.shared.tools.fact_chain.contracts import (
     EVIDENCE_LABELS,
     ChainRun,
     EnglishStatus,
     EnglishView,
+    Polarity,
     SourceFact,
+    SubjectScope,
     VerificationLabel,
 )
 
@@ -62,6 +67,29 @@ def english_text(view: EnglishView | None) -> str | None:
         return None
     text = (view.english_text or "").strip()
     return text or None
+
+
+def _usable_v2_identity(fact: SourceFact) -> bool:
+    """Exclude negated, uncertain and cited-family/background identity mentions."""
+    return fact.polarity is Polarity.POSITIVE and fact.subject.scope not in {
+        SubjectScope.COHORT,
+        SubjectScope.EXTERNAL_CASE,
+        SubjectScope.GENERAL_BACKGROUND,
+    }
+
+
+def _v2_context_warnings(fact: SourceFact) -> list[str]:
+    """Explain why a supported source fact is not positive current-case evidence."""
+    warnings: list[str] = []
+    if fact.polarity is not Polarity.POSITIVE:
+        warnings.append(f"polarity={fact.polarity.value}")
+    if fact.subject.scope in {
+        SubjectScope.COHORT,
+        SubjectScope.EXTERNAL_CASE,
+        SubjectScope.GENERAL_BACKGROUND,
+    }:
+        warnings.append(f"subject_scope={fact.subject.scope.value}")
+    return warnings
 
 
 def _ordered(facts: list[SourceFact]) -> list[SourceFact]:
@@ -107,6 +135,7 @@ def _group_plan(
     *,
     fallback_gene: str,
     fallback_variant: str,
+    identity_facts: list[SourceFact] | None = None,
 ) -> tuple[list[str], dict[str, tuple[str, str]], dict[str, str]]:
     """Build per-fact gene/variant groups instead of one global gene × all variants.
 
@@ -115,7 +144,8 @@ def _group_plan(
     they follow in the document, so a second gene can never inherit the first
     gene's variants.
     """
-    gene_facts = _ordered([fact for fact in facts if fact.field_id == _GENE_FIELD])
+    identity_source = facts if identity_facts is None else identity_facts
+    gene_facts = _ordered([fact for fact in identity_source if fact.field_id == _GENE_FIELD])
     genes = _unique_values([_normalize_gene_label(fact.raw_value) for fact in gene_facts])
     if not genes and fallback_gene.strip():
         genes = [_normalize_gene_label(fallback_gene)]
@@ -124,10 +154,11 @@ def _group_plan(
 
     variants_by_gene: dict[str, list[str]] = {gene: [] for gene in genes}
     fact_gene: dict[str, str] = {}
+    identity_ids = {fact.fact_id for fact in identity_source}
     for fact in _ordered(facts):
         gene = _context_gene(fact, gene_facts, genes)
         fact_gene[fact.fact_id] = gene
-        if fact.field_id in _VARIANT_FIELDS:
+        if fact.field_id in _VARIANT_FIELDS and fact.fact_id in identity_ids:
             variants_by_gene.setdefault(gene, []).append(canonicalize_variant(fact.raw_value))
     variants_by_gene = {
         gene: _unique_values([canonicalize_variant(value) for value in values])
@@ -180,14 +211,24 @@ def _item(
     target_gene: str,
     target_disease: str,
     target_variant: str,
+    registry_version: str = "v1",
 ) -> EvidenceItem:
+    catalog_field_id = resolve_catalog_field_id(fact.field_id, registry_version)
     try:
-        spec = get_field_spec(fact.field_id)
+        spec = get_field_spec(catalog_field_id)
         category, field_name = spec.category_id, spec.field_name
     except KeyError:
-        category, field_name = fact.field_id.split(".", 1)[0], fact.field_id
+        # Never infer a category from the raw prefix. The unresolved status and
+        # note survive normalization so registry/catalog drift is visible.
+        catalog_field_id = fact.field_id
+        category = "unresolved"
+        field_name = "Unresolved Phase 4 catalog field"
+        status = EvidenceStatus.UNRESOLVED
+        note = f"{note}; unresolved_field:{fact.field_id}"
+    if catalog_field_id != fact.field_id:
+        note = f"{note}; source_field_id={fact.field_id}"
     return EvidenceItem(
-        field_id=fact.field_id,
+        field_id=catalog_field_id,
         category=category,
         field_name=field_name,
         status=status,
@@ -262,6 +303,7 @@ def project_dual_result(
 ) -> DualEvidenceExtractionResult:
     """Build the Phase 4 input, keeping original and fact-English tracks separate."""
     ranges = page_ranges or []
+    registry_version = run.config.field_registry_version
     supported = supported_facts(run)
     if not supported:
         empty = _result(
@@ -279,10 +321,16 @@ def project_dual_result(
             translated_result=translated_empty,
         )
 
+    identity_facts = (
+        [fact for fact in supported if _usable_v2_identity(fact)]
+        if registry_version == "v2"
+        else None
+    )
     group_ids, groups, fact_group = _group_plan(
         supported,
         fallback_gene=target_gene,
         fallback_variant=target_variant,
+        identity_facts=identity_facts,
     )
     target_token = normalize_group_token(target_gene).upper() if target_gene.strip() else ""
     relevant_group_ids = [
@@ -295,7 +343,17 @@ def project_dual_result(
     chains: list[EvidenceChain] = []
     for group_id in relevant_group_ids:
         gene, variant = groups[group_id]
-        field_ids = [fact.field_id for fact in supported if fact_group[fact.fact_id] == group_id]
+        group_facts = [fact for fact in supported if fact_group[fact.fact_id] == group_id]
+        if registry_version == "v2":
+            field_ids = list(
+                dict.fromkeys(
+                    resolve_catalog_field_id(fact.field_id, registry_version)
+                    for fact in group_facts
+                )
+            )
+        else:
+            # Keep the historical list ordering and duplicate behavior for v1.
+            field_ids = [fact.field_id for fact in group_facts]
         chains.append(
             EvidenceChain(
                 chain_id=group_id,
@@ -317,12 +375,19 @@ def project_dual_result(
         # Off-target documents keep their facts for audit but must not enter
         # Phase 4 candidate generation, matching the legacy target guard.
         off_target = bool(target_token) and group_id not in relevant_group_set
-        status = EvidenceStatus.CONTEXT_CONTAMINATION if off_target else EvidenceStatus.FOUND
+        context_warnings = _v2_context_warnings(fact) if registry_version == "v2" else []
+        status = (
+            EvidenceStatus.CONTEXT_CONTAMINATION
+            if off_target or context_warnings
+            else EvidenceStatus.FOUND
+        )
         note = f"verification={label}"
         if verification is not None and verification.reason:
             note += f"; {verification.reason}"
         if off_target:
             note += f"; target_guard:off_target_gene={gene or 'unknown'}"
+        if context_warnings:
+            note += "; " + "; ".join(context_warnings)
         original_items.append(
             _item(
                 fact,
@@ -336,6 +401,7 @@ def project_dual_result(
                 target_gene=gene,
                 target_disease=target_disease,
                 target_variant=variant,
+                registry_version=registry_version,
             )
         )
         view = next(

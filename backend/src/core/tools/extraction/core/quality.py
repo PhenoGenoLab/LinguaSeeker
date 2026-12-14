@@ -203,6 +203,17 @@ class QualityValidator:
                     )
                 )
                 review_notes.append(("workflow", reason))
+            elif item.status == EvidenceStatus.UNRESOLVED:
+                reason = f"{item.field_id} has no Phase 4 catalog mapping: {item.notes}"
+                issues.append(
+                    QualityIssue(
+                        issue_type="unresolved_field",
+                        field_id=item.field_id,
+                        description=reason,
+                        severity="error",
+                    )
+                )
+                review_notes.append(("workflow", reason))
         missing_required = self._ungrounded_required(items)
         for field_id in missing_required:
             issues.append(
@@ -303,6 +314,7 @@ class QualityValidator:
             EvidenceStatus.OCR_GAP,
             EvidenceStatus.TABLE_UNGROUNDED,
             EvidenceStatus.CONTEXT_CONTAMINATION,
+            EvidenceStatus.UNRESOLVED,
         }
         if any(item.status in degraded_statuses for item in full_chain_items):
             scorable = False
