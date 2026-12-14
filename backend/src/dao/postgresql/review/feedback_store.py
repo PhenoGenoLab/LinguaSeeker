@@ -18,6 +18,7 @@ from src.core.tools.review.contracts import (
 from src.core.tools.review.delta_audit_service import DeltaAuditService
 from src.dao.postgresql.models import CanonicalEvidenceItem
 from src.dao.postgresql.review.audit_store import record_audit_event
+from src.dao.redis.variant_search_cache import VariantSearchCache
 from src.ports.review import BulkPatchResult, PatchResult
 from src.utils.exceptions import RecordNotFoundError
 
@@ -140,8 +141,11 @@ class FeedbackService:
 class PostgresFeedbackStore:
     """Own the transaction for one evidence patch."""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, session_factory: async_sessionmaker[AsyncSession], *, variant_cache: VariantSearchCache | None = None
+    ) -> None:
         self._session_factory = session_factory
+        self._variant_cache = variant_cache
 
     async def patch_evidence(
         self,
@@ -162,7 +166,9 @@ class PostgresFeedbackStore:
             except NoResultFound as exc:
                 raise RecordNotFoundError(f"Evidence {canonical_evidence_id} not found") from exc
             await session.commit()
-            return result
+        if self._variant_cache is not None:
+            await self._variant_cache.invalidate(owner_user_id)
+        return result
 
     async def patch_evidence_bulk(
         self,
@@ -209,4 +215,6 @@ class PostgresFeedbackStore:
                         UUID(str(owner_user_id)) if owner_user_id else None,
                     )
             await session.commit()
+        if updated and self._variant_cache is not None:
+            await self._variant_cache.invalidate(owner_user_id)
         return BulkPatchResult(updated=updated, failed=failed)

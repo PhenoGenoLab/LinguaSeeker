@@ -20,7 +20,8 @@
 redis/
 ├── __init__.py       # 懒加载导出（CacheRepository、CACHE_PREFIX、build_redis_client）
 ├── connection.py     # 异步 Redis 客户端构建器
-└── cache_repo.py     # CacheRepository：JSON 缓存 + 事务性失效
+├── cache_repo.py     # 通用 JSON 缓存 + 事务性失效
+└── variant_search_cache.py  # 变异索引响应缓存
 ```
 
 ## 核心组件
@@ -47,6 +48,12 @@ Redis 缓存仓储，提供类型安全的读写操作：
 - `get(prefix, key)` — 获取缓存值（JSON 反序列化）
 - `delete(prefix, *keys)` — 删除一个或多个缓存键
 - `invalidate(prefixes)` — 事务性批量失效：通过 pipeline 原子删除指定前缀的所有匹配键
+
+### 变异索引响应缓存（`variant_search_cache.py`）
+
+`GET /api/v1/evidence/variants` 先按环境、账号和完整查询参数读取 Redis；未命中再读 PostgreSQL 物化索引。只有账号的物化索引不存在或没有行时，才查询原始证据；已预热索引的零匹配结果也会缓存。请求不会同步重建索引。
+
+证据复核和标准化在数据库提交后切换账号的缓存版本。并发读请求只能回填其读取时的版本；响应缓存 60 秒自动过期。Redis 不可用时，查询直接走数据库。
 
 ## 数据流
 

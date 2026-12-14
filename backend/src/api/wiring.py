@@ -26,6 +26,7 @@ from src.dao.postgresql.run_state_store import PostgresRunStateStore
 from src.dao.postgresql.standardization.runner import PostgresStandardizationRunner
 from src.dao.postgresql.users import PostgresUserStore
 from src.dao.redis.connection import build_redis_client
+from src.dao.redis.variant_search_cache import VariantSearchCache
 
 if TYPE_CHECKING:
     from src.runs import AgentJobStore, RunJobQueue, SingleJobDispatcher
@@ -135,9 +136,7 @@ async def warm_variant_index() -> int:
     session_factory = get_session_factory()
     backfilled = 0
     async with session_factory() as session:
-        owners = (
-            await session.execute(select(distinct(CanonicalEvidenceItem.owner_user_id)))
-        ).scalars().all()
+        owners = (await session.execute(select(distinct(CanonicalEvidenceItem.owner_user_id)))).scalars().all()
         for owner_id in owners:
             repo = VariantIndexRepository(session, SearchService(session))
             if not await repo.has_evidence(owner_id):
@@ -160,14 +159,19 @@ def make_user_store() -> PostgresUserStore:
     return PostgresUserStore(get_session_factory())
 
 
+def _variant_search_cache() -> VariantSearchCache | None:
+    client = get_redis_client()
+    return VariantSearchCache(client, get_config().environment) if client is not None else None
+
+
 def make_evidence_store() -> PostgresEvidenceStore:
     """Build a read-only evidence query store."""
-    return PostgresEvidenceStore(get_session_factory())
+    return PostgresEvidenceStore(get_session_factory(), variant_cache=_variant_search_cache())
 
 
 def make_feedback_store() -> PostgresFeedbackStore:
     """Build a feedback store that owns the patch transaction."""
-    return PostgresFeedbackStore(get_session_factory())
+    return PostgresFeedbackStore(get_session_factory(), variant_cache=_variant_search_cache())
 
 
 def make_audit_store() -> PostgresAuditStore:
@@ -200,6 +204,7 @@ def make_standardization_runner() -> PostgresStandardizationRunner:
     return PostgresStandardizationRunner(
         cfg=get_config(),
         session_factory=get_session_factory(),
+        variant_cache=_variant_search_cache(),
     )
 
 
@@ -418,10 +423,7 @@ def wire_dependencies() -> None:
         _session_factory = cast("async_sessionmaker[AsyncSession]", _UnavailableSessionFactory())
         persistence = InMemoryRunStateStore()
         processing_cache = InMemoryProcessingCache()
-        logger.warning(
-            "Persistence backend=memory: run state/cache are process-local; "
-            "DB-backed features return 503"
-        )
+        logger.warning("Persistence backend=memory: run state/cache are process-local; DB-backed features return 503")
     else:
         if _engine is None:
             _engine = build_async_engine(cfg)
@@ -439,9 +441,7 @@ def wire_dependencies() -> None:
     session_factory = get_session_factory()
 
     # ── Knowledge-graph repository (PostgreSQL-backed) ───────────────
-    _graph_repository = (
-        None if backend == "memory" else PostgresGraphRepository(session_factory)
-    )
+    _graph_repository = None if backend == "memory" else PostgresGraphRepository(session_factory)
 
     # ── Document processing cache is built with the persistence backend above.
 
@@ -473,6 +473,7 @@ def wire_dependencies() -> None:
         cfg=cfg,
         session_factory=session_factory,
         graph_rag_service=graph_rag_service,
+        variant_cache=_variant_search_cache(),
     )
 
     standardization_skill = StandardizationSkill(cfg=cfg, runner=standardization_service)
@@ -516,7 +517,9 @@ def wire_dependencies() -> None:
 
     # ── Phase 5 factory (interactive review layer) ──
 
-    review_factory = ReviewServiceFactory(stores=PostgresReviewStoreFactory(session_factory))
+    review_factory = ReviewServiceFactory(
+        stores=PostgresReviewStoreFactory(session_factory, variant_cache=_variant_search_cache())
+    )
 
     # ── Job queue + dispatcher ──
 

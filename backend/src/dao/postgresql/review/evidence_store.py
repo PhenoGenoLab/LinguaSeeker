@@ -22,15 +22,19 @@ from src.dao.postgresql.models import (
     RunEvidenceItem,
 )
 from src.dao.postgresql.review.search_service import SearchService
+from src.dao.redis.variant_search_cache import VariantSearchCache
 from src.utils.exceptions import RecordNotFoundError
 from sqlalchemy.exc import NoResultFound
 
 
 class PostgresEvidenceStore:
-    """One session per query; read-only, so no commit is needed."""
+    """Open one read-only session per PostgreSQL query; Redis hits need none."""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    def __init__(
+        self, session_factory: async_sessionmaker[AsyncSession], *, variant_cache: VariantSearchCache | None = None
+    ) -> None:
         self._session_factory = session_factory
+        self._variant_cache = variant_cache
 
     async def list_standardized_entities(
         self,
@@ -151,8 +155,27 @@ class PostgresEvidenceStore:
         page_size: int = 24,
         owner_user_id: UUID | None = None,
     ) -> VariantSearchResponse:
+        cache = self._variant_cache
+        key = None
+        if cache is not None:
+            params = (
+                gene,
+                variant,
+                disease,
+                classification,
+                review_status,
+                source_language,
+                unmapped_only,
+                sort_by,
+                sort_order,
+                page,
+                page_size,
+            )
+            key, cached = await cache.read(owner_user_id, params)
+            if cached is not None:
+                return cached
         async with self._session_factory() as session:
-            return await SearchService(session).search_variants(
+            response = await SearchService(session).search_variants(
                 gene=gene,
                 variant=variant,
                 disease=disease,
@@ -166,3 +189,6 @@ class PostgresEvidenceStore:
                 page_size=page_size,
                 owner_user_id=owner_user_id,
             )
+        if cache is not None and key is not None:
+            await cache.write(key, response)
+        return response

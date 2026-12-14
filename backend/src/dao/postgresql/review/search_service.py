@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy.exc import NoResultFound
+from sqlalchemy.exc import NoResultFound, OperationalError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.utils.text.content import parse_gene_from_group_id, parse_variant_from_group_id
@@ -204,14 +204,7 @@ class SearchService:
         page_size: int = 24,
         owner_user_id: UUID | None = None,
     ) -> "VariantSearchResponse":
-        """Return a page of variant-centric rows with aggregate stats.
-
-        The variant index groups evidence rows by ``gene:variant[:disease]``
-        slug. Aggregation, filtering, sorting, and pagination all happen
-        server-side so the browser only receives the current page. The full
-        evidence-group corpus is fetched internally (no per-request cap) via
-        ``search_evidence`` and handed to the pure aggregation module.
-        """
+        """Filter and page materialized variants, or aggregate source evidence on a cold index."""
         if gene:
             gene = canonicalize_gene(gene) or None
         if variant:
@@ -223,17 +216,17 @@ class SearchService:
         variant_index = VariantIndexRepository(self._session, self)
         try:
             entries = await variant_index.load_entries(owner_id)
-            if not entries and await variant_index.has_evidence(owner_id):
-                # First read after the migration (or a fresh database):
-                # materialize once, then every run/review refreshes per source.
-                await variant_index.refresh_all(owner_id)
-                await self._session.commit()
-                entries = await variant_index.load_entries(owner_id)
-        except Exception as exc:
-            if "variant_index_entries" not in str(exc).lower():
+        except (OperationalError, ProgrammingError) as exc:
+            driver_error = exc.orig
+            missing_table = getattr(driver_error, "sqlstate", None) == "42P01" or (
+                "no such table: variant_index_entries" in str(driver_error).lower()
+            )
+            if not missing_table:
                 raise
-            # SQLite/legacy deployments without the read-model table keep the
-            # previous on-demand aggregation behaviour.
+            # PostgreSQL aborts the transaction after a missing-table error.
+            await self._session.rollback()
+            entries = []
+        if not entries:
             all_groups = await self.search_evidence(
                 page=1,
                 page_size=_VARIANT_AGGREGATE_MAX_ROWS,
@@ -243,7 +236,7 @@ class SearchService:
                 raise VariantAggregationLimitError(
                     f"Variant aggregation requires SQL pushdown: {all_groups.total} groups "
                     f"exceed the {_VARIANT_AGGREGATE_MAX_ROWS}-row in-memory cap"
-                ) from exc
+                )
             entries = aggregate_variants(all_groups.items)
         filters = _VariantIndexFilters(
             gene=gene,

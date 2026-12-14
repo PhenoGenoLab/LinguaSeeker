@@ -33,6 +33,7 @@ from src.dao.postgresql.standardization.cross_lingual_disease import CrossLingua
 from src.dao.postgresql.standardization.repositories import StandardizationRepository
 from src.dao.postgresql.standardization.repositories.cache import CachedMapping, TerminologyCacheRepository
 from src.dao.postgresql.standardization.similarity_repositories import PgvectorTerminologyRepository
+from src.dao.redis.variant_search_cache import VariantSearchCache
 
 if TYPE_CHECKING:
     from src.core.config import Settings
@@ -50,10 +51,12 @@ class PostgresStandardizationRunner:
         cfg: "Settings",
         session_factory: async_sessionmaker[AsyncSession],
         graph_rag_service: Any = None,
+        variant_cache: VariantSearchCache | None = None,
     ) -> None:
         self._cfg = cfg
         self._session_factory = session_factory
         self._graph_rag_service = graph_rag_service
+        self._variant_cache = variant_cache
         self._ontology_indexes: dict[EntityType, OntologyIndex] | None = None
 
     async def run_dual_result(
@@ -75,6 +78,8 @@ class PostgresStandardizationRunner:
                 owner_user_id=owner_id,
             )
             await session.commit()
+        if self._variant_cache is not None:
+            await self._variant_cache.invalidate(owner_id)
         return std_result
 
     async def _cache_mappings(self, session: AsyncSession, matches, source_document_id: str) -> None:
