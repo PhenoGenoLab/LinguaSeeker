@@ -10,6 +10,7 @@ and model access goes through the ``Provider`` protocol.
 from __future__ import annotations
 
 import json
+from functools import partial
 from typing import Any
 
 from loguru import logger
@@ -116,7 +117,7 @@ class ChainRunner(TranslationStage):
             CallStep(
                 stage.value,
                 f"Run {stage.value} on every source window.",
-                lambda stage=stage, action=action: self._run_stage(document, windows, run, stage, action),
+                partial(self._run_stage, document, windows, run, stage, action),
             )
             for stage, action in (
                 (StageName.EXTRACT, self._extract),
