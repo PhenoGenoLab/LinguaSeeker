@@ -1,5 +1,7 @@
 """Tests for Phase 4 LLM providers."""
 
+import json
+
 import pytest
 from src.pipeline.skills.review.providers import (
     ReasoningLLMProvider,
@@ -78,7 +80,10 @@ async def test_supervisor_uses_injected_provider():
     )
     service = Supervisor(chat=chat, chat_provider=mock_provider)
 
-    with patch.object(chat, "build_evidence_context", new_callable=AsyncMock, return_value="ctx"):
+    with (
+        patch.object(chat, "build_evidence_context", new_callable=AsyncMock, return_value="ctx"),
+        patch.object(chat, "recent_history", new_callable=AsyncMock, return_value=[]),
+    ):
         await service.generate_reply(
             session_id=MagicMock(),
             user_message="What is BRCA1?",
@@ -86,3 +91,92 @@ async def test_supervisor_uses_injected_provider():
         )
 
     mock_provider.generate.assert_awaited_once()
+
+
+class TestChatCompletionsUrl:
+    """The chat path must not double an existing /v1 suffix in the base URL."""
+
+    @pytest.mark.parametrize(
+        "base_url, expected",
+        [
+            ("https://linxi.chat/v1", "https://linxi.chat/v1/chat/completions"),
+            ("https://linxi.chat/v1/", "https://linxi.chat/v1/chat/completions"),
+            ("https://api.siliconflow.cn", "https://api.siliconflow.cn/v1/chat/completions"),
+        ],
+    )
+    def test_chat_url(self, base_url: str, expected: str) -> None:
+        from src.pipeline.skills.review.providers import ChatLLMProvider
+
+        provider = object.__new__(ChatLLMProvider)
+        provider._base_url = base_url
+        assert provider._chat_url() == expected
+
+
+class TestPromptPrefix:
+    """Stable prompt content must come first so upstream caches can match it."""
+
+    def test_messages_put_stable_prefix_before_history_and_turn(self) -> None:
+        from src.pipeline.skills.review.providers import _build_messages
+
+        messages = _build_messages(
+            system_prompt="system",
+            user_message="current?",
+            context="EVIDENCE CARD",
+            history=[
+                {"role": "user", "content": "first?"},
+                {"role": "assistant", "content": "first answer"},
+            ],
+        )
+
+        assert messages == [
+            {"role": "system", "content": "system\n\nEVIDENCE CARD"},
+            {"role": "user", "content": "first?"},
+            {"role": "assistant", "content": "first answer"},
+            {"role": "user", "content": "current?"},
+        ]
+
+    def test_messages_without_context_or_history(self) -> None:
+        from src.pipeline.skills.review.providers import _build_messages
+
+        assert _build_messages(system_prompt="system", user_message="hi") == [
+            {"role": "system", "content": "system"},
+            {"role": "user", "content": "hi"},
+        ]
+
+
+class TestUsageTotals:
+    """Cache counters come from two different upstream fields."""
+
+    @pytest.mark.parametrize(
+        "usage, expected",
+        [
+            ({"prompt_tokens": 10, "completion_tokens": 2, "prompt_tokens_details": {"cached_tokens": 8}}, (10, 2, 8)),
+            ({"prompt_tokens": 10, "completion_tokens": 2, "prompt_cache_hit_tokens": 7}, (10, 2, 7)),
+            ({"prompt_tokens": 5}, (5, 0, 0)),
+            (None, (0, 0, 0)),
+        ],
+    )
+    def test_usage_totals(self, usage, expected: tuple[int, int, int]) -> None:
+        from src.pipeline.skills.review.providers import _usage_totals
+
+        assert _usage_totals(usage) == expected
+
+
+@pytest.mark.asyncio
+async def test_parse_sse_stream_captures_usage_chunk() -> None:
+    """A trailing usage-only chunk fills the sink and yields no text."""
+    from src.pipeline.skills.review.providers import _parse_sse_stream
+
+    class FakeResponse:
+        async def aiter_lines(self):
+            yield "data: " + json.dumps({"choices": [{"delta": {"content": "hi"}}]})
+            yield "data: " + json.dumps(
+                {"choices": [], "usage": {"prompt_tokens": 12, "prompt_tokens_details": {"cached_tokens": 6}}}
+            )
+            yield "data: [DONE]"
+
+    usage_sink: dict = {}
+    chunks = [chunk async for chunk in _parse_sse_stream(FakeResponse(), usage_sink)]
+
+    assert chunks == ["hi"]
+    assert usage_sink["prompt_tokens"] == 12

@@ -36,6 +36,42 @@ _ENVELOPE_INSTRUCTION = (
 # ── Shared infrastructure ────────────────────────────────────────────────
 
 
+def _build_messages(
+    *,
+    system_prompt: str,
+    user_message: str,
+    context: str = "",
+    history: list[dict[str, str]] | None = None,
+) -> list[dict[str, str]]:
+    """Build the message list with the stable prefix first.
+
+    Provider prompt caches match a byte-identical prefix, so the order is
+    ``system (+ evidence context)`` → past turns → current turn. Anything that
+    changes per turn belongs after the stable block.
+    """
+    full_system = f"{system_prompt}\n\n{context}" if context else system_prompt
+    messages: list[dict[str, str]] = [{"role": "system", "content": full_system}]
+    if history:
+        messages.extend(history)
+    messages.append({"role": "user", "content": user_message})
+    return messages
+
+
+def _usage_totals(usage: object) -> tuple[int, int, int]:
+    """Return ``(prompt_tokens, completion_tokens, cached_tokens)`` from a usage block."""
+    if not isinstance(usage, dict):
+        return 0, 0, 0
+    details = usage.get("prompt_tokens_details")
+    cached = details.get("cached_tokens") if isinstance(details, dict) else None
+    if cached is None:
+        cached = usage.get("prompt_cache_hit_tokens")
+    return (
+        int(usage.get("prompt_tokens") or 0),
+        int(usage.get("completion_tokens") or 0),
+        int(cached or 0),
+    )
+
+
 class _BaseLLMProvider:
     """Shared HTTP client management for LLM providers."""
 
@@ -68,29 +104,48 @@ class _BaseLLMProvider:
             "Content-Type": "application/json",
         }
 
+    def _chat_url(self) -> str:
+        """Join the chat-completions path without doubling an existing /v1 suffix."""
+        base = self._base_url.rstrip("/")
+        return f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
+
+    def _log_usage(self, usage: object) -> None:
+        """Log prompt/completion/cached token counts for one completion."""
+        prompt_tokens, completion_tokens, cached_tokens = _usage_totals(usage)
+        logger.info(
+            "chat llm usage: model={}, prompt_tokens={}, completion_tokens={}, cached_tokens={}",
+            self._model,
+            prompt_tokens,
+            completion_tokens,
+            cached_tokens,
+        )
+
     async def _post_chat(self, payload: dict[str, object]) -> dict:
         """Send a non-streaming chat completion request."""
         client = self._get_client()
         response = await client.post(
-            f"{self._base_url}/v1/chat/completions",
+            self._chat_url(),
             headers=self._chat_headers(),
             json=payload,
         )
         response.raise_for_status()
-        return response.json()
+        data = response.json()
+        if isinstance(data, dict):
+            self._log_usage(data.get("usage"))
+        return data
 
     def _stream_chat(self, payload: dict[str, object]):
         """Return an async context manager for a streaming chat request."""
         client = self._get_client()
         return client.stream(
             "POST",
-            f"{self._base_url}/v1/chat/completions",
+            self._chat_url(),
             headers=self._chat_headers(),
             json=payload,
         )
 
 
-async def _parse_sse_stream(response) -> AsyncIterator[str]:
+async def _parse_sse_stream(response, usage_sink: dict | None = None) -> AsyncIterator[str]:
     """Yield content chunks from an SSE chat completion response."""
     async for line in response.aiter_lines():
         if line.startswith("data: "):
@@ -99,12 +154,17 @@ async def _parse_sse_stream(response) -> AsyncIterator[str]:
                 break
             try:
                 data = json.loads(data_str)
-                delta = data["choices"][0].get("delta", {})
-                content = delta.get("content", "")
-                if content:
-                    yield content
-            except (json.JSONDecodeError, KeyError, IndexError):
+            except json.JSONDecodeError:
                 continue
+            if usage_sink is not None and isinstance(data.get("usage"), dict):
+                usage_sink.update(data["usage"])
+            try:
+                delta = data["choices"][0].get("delta", {})
+            except (KeyError, IndexError):
+                continue
+            content = delta.get("content", "")
+            if content:
+                yield content
 
 
 # ── Provider implementations ─────────────────────────────────────────────
@@ -137,29 +197,48 @@ class ReasoningLLMProvider(_BaseLLMProvider):
         payload["max_tokens"] = self._max_tokens
         if stream:
             payload["stream"] = True
+            payload["stream_options"] = {"include_usage": True}
         return payload
 
-    async def generate(self, *, system_prompt: str, user_message: str, context: str = "") -> str:
+    async def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        context: str = "",
+        history: list[dict[str, str]] | None = None,
+    ) -> str:
         self._ensure_configured("Reasoning LLM")
-        full_system = f"{system_prompt}\n\n{context}" if context else system_prompt
-        messages = [
-            {"role": "system", "content": full_system},
-            {"role": "user", "content": user_message},
-        ]
+        messages = _build_messages(
+            system_prompt=system_prompt,
+            user_message=user_message,
+            context=context,
+            history=history,
+        )
         data = await self._post_chat(self._build_payload(messages=messages))
         return data["choices"][0]["message"]["content"]
 
-    async def stream(self, *, system_prompt: str, user_message: str, context: str = "") -> AsyncIterator[str]:
+    async def stream(
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        context: str = "",
+        history: list[dict[str, str]] | None = None,
+    ) -> AsyncIterator[str]:
         self._ensure_configured("Reasoning LLM")
-        full_system = f"{system_prompt}\n\n{context}" if context else system_prompt
-        messages = [
-            {"role": "system", "content": full_system},
-            {"role": "user", "content": user_message},
-        ]
+        messages = _build_messages(
+            system_prompt=system_prompt,
+            user_message=user_message,
+            context=context,
+            history=history,
+        )
+        usage_sink: dict = {}
         async with self._stream_chat(self._build_payload(messages=messages, stream=True)) as response:
             response.raise_for_status()
-            async for chunk in _parse_sse_stream(response):
+            async for chunk in _parse_sse_stream(response, usage_sink):
                 yield chunk
+        self._log_usage(usage_sink)
 
 
 class ChatLLMProvider(_BaseLLMProvider):
@@ -188,27 +267,46 @@ class ChatLLMProvider(_BaseLLMProvider):
             payload["temperature"] = self._temperature
         if stream:
             payload["stream"] = True
+            payload["stream_options"] = {"include_usage": True}
         return payload
 
-    async def stream(self, *, system_prompt: str, user_message: str, context: str = "") -> AsyncIterator[str]:
+    async def stream(
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        context: str = "",
+        history: list[dict[str, str]] | None = None,
+    ) -> AsyncIterator[str]:
         self._ensure_configured("Chat LLM")
-        full_system = f"{system_prompt}\n\n{context}" if context else system_prompt
-        messages = [
-            {"role": "system", "content": full_system},
-            {"role": "user", "content": user_message},
-        ]
+        messages = _build_messages(
+            system_prompt=system_prompt,
+            user_message=user_message,
+            context=context,
+            history=history,
+        )
+        usage_sink: dict = {}
         async with self._stream_chat(self._build_payload(messages=messages, stream=True)) as response:
             response.raise_for_status()
-            async for chunk in _parse_sse_stream(response):
+            async for chunk in _parse_sse_stream(response, usage_sink):
                 yield chunk
+        self._log_usage(usage_sink)
 
-    async def generate(self, *, system_prompt: str, user_message: str, context: str = "") -> str:
+    async def generate(
+        self,
+        *,
+        system_prompt: str,
+        user_message: str,
+        context: str = "",
+        history: list[dict[str, str]] | None = None,
+    ) -> str:
         self._ensure_configured("Chat LLM")
-        full_system = f"{system_prompt}\n\n{context}" if context else system_prompt
-        messages = [
-            {"role": "system", "content": full_system},
-            {"role": "user", "content": user_message},
-        ]
+        messages = _build_messages(
+            system_prompt=system_prompt,
+            user_message=user_message,
+            context=context,
+            history=history,
+        )
         data = await self._post_chat(self._build_payload(messages=messages))
         return data["choices"][0]["message"]["content"]
 
@@ -220,11 +318,11 @@ class ChatLLMProvider(_BaseLLMProvider):
         history: list[dict[str, str]] | None = None,
     ) -> tuple[str, ChatAction | None]:
         self._ensure_configured("Chat LLM")
-        full_system = f"{system_prompt}\n\n{_ENVELOPE_INSTRUCTION}"
-        messages: list[dict[str, str]] = [{"role": "system", "content": full_system}]
-        if history:
-            messages.extend(history)
-        messages.append({"role": "user", "content": user_message})
+        messages = _build_messages(
+            system_prompt=f"{system_prompt}\n\n{_ENVELOPE_INSTRUCTION}",
+            user_message=user_message,
+            history=history,
+        )
         data = await self._post_chat(self._build_payload(messages=messages))
         raw = data["choices"][0]["message"]["content"]
         return _parse_delimited(raw)
@@ -238,17 +336,18 @@ class ChatLLMProvider(_BaseLLMProvider):
     ) -> AsyncIterator[str | tuple[str, ChatAction | None]]:
         """Streaming variant of route_intent with delimiter-aware chunking."""
         self._ensure_configured("Chat LLM")
-        full_system = f"{system_prompt}\n\n{_ENVELOPE_INSTRUCTION}"
-        messages: list[dict[str, str]] = [{"role": "system", "content": full_system}]
-        if history:
-            messages.extend(history)
-        messages.append({"role": "user", "content": user_message})
+        messages = _build_messages(
+            system_prompt=f"{system_prompt}\n\n{_ENVELOPE_INSTRUCTION}",
+            user_message=user_message,
+            history=history,
+        )
 
         last_chunk_time = time.monotonic()
         all_text = ""
         yielded = 0
         delimiter_found = False
         delim_len = len(_ACTION_DELIMITER)
+        usage_sink: dict = {}
 
         async with self._stream_chat(self._build_payload(messages=messages, stream=True)) as response:
             response.raise_for_status()
@@ -259,6 +358,8 @@ class ChatLLMProvider(_BaseLLMProvider):
                         break
                     try:
                         data = json.loads(data_str)
+                        if isinstance(data.get("usage"), dict):
+                            usage_sink.update(data["usage"])
                         delta = data["choices"][0].get("delta", {})
                         content = delta.get("content", "")
                         if not content:
@@ -287,6 +388,7 @@ class ChatLLMProvider(_BaseLLMProvider):
             if time.monotonic() - last_chunk_time > 10:
                 yield _KEEPALIVE
 
+        self._log_usage(usage_sink)
         if delimiter_found:
             action_str = all_text.split(_ACTION_DELIMITER, 1)[1].strip()
             action = _try_parse_action(action_str)

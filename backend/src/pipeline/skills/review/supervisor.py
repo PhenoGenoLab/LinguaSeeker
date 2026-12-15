@@ -330,10 +330,15 @@ class Supervisor:
             )
 
         system_prompt = self._system_prompt(has_evidence_context=bool(context))
+        history = await self._load_router_history(
+            session_id=session_id,
+            exclude_latest_user_message=user_message,
+        )
         return await self._chat_provider.generate(
             system_prompt=system_prompt,
             user_message=user_message,
             context=context,
+            history=history,
         )
 
     async def stream_reply(
@@ -396,12 +401,17 @@ class Supervisor:
             return
 
         buffered: list[str] = []
+        history = await self._load_router_history(
+            session_id=session_id,
+            exclude_latest_user_message=user_message,
+        )
         try:
             async for event in self._stream_with_keepalive(
                 self._chat_provider.stream(
                     system_prompt=system_prompt,
                     user_message=user_message,
                     context=context,
+                    history=history,
                 ),
             ):
                 if event is _KEEPALIVE:

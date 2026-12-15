@@ -21,9 +21,15 @@ from src.dao.postgresql.models import (
     EvidenceEntityBinding,
     NormalizedEntity,
     RunEvidenceItem,
+    SourceDocument,
 )
 from src.ports.chat import HistoryMessage
 from src.utils.exceptions import NotFoundException
+
+# Budget for the source-document excerpt placed in the chat context. The block is
+# stable per evidence card, so keeping it large enough also makes it reusable as a
+# provider prompt-cache prefix; 6000 chars is roughly 1500-1800 tokens.
+_SOURCE_DOC_CHARS = 6000
 
 
 def _message_response(message: ChatMessage) -> ChatMessageResponse:
@@ -134,7 +140,26 @@ async def _evidence_context(
             snippet = run_item.source_span.get("text_snippet", "")[:300]
             if snippet:
                 parts.append(f"\n**Source Text**\n{snippet}")
+
+    document_text = await _source_document_excerpt(db, evidence.source_document_id)
+    if document_text:
+        parts.append(f"\n**Source Document**\n{document_text}")
     return "\n".join(parts)
+
+
+async def _source_document_excerpt(db: AsyncSession, source_document_id: UUID | None) -> str:
+    """Return a deterministic source-document excerpt for the stable chat prefix."""
+    if source_document_id is None:
+        return ""
+    document = await db.get(SourceDocument, source_document_id)
+    if document is None:
+        return ""
+    text = (document.original_text or document.translated_text or "").strip()
+    if not text:
+        return ""
+    if len(text) <= _SOURCE_DOC_CHARS:
+        return text
+    return f"{text[:_SOURCE_DOC_CHARS].rstrip()}\n…[document truncated]"
 
 
 async def _history(db: AsyncSession, session_id: UUID, limit: int) -> list[HistoryMessage]:

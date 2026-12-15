@@ -48,6 +48,41 @@ class TestChatAI:
 
         assert context == ""
 
+    async def test_build_evidence_context_includes_source_document(self, db_session: AsyncSession) -> None:
+        """The source document body grounds the reply and thickens the stable prefix."""
+        evidence_id = await self._create_evidence_with_bindings(db_session)
+        await self._set_document_text(db_session, evidence_id, "Full case report: 32-year-old male with Fabry disease.")
+        service = _make_supervisor(db_session)
+
+        context = await service.build_evidence_context(canonical_evidence_id=evidence_id)
+
+        assert "**Source Document**" in context
+        assert "Full case report: 32-year-old male with Fabry disease." in context
+
+    async def test_build_evidence_context_truncates_long_source_document(self, db_session: AsyncSession) -> None:
+        """A long document is cut to the context budget instead of flooding the prompt."""
+        from src.dao.postgresql.review.chat_store import _SOURCE_DOC_CHARS
+
+        evidence_id = await self._create_evidence_with_bindings(db_session)
+        await self._set_document_text(db_session, evidence_id, "A" * (_SOURCE_DOC_CHARS + 500))
+        service = _make_supervisor(db_session)
+
+        context = await service.build_evidence_context(canonical_evidence_id=evidence_id)
+
+        assert "[document truncated]" in context
+        assert context.count("A" * 200) >= _SOURCE_DOC_CHARS // 200
+
+    async def _set_document_text(self, session: AsyncSession, evidence_id: uuid.UUID, text: str) -> None:
+        """Attach source text to the document behind an evidence card."""
+        from src.dao.postgresql.models import CanonicalEvidenceItem, SourceDocument
+
+        evidence = await session.get(CanonicalEvidenceItem, evidence_id)
+        assert evidence is not None
+        document = await session.get(SourceDocument, evidence.source_document_id)
+        assert document is not None
+        document.original_text = text
+        await session.flush()
+
     async def test_detect_intent_question(self, db_session: AsyncSession) -> None:
         """Pure question triggers AI reply."""
         service = _make_supervisor(db_session)

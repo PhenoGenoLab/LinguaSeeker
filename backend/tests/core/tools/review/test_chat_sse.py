@@ -152,6 +152,36 @@ class TestChatSSEEvidenceContext:
         assert len(error_events) == 1
         assert "timeout" in error_events[0]["message"].lower()
 
+    async def test_stream_reply_passes_history_with_evidence_context(self, db_session: AsyncSession) -> None:
+        """Evidence-scoped replies carry past turns so the prompt prefix can be cached."""
+        captured: dict[str, object] = {}
+        run_id, evidence_id = await self._create_test_run_with_evidence(db_session)
+
+        async def mock_stream(*args, **kwargs):
+            captured.update(kwargs)
+            yield "GLA."
+
+        provider = MagicMock()
+        provider.stream = mock_stream
+        service = _make_supervisor(db_session, provider)
+        session = await service.create_session(processing_run_id=run_id, user_id=None)
+
+        await service.append_message(session_id=session.chat_session_id, role="user", content="Hello")
+        await service.append_message(session_id=session.chat_session_id, role="assistant", content="Hi")
+
+        async for _ in service.stream_reply(
+            session_id=session.chat_session_id,
+            user_message="What is the gene?",
+            evidence_id=evidence_id,
+        ):
+            pass
+
+        assert captured["history"] == [
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi"},
+        ]
+        assert captured["context"]
+
     async def test_stream_reply_persists_message(self, db_session: AsyncSession) -> None:
         run_id, evidence_id = await self._create_test_run_with_evidence(db_session)
 
@@ -490,6 +520,7 @@ async def test_route_intent_stream_reports_invalid_action_without_repeating_text
             return False
 
     provider = object.__new__(ChatLLMProvider)
+    provider._model = "test-model"
     provider._ensure_configured = lambda name: None  # type: ignore[method-assign]
     provider._build_payload = lambda **kwargs: {}  # type: ignore[method-assign]
     provider._stream_chat = lambda payload: FakeContext()  # type: ignore[method-assign]

@@ -13,11 +13,11 @@ cors_origins: "http://localhost:3000"
 # ── LLM Endpoints (Development) ──────────────────────────────────────────
 fast_llm:
   base_url: "https://linxi.chat/v1"
-  model: "gpt-5.1"
+  model: "gpt-6-luna:stable"
 
 reasoning_llm:
   base_url: "https://linxi.chat/v1"
-  model: "gpt-5.1"
+  model: "gpt-6.1-terra:stable"
 
 chat_llm:
   base_url: "https://api.siliconflow.cn"
