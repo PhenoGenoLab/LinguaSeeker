@@ -286,7 +286,9 @@ class PostgresChatStore(SessionChatStore):
             lambda s: s.list_sessions(processing_run_id=processing_run_id, owner_user_id=owner_user_id)
         )
 
-    async def append_message(self, *, session_id, role, content, evidence_id=None, entity_id=None, action=None, owner_user_id=None):  # type: ignore[override]
+    async def append_message(
+        self, *, session_id, role, content, evidence_id=None, entity_id=None, action=None, owner_user_id=None
+    ):  # type: ignore[override]
         return await self._use(
             lambda s: s.append_message(
                 session_id=session_id,
@@ -300,7 +302,9 @@ class PostgresChatStore(SessionChatStore):
         )
 
     async def list_messages(self, *, session_id, limit=100, owner_user_id=None):  # type: ignore[override]
-        return await self._use(lambda s: s.list_messages(session_id=session_id, limit=limit, owner_user_id=owner_user_id))
+        return await self._use(
+            lambda s: s.list_messages(session_id=session_id, limit=limit, owner_user_id=owner_user_id)
+        )
 
     async def set_title(self, *, session_id, title):  # type: ignore[override]
         await self._use(lambda s: s.set_title(session_id=session_id, title=title))

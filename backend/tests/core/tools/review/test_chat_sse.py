@@ -307,16 +307,23 @@ class TestChatRouterEnvelope:
         ],
     )
     async def test_complete_pmid_request_persists_one_confirmation_without_model(
-        self, db_session: AsyncSession, command: str, expected_reply: str,
+        self,
+        db_session: AsyncSession,
+        command: str,
+        expected_reply: str,
     ) -> None:
         provider = MagicMock()
         provider.route_intent_stream.side_effect = AssertionError("A complete PMID command must not require a model")
         service = _make_supervisor(db_session, provider)
         session = await service.create_session(processing_run_id=None)
 
-        events = [event async for event in service.stream_reply(
-            session_id=session.chat_session_id, user_message=command,
-        )]
+        events = [
+            event
+            async for event in service.stream_reply(
+                session_id=session.chat_session_id,
+                user_message=command,
+            )
+        ]
 
         assert events == [
             {"type": "text", "content": expected_reply},
@@ -337,9 +344,14 @@ class TestChatRouterEnvelope:
 
     async def test_scoped_pmid_request_reaches_router_without_dropping_scope(self, db_session: AsyncSession) -> None:
         command = "Run evidence pipeline on PMID 28499369 for BRCA1 only."
-        action = ChatAction(intent="confirm-pipeline", slots={
-            "source_type": "online", "identifiers": "28499369", "gene_symbol": "BRCA1",
-        })
+        action = ChatAction(
+            intent="confirm-pipeline",
+            slots={
+                "source_type": "online",
+                "identifiers": "28499369",
+                "gene_symbol": "BRCA1",
+            },
+        )
 
         async def route(*, user_message, **_):
             assert user_message == command
@@ -348,9 +360,13 @@ class TestChatRouterEnvelope:
         service = _make_supervisor(db_session, MagicMock(route_intent_stream=route))
         session = await service.create_session(processing_run_id=None)
 
-        events = [event async for event in service.stream_reply(
-            session_id=session.chat_session_id, user_message=command,
-        )]
+        events = [
+            event
+            async for event in service.stream_reply(
+                session_id=session.chat_session_id,
+                user_message=command,
+            )
+        ]
 
         assert events[1] == {"type": "action", "intent": "confirm-pipeline", "slots": action.slots}
 
@@ -501,7 +517,8 @@ class TestChatRouterEnvelope:
 )
 @pytest.mark.asyncio
 async def test_route_intent_stream_reports_invalid_action_without_repeating_text(
-    payload_text: str, expected_tail: str,
+    payload_text: str,
+    expected_tail: str,
 ) -> None:
     """An invalid action does not leave a silent or repeated streamed reply."""
 
