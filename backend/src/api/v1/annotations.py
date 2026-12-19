@@ -26,10 +26,6 @@ from src.ports.review import AnnotationStore
 # Candidate image root directories (project-relative). MinerU extracts
 # images into ``<doc>/images/`` under these roots.
 _PROJECT_ROOT = Path(__file__).resolve().parents[4]
-_IMAGE_ROOTS = [
-    _PROJECT_ROOT / "backend" / "output" / "cross_lingual",
-    _PROJECT_ROOT / "benchmark" / "annotation",
-]
 
 router = APIRouter()
 
@@ -207,11 +203,14 @@ def _resolve_document_image(image_name: str) -> Path | None:
     """
     if "/" in image_name or "\\" in image_name or ".." in image_name:
         return None
-    for root in _IMAGE_ROOTS:
-        if not root.exists():
+    # Evaluation inputs are private. Only serve local Agent artifacts.
+    for root in (_PROJECT_ROOT / "backend/output/cross_lingual", _PROJECT_ROOT / "data/annotation"):
+        if not root.is_dir() or root.resolve() != root:
             continue
-        for hit in root.rglob(f"images/{image_name}"):
-            return hit
+        for directory in root.rglob("images"):
+            hit = directory / image_name
+            if hit.is_file() and hit.resolve().is_relative_to(root):
+                return hit
     return None
 
 

@@ -1,4 +1,4 @@
-"""Conflict detection, conflict persistence and evaluation metrics."""
+"""Conflict detection and persistence."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from src.core.shared.tools.fact_chain.contracts import (
 )
 from src.core.tools.fact_chain.events.event_builder import ClinicalEvent, ClinicalEventType
 from src.core.tools.fact_chain.contracts import TimeExpression
-from src.core.tools.fact_chain.evaluation.metrics import GoldFact, compute_metrics
 from src.core.tools.fact_chain.validation.conflict_detector import (
     ConflictDetector,
     ConflictType,
@@ -228,67 +227,3 @@ async def test_conflicts_persist_and_resolve(conflict_repository, db_session) ->
     resolved = await conflict_repository.get_conflicts("doc-1", status="resolved")
     assert resolved[0].resolved_by == "reviewer-1"
     assert resolved[0].resolved_at is not None
-
-
-def test_metrics_report_counts_and_ignores_unmatched_gold() -> None:
-    text = "Paciente de 48 anos. Variante c.4306C>T no gene ABCC8."
-    predicted = [
-        make_fact(
-            text, field_id="B.age_at_presentation", raw_value="48 anos", quote="Paciente de 48 anos.", suffix="age"
-        ),
-        make_fact(
-            text,
-            field_id="A.variant_hgvs_c",
-            raw_value="c.4306C>T",
-            quote="Variante c.4306C>T no gene ABCC8.",
-            suffix="hgvs",
-        ),
-    ]
-    predicted[0] = predicted[0].model_copy(update={"value_span_start": 9, "value_span_end": 16})
-    text_index = text.index("Paciente de 48 anos.")
-    gold = [
-        GoldFact(
-            field_id="B.age_at_presentation",
-            raw_value="48 anos",
-            quote="Paciente de 48 anos.",
-            span=(text_index, text_index + 18),
-            subject_id="patient-1",
-        ),
-        GoldFact(
-            field_id="A.variant_hgvs_c",
-            raw_value="c.4306C>T",
-            quote="c.4306C>T",
-            span=(text_index, text_index + 9),
-            subject_id="patient-1",
-        ),
-    ]
-
-    report = compute_metrics(
-        predicted,
-        gold,
-        events=[],
-        conflicts=[],
-        expected_conflicts=0,
-        normalized_pairs=[("HGNC:59", "HGNC:59"), (None, "HP:0001252")],
-        provider_calls=4,
-        documents=2,
-        latency_seconds=10.0,
-    )
-
-    assert report.value("field_accuracy") == 1.0
-    assert report.value("negation_accuracy") == 1.0
-    assert report.value("normalization_accuracy") == 0.5
-    assert report.value("llm_calls_per_document") == 2.0
-    assert report.value("processing_latency_seconds") == 10.0
-    age_span = next(metric for metric in report.metrics if metric.name == "mention_span_accuracy")
-    assert age_span.denominator == 2.0
-
-
-def test_conflict_recall_is_capped_by_the_gold_count() -> None:
-    _, facts = transplant_facts()
-    conflicts = ConflictDetector().detect(facts)
-
-    report = compute_metrics([], [], conflicts=conflicts, expected_conflicts=1)
-
-    assert report.value("conflict_detection_recall") == 1.0
-    assert report.value("field_accuracy") == 0.0

@@ -13,7 +13,12 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-INPUT_DIR="${PROJECT_ROOT}/benchmark/runners/downloads/filtered"
+EVAL_DATA="${LINGUASEEKER_EVAL_BENCHMARK_ROOT:-$PROJECT_ROOT/../LinguaSeeker_eval/benchmark}"
+INPUT_DIR="${INPUT_DIR:-$EVAL_DATA/runners/downloads/filtered}"
+if [[ ! -d "$INPUT_DIR" ]]; then
+    echo "Filtered PDFs missing. Set INPUT_DIR or LINGUASEEKER_EVAL_BENCHMARK_ROOT." >&2
+    exit 2
+fi
 STATE_FILE="${PROJECT_ROOT}/data/filtered_batch_state.jsonl"
 LOG_FILE="${PROJECT_ROOT}/logs/filtered_batch_$(date +%Y%m%d_%H%M%S).log"
 
@@ -68,11 +73,6 @@ for arg in "$@"; do
 done
 
 # ── 前置检查 ──────────────────────────────────────────────────────────────
-if [ ! -d "$INPUT_DIR" ]; then
-    echo "ERROR: Input directory not found: $INPUT_DIR"
-    exit 1
-fi
-
 PDF_COUNT=$(find "$INPUT_DIR" -name "*.pdf" -type f | wc -l)
 echo "============================================"
 echo "  批量处理 filtered 文献"

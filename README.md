@@ -2,20 +2,29 @@
 
 > 医学遗传学文献自动化和结构化证据提取的多智能体基础设施平台。提供证据管线：文献获取与数字化、原文事实链（分窗→抽取→核验→事实英译→双语展示）、实体标准化与知识对齐、双语可视化与专家反馈。
 
-## 发布状态
+## 仓库边界
 
-| 组件 | 版本 | 来源 |
-|------|------|------|
-| 后端 | `1.0.0` | `backend/pyproject.toml` |
-| 前端 | `1.3.0` | `frontend/package.json` |
+此仓库维护 Agent、HTTP API、持久化和后端部署。前端与评估套件各自维护代码、依赖锁、测试和发布，三个目录互为同级，无 Git 子模块。
 
-生产部署应将后端和前端镜像固定到相同的不可变标签。
+| 仓库 | 使用方式 |
+|---|---|
+| `LinguaSeeker` | 运行本仓库的 `backend/`，对外提供 `/api/v1/`、`/api/v2/` 和 `/health` |
+| `LinguaSeeker_frontend` | 在前端仓库根目录通过 Bun 启动，用 `BACKEND_URL` 指向 Agent |
+| `LinguaSeeker_eval`（需授权） | 独立运行离线评估。需要 Agent 的命令通过 `scripts/with-agent-env.sh` 加载已检出的后端 |
+
+从本仓库的父目录按需检出。开发分支为 `dev`。
+
+```bash
+git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_frontend.git
+git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_eval.git
+```
+
+已有的 Agent 目录可保留原名称。自定义目录时，在 Eval 环境设置绝对路径 `LINGUASEEKER_AGENT_ROOT`。Agent 启动和测试均无需检出另外两个仓库。发布时分别记录各仓库的版本与接口兼容性。
 
 ## 技术栈
 
 | 层级 | 技术 |
 |------|------|
-| 前端 | Vite、React 18、TypeScript（strict）、Ant Design、Zustand、React Query、Axios、React Router；按 `src/features/` 垂直切片 |
 | 后端 | Python 3.12、FastAPI、SQLAlchemy 2.0（async）、Alembic、LangGraph、AgentScope |
 | 原生 I/O | Rust 扩展 `rust-io`（PyPI wheel，含 `rust_io.net` / `rust_io.files`） |
 | 推理 | 外部 Docker 容器：Embedding(:8002)、Rerank(:8003)；文档解析使用远程 MinerU API |
@@ -41,31 +50,18 @@
 │   ├── libs/                       # 本地库（config-loader、lit-acquisition 源码）
 │   ├── tests/                      # 后端测试
 │   └── pyproject.toml              # Python 项目（uv 管理，uv.lock 锁定）
-├── frontend/                       # Vite + React 应用
-│   ├── src/
-│   │   ├── pages/                  # 路由级页面组件
-│   │   ├── features/               # 垂直 UI 特性：pipeline、evidence-db、evidence-search、graphrag、chat、audit、auth
-│   │   ├── components/             # 共享 UI 组件（layout、ui）
-│   │   ├── lib/                    # API 客户端、hooks、types、utils、i18n、constants
-│   │   └── stores/                 # Zustand 状态存储
-│   ├── tests/                      # 前端单元测试 + e2e
-│   └── package.json                # Node 项目（bun 管理，bun.lock 锁定）
 ├── database/                       # Alembic 迁移 + 术语数据
 │   ├── migrations/versions/        # SQL 迁移脚本
 │   ├── seeds/                      # 种子数据
 │   └── terminology_database/       # 参考数据（ClinVar、ClinGen、HPO 等）
-├── deploy/                         # 部署配置（后端容器 + 前端静态构建）
-│   ├── backend/
-│   │   ├── config/                 # 后端分层配置（defaults/environments/vault）
-│   │   ├── dev/                    # 本地数据库（include 06_Docker/database）
-│   │   ├── staging/                # 预发布后端
-│   │   └── production/             # 生产后端
-│   └── frontend/
-│       ├── dev/                    # dev Vite env
-│       └── production/             # 生产 Vite env
+├── deploy/                         # 后端容器与环境配置
+│   └── backend/
+│       ├── config/                 # 后端分层配置（defaults/environments/vault）
+│       ├── dev/                    # 本地数据库（include 06_Docker/database）
+│       ├── staging/                # 预发布后端
+│       └── production/             # 生产后端
 ├── docs/                           # 文档（active、planned、archive、diagrams）
-├── benchmark/                      # 管线基准测试 + 评估
-├── scripts/                        # 项目级运维脚本（dev、回填、基准、同步）
+├── scripts/                        # 项目级运维脚本（dev、回填、同步）
 ├── data/                           # 测试 PDF + 管线运行产物
 ├── artifacts/                      # 数据库导出和术语导出
 ├── AGENTS.md                       # 项目规则和约定
@@ -77,7 +73,6 @@
 ### 前置条件
 
 - Docker & Docker Compose
-- [bun](https://bun.sh/)（前端包管理器和运行时）
 - [uv](https://docs.astral.sh/uv/)（Python 包管理器）
 
 > `rust-io` 以 PyPI wheel 形式安装，无需本地 Rust 工具链。
@@ -90,24 +85,16 @@
 
 # 2) 后端（:8000）
 cd backend
-uv pip install -e ".[dev]"
+uv sync --locked
 uv run uvicorn app.main:app --reload
 
-# 或一步启动基础设施 + 后端
+# 或从仓库根目录一步启动基础设施和后端
+cd ..
 ./scripts/dev/start_backend_dev.sh --with-infra
-```
-
-**前端：**
-
-```bash
-cd frontend
-bun install
-bun run dev     # http://localhost:3000
 ```
 
 | 服务 | 地址 |
 |------|------|
-| 前端 | `http://localhost:3000` |
 | 后端 API | `http://localhost:8000` |
 | PostgreSQL | `localhost:5432` |
 | Redis | `localhost:6379` |
@@ -122,14 +109,9 @@ bun run dev     # http://localhost:3000
 |------|------|
 | `cd backend && uv run ruff check` | 后端代码检查 |
 | `cd backend && uv run pytest` | 运行所有后端测试 |
-| `cd frontend && bun run lint` | 前端代码检查 |
-| `cd frontend && bun run type-check` | TypeScript 类型检查 |
-| `cd frontend && bun run build` | 生产构建（tsc + vite build） |
-| `cd frontend && bun run test` | 前端单元测试（vitest） |
-| `cd frontend && bun run test:e2e` | 前端 e2e（Playwright） |
 | `cd backend && uv run python -c "import rust_io.net, rust_io.files"` | 检查 Rust 扩展可用 |
 
-CI（`.github/workflows/ci.yml`）执行后端 Ruff + Mypy + 确定性单测，以及前端 lint + type-check + 单测。
+CI（`.github/workflows/ci.yml`）执行后端 Ruff + Mypy + 确定性单测。
 
 ## 部署
 
@@ -141,9 +123,9 @@ CI（`.github/workflows/ci.yml`）执行后端 Ruff + Mypy + 确定性单测，�
 | Staging | `staging_lingua_seeker` | `lingua_seeker` | `lingua_seeker` |
 | Production | `lingua_seeker` | `lingua_seeker` | `lingua_seeker` |
 
-### 后端容器 + 前端静态文件
+### 后端容器
 
-后端（FastAPI）以容器部署；前端不打镜像，`bun run build` 产出 `frontend/dist/`，由静态服务器 / nginx 托管并把 `/api/v1` 反代到后端。Postgres、Redis 为外部容器服务。
+FastAPI 容器使用外部 PostgreSQL 和 Redis。前端仓库负责静态构建与反向代理配置。
 
 ```bash
 make dev-up          # 本地 Postgres/Redis
@@ -152,8 +134,6 @@ make dev-backend     # 本机启动 FastAPI（热重载）
 make staging-up      # 预发布后端
 make prod-up         # 生产后端
 
-make frontend-build  # 构建 frontend/dist
-make frontend-deploy # 构建并上传 dist
 ```
 
 统一入口见根目录 `Makefile`，部署细节见 [deploy/README.md](deploy/README.md)，后端主机步骤见 [部署指南](docs/active/2026-06-27-backend-host-deployment-guide.md)。
@@ -167,9 +147,9 @@ make frontend-deploy # 构建并上传 dist
 
 详见 [AGENTS.md](./AGENTS.md)。关键要点：
 
-- 包管理器：`uv`（Python）、`bun`（Node.js）；Rust 扩展以 PyPI wheel 形式引入，无需本地工具链
+- 包管理器：`uv`（Python）；Rust 扩展以 PyPI wheel 形式引入，无需本地工具链
 - 日志：`loguru`，输出到 `logs/`
-- 测试：`pytest`（后端）、`vitest` / Playwright（前端）
+- 测试：`pytest`（后端）
 - 代码风格：Google Style Guide，Ruff（Python）和 ESLint（TypeScript）
 - 提交信息：Conventional Commits（`feat:`、`fix:`、`docs:` 等）
 - API 版本：`/api/v1/` 承载业务 API，`/api/v2/` 承载目录 run 与批处理 agent job；破坏性变更升级版本号

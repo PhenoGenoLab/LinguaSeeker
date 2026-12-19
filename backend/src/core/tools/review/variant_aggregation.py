@@ -1,7 +1,7 @@
 """Server-side variant aggregation for the evidence database.
 
 This module is a faithful Python port of
-``frontend/src/features/evidence-db/utils/variantAggregation.ts``. The
+``LinguaSeeker_frontend/src/features/evidence-db/utils/variantAggregation.ts``. The
 variant index displays *variant-centric* rows, but the persistence layer
 stores *evidence-group-centric* rows (one row per ``group_id``). Aggregation
 groups evidence rows by a ``gene:variant[:disease]`` slug, computes per-variant

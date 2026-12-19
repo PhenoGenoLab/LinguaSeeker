@@ -6,12 +6,11 @@
 
 | 范围 | 位置 | 内容 |
 |------|------|------|
-| 部署 | `deploy/scripts/` | 后端镜像构建推送、前端 dist 部署 |
+| 部署 | `deploy/scripts/` | 后端镜像构建推送 |
 | 数据迁移/同步 | `database/migration/` | `sync_dev_to_prod.sh`、graph seed/backfill、读模型、业务表重置 |
-| 数据导入/清理/导出 | `database/scripts/{import,cleanup,export}/` | 术语/基准导入、未映射实体清理、业务数据导出 |
-| 基准测试 | `benchmark/scripts/` | 分片运行、B8 评估、ground-truth PDF 生成、数据集转换 |
+| 数据导入/清理/导出 | `database/scripts/{import,cleanup,export}/` | 术语导入、未映射实体清理、业务数据导出 |
 | CI | `.github/scripts/` | `check_hardcoded_secrets.sh`（secret-scan workflow 调用） |
-| 开发服务器 | `scripts/dev/` | `start_backend_dev.sh`、`start_frontend_dev.sh` |
+| 开发服务器 | `scripts/dev/` | `start_backend_dev.sh` |
 | 管线批处理 | `scripts/pipeline/` | `run_document_batch.py`、`run_filtered_batch.sh` |
 | 日志分析 | `scripts/analysis/` | `analyze_logs.py` |
 
@@ -22,7 +21,6 @@
 make help
 make dev-up / dev-backend / dev-down
 make staging-up / prod-up
-make frontend-build / frontend-deploy
 
 # 数据迁移
 bash database/migration/sync_dev_to_prod.sh --help
@@ -38,5 +36,5 @@ uv run python scripts/pipeline/run_document_batch.py --help
 
 - Python 脚本通过 `uv` 使用 backend 虚拟环境；shell 脚本自行解析仓库根目录。
 - 迁移脚本从 `deploy/backend/config/` + `ENVIRONMENT` 读取目标环境。
-- `benchmark/scripts/run_*.sh` 仍含本机绝对路径，迁移到其他机器前需自行调整。
+- `run_filtered_batch.sh` 优先使用 `INPUT_DIR`。默认读取同级 `LinguaSeeker_eval/benchmark/runners/downloads/filtered`。自定义评估数据根时将 `LINGUASEEKER_EVAL_BENCHMARK_ROOT` 设为绝对路径。分片和评估数据库命令在 Eval 内执行。
 - 原先的 `scripts/archive/` 一次性脚本已删除，可从 git 历史找回。

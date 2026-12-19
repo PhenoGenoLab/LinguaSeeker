@@ -52,14 +52,6 @@ tests/
 │   ├── test_grounding.py
 │   ├── test_parse_document_config.py
 │   └── test_translation_validator.py
-├── benchmark/                       # 基准和评估测试
-│   ├── test_build_unified_dataset.py
-│   ├── test_case_studies.py
-│   ├── test_diagnose_grounding.py
-│   ├── test_field_normalize.py
-│   ├── test_gold_standard_filter.py
-│   ├── test_statistical_significance.py
-│   └── ...
 ├── dao/                             # 数据访问层测试
 │   ├── postgresql/
 │   ├── redis/
@@ -100,7 +92,6 @@ SQLite 夹具自动将 `JSONB` 列替换为 `JSON` 类型，测试结束后恢�
 | `utils/` | 工具函数测试 | 无 |
 | `dao/` | 数据访问层测试 | SQLite/PostgreSQL |
 | `integration/` | 集成测试 | PostgreSQL |
-| `benchmark/` | 基准/评估测试 | 视具体测试 |
 | `scripts/` | 脚本端到端测试 | PostgreSQL + 外部服务 |
 
 ## Usage / Patterns
@@ -133,11 +124,9 @@ uv run pytest tests/integration/ -v
 uv run pytest tests/ -v -m "not integration"
 ```
 
-### 运行基准测试
+### 评估测试
 
-```bash
-uv run pytest tests/benchmark/ -v
-```
+在独立仓库 `LinguaSeeker_eval` 根目录运行 `./scripts/with-agent-env.sh pytest`。
 
 ## Dependencies
 

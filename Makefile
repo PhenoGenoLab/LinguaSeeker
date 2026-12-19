@@ -20,8 +20,7 @@ PROD_COMPOSE    := deploy/backend/production/docker-compose.yml
 .PHONY: help dev-up dev-down dev-logs dev-status dev-backend \
         staging-up staging-down staging-logs staging-status staging-pull \
         prod-up prod-down prod-logs prod-status prod-pull \
-        deploy-config deploy-image deploy-hotfix deploy-verify acquisition-model-check \
-        frontend-build frontend-deploy
+        deploy-config deploy-image deploy-hotfix deploy-verify acquisition-model-check
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -94,10 +93,3 @@ deploy-verify: ## Check local/public health and the MECP2 graph endpoint
 
 acquisition-model-check: ## Probe the configured acquisition model before accepting runs
 	PYTHONPATH=backend uv run --project backend python scripts/pipeline/check_acquisition_model.py
-
-# ── Frontend (static build, no container) ─────────────────────────────────
-frontend-build: ## Build the SPA into frontend/dist
-	cd frontend && bun run build
-
-frontend-deploy: ## Build + upload frontend/dist (deploy/scripts/deploy_frontend.sh)
-	./deploy/scripts/deploy_frontend.sh

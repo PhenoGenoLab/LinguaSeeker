@@ -1,4 +1,4 @@
-# CI: lint, type-check, and test for backend + frontend.
+# CI: lint, type-check, and test the Agent backend.
 #
 # Runs on every PR and push to dev / master / staging.
 
@@ -160,6 +160,7 @@ jobs:
           tests/core/source_fact_chain
           tests/runs
           tests/pipeline
+          tests/api/test_annotation_images.py
           tests/api/test_wiring_config.py
           tests/api/test_v2_contracts.py
           tests/pipeline/test_search_service.py
@@ -180,48 +181,3 @@ jobs:
       # mocks that leak into this module when both run in one interpreter.
       - name: Run pipeline API tests (isolated process)
         run: .venv/bin/python -m pytest tests/api/test_pipeline_api.py -q
-
-  frontend-checks:
-    name: frontend lint + type-check
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: ESLint
-        run: bun run lint
-
-      - name: TypeScript type-check
-        run: bun run type-check
-
-  frontend-test:
-    name: frontend test (vitest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: frontend
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.4
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Run tests
-        run: bun run test

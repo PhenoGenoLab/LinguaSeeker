@@ -4,7 +4,7 @@
 
 ## Overview
 
-`config/` 管理 Lingua Seeker 后端的全部配置（位于 `deploy/backend/config/`，前端 env 在 `deploy/frontend/{dev,production}/`）。采用三层合并策略：基础默认值 → 环境特定覆盖 → 敏感信息注入。配置通过 `backend/src/core/config.py` 的 `Settings`（Pydantic Settings）在启动时加载；compose 将整个目录只读挂载到容器内 `/app/deploy/backend/config/`，宿主机与容器使用同一套目录结构。
+`config/` 管理 Lingua Seeker 后端的全部配置（位于 `deploy/backend/config/`，前端环境变量由独立的 LinguaSeeker_frontend 仓库维护）。采用三层合并策略：基础默认值 → 环境特定覆盖 → 敏感信息注入。配置通过 `backend/src/core/config.py` 的 `Settings`（Pydantic Settings）在启动时加载；compose 将整个目录只读挂载到容器内 `/app/deploy/backend/config/`，宿主机与容器使用同一套目录结构。
 
 ## Structure
 

@@ -1,124 +1,20 @@
-# GitHub Actions
+# Agent workflows
 
-> CI pipeline for lint/test. Container images are built on a local machine and
-> pushed to Docker Hub — not built in GitHub Actions.
+This repository runs checks for the Agent. The sibling frontend and evaluation repositories maintain their own dependency locks and workflows.
 
-```
-push to dev / master / release/**
-        │
-        ├──► ci.yml                 ──► backend ruff lint, frontend lint + type-check + test, rust test
-        │
-        └──► config-validation.yml ──► cross-service config consistency check
+| Workflow | Trigger | Checks or actions |
+|---|---|---|
+| [ci.yml](workflows/ci.yml) | Push to `dev`, `staging`, `master`, or PR to `dev` or `master` | Ruff, changed-file formatting, scoped mypy, deterministic pytest with coverage, and isolated pipeline API tests |
+| [secret-scan.yml](workflows/secret-scan.yml) | Same branches as CI | Scans added lines for credential literals |
+| [config-validation.yml](workflows/config-validation.yml) | Deployment configuration changes | Validates staging and production Compose, the three backend environments, vault templates, and model names |
+| [deploy.yml](workflows/deploy.yml) | Manual dispatch | Deploys a prebuilt Agent image over SSH to the selected environment |
 
-local machine (not CI)
-        │
-        └──► scripts/deploy/build_push_*.sh ──► docker.io/lanshi47/lingua-seeker-{backend,frontend}:<tag>
+The backend CI dependency group is exported from `backend/uv.lock`. The Rust extension is consumed as a published wheel. The development database lives in an external checkout, so the hosted configuration check skips its Compose include.
 
-manual (optional)
-        └──► deploy.yml ──► SSH to backend host: docker compose pull && up -d
-```
+## Backend releases
 
-## Workflows
+Build images locally using `deploy/scripts/build_push_backend_image.sh`. The [deployment guide](../deploy/README.md) covers offline releases and target directories. The static application is built separately in `LinguaSeeker_frontend`.
 
-| File | Trigger | Purpose |
-|------|---------|---------|
-| `.github/workflows/ci.yml` | push / PR | Backend lint (ruff), frontend lint + type-check + test (vitest), rust test |
-| `.github/workflows/config-validation.yml` | push / PR touching config files | Cross-service configuration consistency validation across environments |
-| `.github/workflows/deploy.yml` | manual only | SSH to backend host, `docker compose pull && up -d` from Docker Hub |
+Configure the GitHub environment for each target with `BACKEND_HOST`, `BACKEND_USER` and `BACKEND_SSH_KEY`. Restrict the deploy account and protect production with reviewers. Prepare a dedicated server checkout under `DEPLOY_ROOT` (default `/opt/lingua-seeker`). Create `deploy/backend/<environment>/.env` and `deploy/backend/config/vault/<environment>.yaml` from the corresponding examples on the host. Keep local secrets outside Git. For private images, authenticate the deploy account to the registry beforehand.
 
-## Image Build And Push (local)
-
-Build on a developer machine, then push to Docker Hub:
-
-```bash
-# Backend (requires docker-artifacts/*.tar.gz first; see scripts/README.md)
-./scripts/deploy/build_push_backend_image.sh
-./scripts/deploy/build_push_backend_image.sh --tag 20261111
-
-# Frontend
-./scripts/deploy/build_push_frontend_image.sh
-./scripts/deploy/build_push_frontend_image.sh --tag 20261111
-```
-
-Default repositories:
-
-| Image | Docker Hub |
-|-------|------------|
-| Backend | `docker.io/lanshi47/lingua-seeker-backend` |
-| Frontend | `docker.io/lanshi47/lingua-seeker-frontend` |
-
-Compose stacks pull these images. There is no cloud image-build workflow.
-
-## Required Secrets / Environments
-
-### Environment-level (`production` / `staging`)
-
-> Create each in repo Settings > Environments. Place secrets in the environment, not at repo level, so you can add required reviewers for production deploys.
-
-| Secret | Description |
-|--------|-------------|
-| `BACKEND_HOST` | Public / VPN address of the backend host |
-| `BACKEND_USER` | SSH user on the backend host (needs `docker compose` permission) |
-| `BACKEND_SSH_KEY` | Private key (PEM, no passphrase). Issue a dedicated deploy key; lock `authorized_keys` with `command=`. |
-
-> Default SSH port is 22. For non-standard ports, add `port: ${{ secrets.BACKEND_PORT }}` to the `appleboy/ssh-action` step.
-
-Public Docker Hub images do not need a pull token on the deploy host. If a repository is private, run `docker login` once on the host.
-
-## Deploy Host Preparation
-
-```bash
-# 1. Install docker + compose v2 (omitted)
-
-# 2. Clone repo to a fixed path (deploy.yml defaults to /opt/lingua-seeker; change via DEPLOY_ROOT)
-sudo install -d -o "$USER" -g "$USER" /opt/lingua-seeker
-git clone <repo-url> /opt/lingua-seeker
-
-# 3. Fill in the .env for this host (not version-controlled)
-cd /opt/lingua-seeker/deploy/compose/backend-host
-cp .env.example .env  &&  vim .env
-
-# 4. Mount config files
-mkdir -p config/vault
-cp ../../../backend/config/environments/production.yaml.example config/production.yaml
-cp ../../../backend/config/vault/production.yaml.example         config/vault/production.yaml
-chmod 600 config/vault/production.yaml
-
-# 5. Allow the deploy user to run docker without sudo (add to docker group, re-login)
-sudo usermod -aG docker $USER
-```
-
-> The automated deploy pipeline only does `git fetch && checkout origin/<branch> && docker compose pull && up -d`. It does **not** modify `.env` or mounted secrets.
-
-## Trigger Modes
-
-### CI (every push / PR)
-
-- `ci.yml` runs ruff lint, mypy and pytest on the backend plus ESLint + TypeScript type-check + vitest on the frontend. The Rust extension is the published `rust-io` wheel, so there is no cargo job.
-
-### Image publish (local only)
-
-- Build and push with `scripts/deploy/build_push_backend_image.sh` / `build_push_frontend_image.sh`.
-- Do not add a GitHub Actions job that builds or pushes container images.
-
-### Manual Deploy / Rollback
-
-GitHub > Actions > **deploy** > Run workflow:
-
-| Input | Values |
-|-------|--------|
-| environment | `production` / `staging` |
-| image_tag | e.g. `latest`, `20261111`, `v1.2.0` |
-
-The deploy script includes migration and health checks:
-- `docker compose exec backend uv run alembic upgrade head`, then `docker image prune -f`.
-
-## Config Validation
-
-`config-validation.yml` runs on PRs and pushes that touch configuration files. It validates configuration consistency across all environments, checking that backend config, frontend env, and Docker Compose files are aligned.
-
-## Deployment Paths
-
-- GitHub Actions deploys the Docker host topology using `deploy/backend/<env>/docker-compose.yml` and `deploy/backend/production/.env`.
-- Frontend ships as static `frontend/dist/`; there is no frontend container.
-- All layers share `deploy/backend/config/` and `deploy/frontend/{dev,production}/`; do not introduce a second config location.
+For a manual deployment, select `environment` and the reviewed `image_tag`. Staging uses `dev` and production uses `master`. The workflow replaces tracked files in the deployment checkout, migrates legacy production paths where needed, checks for the local configuration, pulls the image, recreates services and runs database migrations. Verify service health after deployment.

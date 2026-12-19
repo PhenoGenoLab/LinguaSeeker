@@ -177,7 +177,7 @@ Evidence DB 是以变异（Variant）为中心的证据浏览系统。系统将�
 | Moderate | PM1–PM6 | BM1–BM5 |
 | Supporting | PP1–PP5 | BP1–BP7 |
 
-**系统覆盖 166 个证据字段**，分布在 11 个类别中（A–K），完整字段目录可在 `frontend/src/lib/constants/evidenceFields.ts` 中查看。
+**系统覆盖 166 个证据字段**，分布在 11 个类别中（A–K），完整字段目录可在 `LinguaSeeker_frontend/src/lib/constants/evidenceFields.ts` 中查看。
 
 ### 1.5 致病性分类
 

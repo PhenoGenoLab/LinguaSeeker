@@ -2,6 +2,8 @@
 
 项目规范文档 — 所有参与本项目的开发者与 AI Agent 必须遵守以下规则。
 
+本仓库负责 Agent。前端与评估分别在同级独立仓库 `LinguaSeeker_frontend` 和 `LinguaSeeker_eval`。以下前端开发、测试、配置规则适用于前端仓库，路径以该仓库根目录为准。跨仓库操作见 `docs/archive/plans/2026-12-19-repository-split.md`。
+
 ---
 
 ## 一、硬性规则
@@ -20,7 +22,7 @@
 
 - 除主入口文件外，所有业务代码必须放入 **`src/`** 目录。
 - Backend 入口：`backend/app/main.py`；业务逻辑放 `backend/src/` 及其子目录。
-- Frontend 入口：Vite + React 应用入口为 `frontend/src/main.tsx`；页面放 `frontend/src/pages/`；组件放 `frontend/src/components/`。
+- Frontend 入口：Vite + React 应用入口为 `src/main.tsx`；页面放 `src/pages/`；组件放 `src/components/`。
 
 ### 2.1 架构偏好 — 编排式垂直切片架构
 
@@ -29,7 +31,7 @@
 - 垂直特性包负责完整业务闭环：对编排器暴露 `api.py`/Node 接口，内部使用 `core.py` 放纯业务逻辑，`providers.py` 封装 LLM/DB/Rust I/O/外部服务，`contracts.py` 或 `schema.py` 放强类型契约。
 - 全局状态使用 Pydantic 模型作为单一真相源；节点之间通过类型化状态增量通信，禁止裸 `dict` 作为稳定跨模块契约。
 - 本仓库 Backend 映射（单向依赖）：`backend/src/pipeline/graph/` 负责编排（topology、phases、routing）；`backend/src/pipeline/skills/` 实现各专业 agent（prompt、模型调用、控制流）；`backend/src/core/tools/` 放 skills 交给 agent 的具体工具。`backend/src/runs/` 是一次 run 的运行时（runner、dispatcher、状态持久化），`backend/src/core/` 只放配置、`foundation/`、`shared/`、`tools/`、`adapters/`，不含 agent 实现；`backend/src/utils/`、`backend/src/dao/`、Rust crates 是 Shared infrastructure。
-- Frontend 映射：`frontend/src/pages/` 负责页面级编排，`frontend/src/components/<feature>/` 与 `frontend/src/hooks/` 承载垂直 UI 特性，`frontend/src/components/`（antd 衍生组件）、`frontend/src/api/`、`frontend/src/types/`、`frontend/src/stores/` 为共享基础设施。
+- Frontend 映射：`src/pages/` 负责页面级编排，`src/features/<feature>/` 与 `src/lib/hooks/` 承载垂直 UI 特性，`src/components/`（antd 衍生组件）、`src/lib/api/`、`src/lib/types/`、`src/stores/` 为共享基础设施。
 
 ### 3. 文档管理
 
@@ -41,7 +43,7 @@
 
 - 所有测试文件统一放入 **`tests/`**。
 - Backend 测试：`backend/tests/`
-- Frontend 测试：`frontend/tests/`
+- Frontend 测试：`tests/`
 - Rust 扩展：不在本仓库构建，依赖 PyPI 的 `rust-io`；`backend/libs/config-loader/` 的测试在 `backend/libs/config-loader/tests/`
 
 ### 5. 进度记录
@@ -244,7 +246,7 @@
 
 - 部署、运维、环境初始化和服务编排配置统一放在 `deploy/`：
   - `deploy/backend/config/` — 后端分层配置（defaults / environments / vault）
-  - `deploy/frontend/{dev,production}/` — 前端 Vite env
+  - 前端仓库的 `deploy/frontend/{dev,staging,production}/` — Vite 环境模板
   - `deploy/backend/<env>/` — 各环境 `docker-compose.yml` 与 `.env`
 - 敏感值必须通过环境变量、`deploy/backend/<env>/.env` 或 `deploy/backend/config/vault/<env>.yaml` 注入，禁止提交明文密钥。
 - 需要脚本辅助时，脚本放入 `scripts/`，并由 `Makefile` 或 compose 调用，在 README 中记录调用关系。
@@ -301,7 +303,7 @@
 | 配置域 | 权威来源 |
 |---|---|
 | 后端应用配置 | `deploy/backend/config/defaults/main.yaml` + `environments/<env>.yaml` + `vault/<env>.yaml` |
-| 前端环境变量 | `deploy/frontend/{dev,production}/.env`（提交）+ `.env.local`（密钥，git-ignored） |
+| 前端环境变量 | 前端仓库的 `deploy/frontend/{dev,staging,production}/env.example`（提交）和 `.env.local`（本地忽略） |
 | 模型服务配置 | 模型推理服务为外部独立 Docker 容器（Embedding/Rerank），通过 `deploy/backend/config/` 配置 URL 和认证 |
 | 部署编排 | Docker Compose（dev/staging/production）：`deploy/backend/<env>/` |
 | 数据库凭证 | `deploy/backend/config/vault/<env>.yaml`（单一凭证来源） |
@@ -318,7 +320,7 @@
 - 每个环境必须具备以下文件：
   - `deploy/backend/config/environments/<env>.yaml`
   - `deploy/backend/config/vault/<env>.yaml.example`
-  - `deploy/frontend/<env>/.env`
+  - 前端仓库的 `deploy/frontend/<env>/env.example`（development 对应 dev）
 - 新增环境时，必须参照现有环境创建完整的配置文件集，**禁止**仅创建部分文件。
 
 ### 29. 认证与网络安全
@@ -360,7 +362,7 @@
 
 ### Project Overview
 
-Lingua Seeker is a Multi-Agent infrastructure platform for medical genetics literature automation and structured evidence extraction. It provides a four-phase evidence pipeline: literature acquisition and digitization, cross-lingual dual evidence extraction and fusion, entity standardization and knowledge alignment, and bilingual visualization with expert-in-the-loop feedback. Monorepo with a Vite + React + Antd frontend, FastAPI backend, and three Rust native extensions via PyO3.
+Lingua Seeker is a Multi-Agent infrastructure platform for medical genetics literature automation and structured evidence extraction. It provides a four-phase evidence pipeline: literature acquisition and digitization, cross-lingual dual evidence extraction and fusion, entity standardization and knowledge alignment, and bilingual visualization with expert-in-the-loop feedback. The FastAPI Agent consumes the published rust-io wheel. The frontend and evaluation suite have independent repositories.
 
 ### Architecture
 
@@ -408,9 +410,9 @@ Two independent Docker containers provide model inference, built and published b
 
 PDF parsing uses the remote MinerU cloud API; there is no local VLM parser. URLs and auth are configured via `deploy/backend/config/` (`inference_api_key`, `embedding.base_url`, `rerank.base_url`).
 
-#### Frontend (`frontend/`)
+#### Frontend (sibling `LinguaSeeker_frontend`)
 
-Vite + React 18 + TypeScript + Ant Design. State: Zustand. Data fetching: React Query + Axios. Routing: React Router. API proxy: Vite `server.proxy` forwards `/api/v1/*` to `localhost:8000`.
+Vite + React 18 + TypeScript + Ant Design. State: Zustand. Data fetching: React Query + Axios. Routing: React Router. API proxy: Vite `server.proxy` forwards `/api/v1/*`, `/api/v2/*` and `/health` to `BACKEND_URL` (default `http://127.0.0.1:8000`).
 
 ```
 src/
@@ -418,16 +420,14 @@ src/
 ├── App.tsx          # Root component with router config
 ├── pages/           # Route-level page components
 ├── components/      # Reusable UI components (antd-based)
-├── api/             # API client functions
-├── hooks/           # Custom React hooks
+├── features/        # Feature-specific components and services
 ├── stores/          # Zustand state stores
-├── types/           # TypeScript type definitions
-└── utils/           # Utility functions
+└── lib/             # Shared API client, hooks, types and utilities
 ```
 
 #### Infrastructure
 
-Docker Compose: frontend (`:3000`), backend (`:8000`), PostgreSQL 16 (`:5432`), Redis 8.0 (`:6379`).
+Local development uses separate processes for the frontend (`:3000`) and Agent (`:8000`). Database services provide PostgreSQL (`:5432`) and Redis (`:6379`).
 
 ### Development Commands
 
@@ -466,8 +466,8 @@ uv lock
 Bun is both the package manager and runtime. No separate Node.js/nvm installation needed.
 
 ```bash
-cd frontend
-bun install
+cd ../LinguaSeeker_frontend
+bun install --frozen-lockfile
 bun run dev          # Vite dev server
 bun run lint         # ESLint
 bun run type-check   # TypeScript check
@@ -493,11 +493,9 @@ Model inference is provided by external Docker containers (not built by this rep
 # MinerU parsing uses the remote cloud API (mineru_api_token).
 ```
 
-#### Full Stack
+#### Local integration
 
-```bash
-docker compose up
-```
+Run `make dev-up` and `make dev-backend` in the Agent checkout. Start the frontend separately using the Bun commands above. In Eval, run `./scripts/with-agent-env.sh pytest -q` to exercise the Agent integration.
 
 ### Key Patterns
 
@@ -512,5 +510,5 @@ All config data lives in `deploy/backend/config/` or explicit environment variab
 #### Testing
 
 - Backend: `pytest` with `pytest-asyncio` for async tests. Tests mirror source structure under `backend/tests/`.
-- Frontend: tests under `frontend/tests/`.
+- Frontend: tests under `tests/`.
 - Rust: `rust-io` comes from PyPI; verify with `python -c "import rust_io.net, rust_io.files"`.

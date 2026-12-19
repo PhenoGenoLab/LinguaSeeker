@@ -23,10 +23,10 @@
 .cache_ggshield
 node_modules
 
-# Build artefacts (frontend builds statically on the host)
-frontend/dist
-frontend/node_modules
-frontend/tsconfig.tsbuildinfo
+# Legacy checkout directories can still contain local data.
+frontend
+evaluation
+benchmark
 
 # Backend artefacts (already covered by backend/.dockerignore — restated
 # here so the root tar drops them up-front instead of streaming GBs).
@@ -45,7 +45,7 @@ backend/.test-build
 backend/.cache_ggshield
 
 # Deploy tree: the backend image only needs deploy/backend/config (vault stays host-side);
-# frontend env files contain build/runtime secrets and are never shipped.
+# keep old checkout environment files off the image.
 deploy/frontend
 deploy/backend/config/vault/*.yaml
 !deploy/backend/config/vault/*.yaml.example

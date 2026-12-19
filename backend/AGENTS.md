@@ -26,12 +26,12 @@ Modern tools only. System-level installs are prohibited.
 | Purpose | Path |
 |---|---|
 | Backend entry | `app/main.py`, business logic in `src/` and subdirectories |
-| Frontend entry | Next.js App Router in `frontend/app/`, components in `frontend/components/` |
+| Frontend entry | Vite entry in sibling `LinguaSeeker_frontend/src/main.tsx` |
 | Documentation | `docs/` (archive: `docs/archive/`) |
 | Tests | `tests/` (`backend/libs/config-loader/tests/` for the shared YAML loader) |
 | Scripts | `scripts/` |
 | Database | `database/` (migrations: `migrations/`, seeds: `seeds/`) |
-| Deployment | repository root `deploy/` (config: `deploy/backend/config/`, env: `deploy/frontend/{dev,production}/`) |
+| Deployment | repository root `deploy/` (config: `deploy/backend/config/`) |
 | Logs | `logs/` (timestamped, e.g. `2026-05-04_143000.log`) |
 
 

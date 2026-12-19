@@ -1,6 +1,6 @@
 # deploy
 
-> 后端容器 + 前端静态构建。前端不打镜像：`bun run build` 产出 `frontend/dist/`，由静态服务器 / nginx 托管并把 `/api/v1` 反代到后端。
+> 本仓库只部署 Agent。前端由同级 LinguaSeeker_frontend 仓库构建并维护静态站点。
 
 ## 目录
 
@@ -11,9 +11,7 @@ deploy/
 │   ├── dev/            # 本地数据库（include 06_Docker/database）+ .env 守卫文件
 │   ├── staging/        # 预发布后端（外部数据库）
 │   └── production/     # 生产后端
-└── frontend/
-    ├── dev/            # Vite env（dev，含 API_KEY）
-    └── production/     # Vite env（生产静态构建）
+└── scripts/             # Agent 镜像和离线部署脚本
 ```
 
 ## 快速开始
@@ -33,8 +31,6 @@ make staging-logs    # 跟踪预发布日志
 make prod-up         # 部署生产后端
 make prod-status     # 查看生产容器状态
 
-make frontend-build  # 构建 frontend/dist（开发环境）
-make frontend-deploy # 构建并上传 dist（生产，deploy/scripts/deploy_frontend.sh）
 ```
 
 等价的原生命令（`docker compose` 会自动读取 compose 文件同目录的 `.env`）：
@@ -45,7 +41,9 @@ docker compose -f deploy/backend/staging/docker-compose.yml up -d
 docker compose -f deploy/backend/production/docker-compose.yml up -d
 ```
 
-前端构建按 Vite mode 选择 env 目录：`development` → `deploy/frontend/dev`，`production`/`staging` → `deploy/frontend/production`。
+示例注释中的 `deploy/frontend/dev/.env.local` 相对于前端仓库。生产 Compose 注释中的 `frontend/dist/` 指同级 `LinguaSeeker_frontend/dist/`。
+
+前端开发代理通过 `BACKEND_URL` 选择 Agent 地址。生产反向代理转发业务 API、任务 API 与健康检查，移除站点挂载前缀。
 
 ## 离线部署（推荐，不走 Docker Hub）
 
@@ -77,9 +75,9 @@ make deploy-verify
 | staging | `deploy/backend/staging/docker-compose.yml` | `deploy/backend/config/environments/staging.yaml` + `deploy/backend/config/vault/staging.yaml`；`deploy/backend/staging/.env` |
 | production | `deploy/backend/production/docker-compose.yml` | `deploy/backend/config/environments/production.yaml` + `deploy/backend/config/vault/production.yaml`；`deploy/backend/production/.env` |
 
-- 后端分层配置在 `deploy/backend/config/`；前端 Vite env 在 `deploy/frontend/{dev,production}/`。
+- 后端分层配置在 `deploy/backend/config/`；前端 Vite 环境模板在同级 `LinguaSeeker_frontend/deploy/frontend/{dev,staging,production}/env.example`。
 - compose 只读挂载 `deploy/backend/config/...` 到容器内 `/app/deploy/backend/config/...`，不再保留副本。
-- `.env`、`deploy/backend/config/vault/*.yaml`、`deploy/frontend/*/.env.local` 均在 `.gitignore` 中，按对应 `.example` 创建。
+- 本仓库忽略 `.env` 和 `deploy/backend/config/vault/*.yaml`。前端的 `.env.local` 由前端仓库单独忽略。
 - 数据库凭据以 `06_Docker/database/.env` 为准，必须与 `deploy/backend/config/vault/development.yaml` 一致；该 stack 用 external 卷引用旧的 `dev-infra_*` 数据卷，数据不迁移。
 
 ## 从旧布局迁移
@@ -109,9 +107,9 @@ docker compose -p backend-host down    # 仅在预发布主机执行
 Internet
     |
     v
- nginx / 静态托管  ── /            → frontend/dist（SPA）
+ nginx / 静态托管  ── /            → LinguaSeeker_frontend/dist（SPA）
     |
-    +── /api/v1, /health ──────────→ Backend (FastAPI :8000)
+    +── /api/v1, /api/v2, /health ─→ Backend (FastAPI :8000)
                                           |
                                           +→ PostgreSQL :5432（含图存储 graph_nodes/graph_edges）
                                           +→ Redis :6379

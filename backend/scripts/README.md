@@ -1,6 +1,6 @@
 # Scripts
 
-> 后端独立脚本——端到端管线测试、配置渲染、元数据回填和术语嵌入构建。
+> 后端独立脚本——端到端管线测试、配置渲染和术语嵌入构建。
 
 ## Overview
 
@@ -13,7 +13,6 @@ scripts/
 ├── e2e_translate.py               # Phase 2 翻译端到端测试
 ├── e2e_visualize_feedback.py      # Phase 4 专家审核端到端测试
 ├── pipeline_shadow_compare.py     # 事实链灰度验收：两版 chain_run 逐项比对
-├── backfill_metadata.py           # 源文献元数据回填
 └── build_terminology_embeddings.py # pgvector 术语嵌入构建
 ```
 
@@ -35,13 +34,7 @@ uv run python scripts/e2e_translate.py downloads/paper.pdf
 uv run python scripts/e2e_visualize_feedback.py --document-id <id>
 ```
 
-### `backfill_metadata.py`
-
-从 ground truth 源文件回填 `source_documents.raw_metadata` 和 `literature_profiles.title`：
-
-```bash
-uv run python scripts/backfill_metadata.py
-```
+评估数据回填入口在独立仓库 `LinguaSeeker_eval/database/scripts/backfill_metadata.py`。
 
 ### `build_terminology_embeddings.py`
 
@@ -59,5 +52,4 @@ uv run python scripts/build_terminology_embeddings.py --source-dbs OMIM HPO MOND
 |------|------|
 | `src.core.config` | 配置加载 |
 | `src.core.*` | 核心业务逻辑（各阶段服务） |
-| `src.dao.postgresql.*` | 数据库操作（回填脚本） |
 | PyYAML / Jinja2 | 配置渲染 |

@@ -6,7 +6,7 @@
 
 ```text
 docs/
-├── active/                  # 在推进或作为当前依据的文档（16 篇）
+├── active/                  # 在推进或作为当前依据的文档（下列索引 6 篇）
 ├── planned/                 # 待实施计划（0 篇）
 ├── codereview/              # 活跃代码审查
 ├── diagrams/                # Mermaid 流程图（phase1–phase4）
@@ -79,23 +79,7 @@ docs/
 
 ## 活跃文档
 
-### 研究方向与确认性设计（主终点）
-
-| 日期 | 文档 | 状态 |
-|---|---|---|
-| 2026-12-06 | [414 独立确认簇抽样框协议 R1](active/2026-12-06-confirmatory-frame-414-r1.md) | in-progress |
-| 2026-12-03 | [统一专家金标准与多语种证据验证 R1](active/2026-12-03-unified-expert-gold-standard-r1.md) | in-progress |
-| 2026-12-02 | [ACMG 多语种研究方向调整 R2](active/2026-12-02-acmg-multilingual-research-direction-r2.md) | in-progress |
-
-### 100 篇可见性审计与其工具
-
-| 日期 | 文档 | 状态 |
-|---|---|---|
-| 2026-12-03 | [可见性统计报告 R2](active/2026-12-03-paired-visibility-100-article-statistical-report-r2.md) | in-progress |
-| 2026-12-02 | [100 篇审计 R1](active/2026-12-02-paired-visibility-100-article-audit-r1.md) | in-progress |
-| 2026-12-03 | [local source ledger 模块指南](active/2026-12-03-paired-visibility-local-source-ledger-module-guide-r1.md) | reference |
-| 2026-12-03 | [来源完整性与补位队列](active/2026-12-03-paired-visibility-source-integrity-module-guide-r1.md) | reference |
-| 2026-12-02 | [Pre-screen 脚本](active/2026-12-02-paired-visibility-pre-screen-module-guide-r1.md) | reference |
+前端使用指南由同级 `LinguaSeeker_frontend` 维护。研究设计与评估文档由授权访问的 `LinguaSeeker_eval` 维护。参见[仓库拆分与本地迁移](archive/plans/2026-12-19-repository-split.md)。
 
 ### 平台与运维
 
@@ -112,8 +96,6 @@ docs/
 | 文档 | 状态 |
 |---|---|
 | [phase_workflow_overview](active/phase_workflow_overview.md) | reference（五阶段现状） |
-| [methods_literature_filtering](active/methods_literature_filtering.md) | reference（论文 Methods 素材） |
-| [2026-06-14 Traceability Metrics Guide](active/2026-06-14-traceability-metrics-guide.md) | reference |
 
 旧的 `TECH_STACK` / `BACKEND_STRUCTURE` / `FRONTEND_GUIDELINES` / `APP_FLOW` / `IMPLEMENTATION_PLAN`
 描述的是 Next.js 前端与四阶段管线，与当前 Vite + React 与 `pipeline/graph|skills` 结构不符，已移入
@@ -123,13 +105,13 @@ docs/
 
 | 目录 | 内容 | 索引 |
 |---|---|---|
-| [`archive/plans/`](archive/plans/) | 102 份实施计划（2026-05 → 2026-12） | [README](archive/plans/README.md) |
+| [`archive/plans/`](archive/plans/) | 已完成的计划及被取代的草案 | [README](archive/plans/README.md) |
 | [`archive/codereview/`](archive/codereview/) | 15 份已解决审查（含 2026-11 事实链切流审查） | [README](archive/codereview/README.md) |
 | [`archive/status/`](archive/status/) | 确认性就绪 R1–R31 汇总 | [README](archive/status/README.md) |
 | [`archive/research-2026-11/`](archive/research-2026-11/) | 研究方向、决策契约、抽样框与就绪快照 | 目录内文件 |
 | [`archive/exploratory-2026-11/`](archive/exploratory-2026-11/) | 94 份探索性审计（修订链已折叠） | [README](archive/exploratory-2026-11/README.md) |
 | [`archive/specs-2026-11/`](archive/specs-2026-11/) | 管线迁移 SPEC + 旧架构文档 | 目录内文件 |
-| [`archive/papers-notes/`](archive/papers-notes/) | 论文图表/数字归属切分 | 目录内文件 |
+| `archive/papers-notes/` | 论文图表/数字归属切分 | 仅保留旧目录名，本检出不含原文 |
 | [`archive/native-v3/`](archive/native-v3/) | native-v3 阶段记录 | [README](archive/native-v3/README.md) |
 | [`archive/papers/`](archive/papers/) | 论文级证据留痕（载荷已压缩） | [payload-compression-2026-12-08.json](archive/payload-compression-2026-12-08.json) |
 | [`archive/deprecated-modules/`](archive/deprecated-modules/) | 已移除模块 README | 目录内文件 |

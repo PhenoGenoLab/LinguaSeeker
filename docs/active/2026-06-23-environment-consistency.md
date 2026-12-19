@@ -19,7 +19,7 @@
 ### 2.1 部署路径选择
 
 - **Dev / Staging / Production**：统一使用 Docker Compose（`deploy/backend/<env>/docker-compose.yml`）
-- 三条路径共享 `deploy/backend/config/` 与 `deploy/frontend/{dev,production}/` 配置层
+- Agent 配置在本仓库 `deploy/backend/config/`。前端在独立的 `LinguaSeeker_frontend` 仓库维护 `deploy/frontend/{dev,staging,production}/`
 
 ## 3. 数据库一致性
 
@@ -71,10 +71,10 @@ ALTER USER acmg_app RENAME TO lingua_seeker;
 
 嵌套字段自动扁平化为大写环境变量（如 `fast_llm.model` → `FAST_LLM_MODEL`）。
 
-### 4.2 前端环境变量层级
+### 4.2 LinguaSeeker_frontend 仓库内的环境变量
 
 ```
-1. deploy/frontend/<env>/.env        ← 默认值（committed）
+1. deploy/frontend/<env>/env.example ← 配置示例（committed）
 2. deploy/frontend/<env>/.env.local  ← 密钥（git-ignored）
 ```
 
@@ -124,10 +124,11 @@ load_backend_config_into_env(REPO_ROOT / "deploy")
 - [ ] `deploy/backend/config/vault/<env>.yaml.example`
 - [ ] `deploy/backend/config/vault/<env>.yaml`（实际密钥，git-ignored）
 
-### 6.2 前端
+### 6.2 前端独立仓库
 
-- [ ] `deploy/frontend/dev/.env`（安全默认值）
-- [ ] `deploy/frontend/production/.env`
+- [ ] `deploy/frontend/dev/env.example`
+- [ ] `deploy/frontend/staging/env.example`
+- [ ] `deploy/frontend/production/env.example`
 - [ ] `deploy/frontend/<env>/.env.local`（密钥，git-ignored）
 
 ### 6.3 部署
@@ -146,7 +147,7 @@ load_backend_config_into_env(REPO_ROOT / "deploy")
 
 1. **密钥检查**：tracked 文件中不含硬编码密钥
 2. **Compose 校验**：所有 `docker-compose.yml` 文件语法正确
-3. **配置完整性**：三个环境的 config、vault example 与前端 env 文件均存在
+3. **配置完整性**：Agent CI 检查三环境的后端配置与 vault 示例，前端 CI 检查对应的环境模板
 4. **模型名一致性**：不存在过时的模型名引用
 
 ### 7.1 自动部署

@@ -105,8 +105,9 @@
 | 2026-09-06 | [GIM pipeline and data correction, 2026-09-06](2026-09-06-gim-pipeline-data-iteration.md) | completed | — |
 | 2026-09-21 | [npj 补充材料清理执行单](2026-09-21-npj-supplementary-cleanup-worklist.md) | completed | — |
 | 2026-09-22 | [npj 原生多语言银标准验证](2026-09-22-npj-native-validation.md) | completed; working files for human revie | — |
-| 2026-09-22 | [npj 稿件证据审阅与修订](2026-09-22-npj-paper-review.md) | completed | — |
+| 2026-09-22 | npj 稿件证据审阅与修订（原文件未随本仓库提供） | completed | — |
 | 2026-11-16 | [Pipeline Phase 3 切换为原文事实链](2026-11-16-source-fact-chain-pipeline-cutover.md) | completed | — |
 | 2026-12-06 | [Variant-case DORA 文献筛选替换 — R1](2026-12-06-variant-case-dora-screening.md) | completed | — |
 | 2026-12-12 | [Fact Chain 确定性改造执行计划](2026-12-12-fact-chain-deterministic-reform-plan.md) | implemented | —
 | 2026-12-14 | [Fact Chain v2 字段对齐、中文金标覆盖增强与灰度上线记录](2026-12-14-fact-chain-v2-catalog-alignment.md) | completed | 保留 23 个 v2 字段并将 12 个新增字段对齐 Phase 4 catalog；默认切 v2，`FACT_CHAIN_FIELD_REGISTRY=v1` 可回滚。 |
+| 2026-12-19 | [Agent、前端与评估仓库拆分](2026-12-19-repository-split.md) | completed | 记录三仓库边界、联调入口和本地路径迁移。 |

@@ -88,8 +88,6 @@ e2e_output
 **/*/.env.local
 **/*/.env.*.local
 !**/.env.example
-!deploy/frontend/dev/.env
-!deploy/frontend/production/.env
 !**/.env.j2
 database/config/.env
 
@@ -145,40 +143,12 @@ data/pipeline/*
 knowledges/
 **/knowledge_docs/
 
-# ── Benchmark ─────────────────────────────────────────────────────────────
-benchmark/pipeline/reports/*
-benchmark/pipeline/input/*
-benchmark/data/
-backend/benchmark/data/
-backend/benchmark/**/reports/
-benchmark/**/reports/
-benchmark/data/inputs/literature_acquisition/downloads/rett/report_*.json
-benchmark/data/inputs/literature_acquisition/downloads/*.jsonl
-benchmark/literature_acquisition/downloads/rett/report_*.json
-benchmark/literature_acquisition/downloads/*.jsonl
-benchmark/data/inputs/literature_acquisition/rett_config*.json
-benchmark/datasets/rett_annotation/config.yaml
-benchmark/datasets/rett_annotation/.venv/
-benchmark/datasets/rett_annotation/approved/
-benchmark/datasets/rett_annotation/draft/
-benchmark/datasets/rett_annotation/ground_truth/
-benchmark/datasets/rett_annotation/rejected/
-benchmark/datasets/rett_annotation/reports/
-benchmark/datasets/rett_annotation/test_full_fields_result.json
-benchmark/data/reports/_unmapped/
-benchmark/data/reports/paper/
-benchmark/annotation/approved/
-benchmark/annotation/draft/
-benchmark/annotation/ground_truth/
-benchmark/annotation/rejected/
-benchmark/annotation/archive/
-benchmark/analysis/dataset_curation/
-benchmark/analysis/paper_artifacts/
-benchmark/layer3/analysis/main_paper_*.py
-benchmark/annotation/**/*.md
-benchmark/annotation/**/images
-# 金标发布数据集（14 MB，含盲审标注导出）只随工作树保留，不入库
-benchmark/gold/
+# Legacy local workspaces and controlled inputs may remain after switching branches.
+/benchmark/
+/evaluation/
+/frontend/
+/deploy/frontend/
+/backend/benchmark/
 
 # ── Archive ───────────────────────────────────────────────────────────────
 **/archive/*
@@ -201,7 +171,6 @@ artifacts/
 
 # ── Data exports (manual pipeline dumps) ─────────────────────────────────
 exports/
-benchmark/data/processed/filtered_pdf_markdown_corpus/markdown/*/*.md
 **/paper/*
 **/papers/*
 **/*paper*.json

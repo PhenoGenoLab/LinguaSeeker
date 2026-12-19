@@ -75,16 +75,6 @@ jobs:
             echo "Found: $f"
           done
 
-          # Frontend env layers: dev + production
-          for f in deploy/frontend/dev/.env deploy/frontend/dev/.env.example \
-                   deploy/frontend/production/.env deploy/frontend/production/.env.example; do
-            if [[ ! -f "$f" ]]; then
-              echo "::error::Missing frontend env: $f"
-              exit 1
-            fi
-            echo "Found: $f"
-          done
-
           echo "All environment configs present."
 
           # Verify every compose environment keeps its compose + env template

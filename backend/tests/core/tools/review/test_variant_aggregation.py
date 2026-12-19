@@ -1,6 +1,6 @@
 """Tests for the server-side variant aggregation port.
 
-These cases mirror ``frontend/tests/evidence-db/variantAggregation.test.tsx``
+These cases mirror ``LinguaSeeker_frontend/tests/evidence-db/variantAggregation.test.tsx``
 to guard against behavioural drift between the Python port and the original
 TypeScript implementation.
 """
@@ -54,9 +54,7 @@ def test_single_variant_keeps_one_row() -> None:
 
 
 def test_splits_multi_variant_into_five_rows() -> None:
-    entries = aggregate_variants(
-        [make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)]
-    )
+    entries = aggregate_variants([make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)])
     assert len(entries) == 5
     assert sorted(e.variant for e in entries) == [
         "c.1126C>T",
@@ -142,9 +140,7 @@ def test_computes_review_progress_from_grouped_rows() -> None:
 
 
 def test_preserves_availability_fields_on_representative() -> None:
-    entries = aggregate_variants(
-        [make_result(has_full_text=True, has_translation=True)]
-    )
+    entries = aggregate_variants([make_result(has_full_text=True, has_translation=True)])
     assert entries[0].representative["has_full_text"] is True
     assert entries[0].representative["has_translation"] is True
 
@@ -250,18 +246,14 @@ def test_unmapped_only_returns_unknown_rows_and_stats() -> None:
 
 
 def test_projection_labels_are_canonical_before_aggregation() -> None:
-    entries = aggregate_variants(
-        [make_result(gene="GLA基因", variant="c.92C > A", disease="Fabry disease")]
-    )
+    entries = aggregate_variants([make_result(gene="GLA基因", variant="c.92C > A", disease="Fabry disease")])
 
     assert entries[0].gene == "GLA"
     assert entries[0].variant == "c.92C>A"
 
 
 def test_stats_not_inflated_by_split_rows() -> None:
-    entries = aggregate_variants(
-        [make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)]
-    )
+    entries = aggregate_variants([make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)])
     data = filter_and_paginate_variants(entries, VariantIndexFilters(page=1, page_size=50))
     # Five variant rows, but only one underlying evidence group and document.
     assert data.stats.total_variants == 5
@@ -270,12 +262,8 @@ def test_stats_not_inflated_by_split_rows() -> None:
 
 
 def test_filter_by_individual_split_variant() -> None:
-    entries = aggregate_variants(
-        [make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)]
-    )
-    data = filter_and_paginate_variants(
-        entries, VariantIndexFilters(page=1, page_size=50, variant="c.502C>T")
-    )
+    entries = aggregate_variants([make_result(variant=JOINED_VARIANT, group_id=JOINED_GROUP_ID)])
+    data = filter_and_paginate_variants(entries, VariantIndexFilters(page=1, page_size=50, variant="c.502C>T"))
     assert len(data.items) == 1
     assert data.items[0].variant == "c.502C>T"
     assert data.total == 1
@@ -299,9 +287,7 @@ def test_filter_by_source_language() -> None:
         ]
     )
 
-    data = filter_and_paginate_variants(
-        entries, VariantIndexFilters(page=1, page_size=50, source_language="zh")
-    )
+    data = filter_and_paginate_variants(entries, VariantIndexFilters(page=1, page_size=50, source_language="zh"))
 
     assert len(data.items) == 1
     assert data.items[0].source_languages == ["zh"]
@@ -325,21 +311,15 @@ def test_build_pairs_without_cartesian_product() -> None:
         },
     ]
 
-    assert build_variant_group_document_pairs(
-        rows, "FLCN:c.1177-5_-3delCTC:Birt-Hogg-Dube syndrome"
-    ) == [
+    assert build_variant_group_document_pairs(rows, "FLCN:c.1177-5_-3delCTC:Birt-Hogg-Dube syndrome") == [
         {"groupId": "group-a", "sourceDocumentId": str(doc_id("doc-1"))},
         {"groupId": "group-b", "sourceDocumentId": str(doc_id("doc-2"))},
     ]
 
 
 def test_pagination_returns_only_current_page() -> None:
-    entries = aggregate_variants(
-        [make_result(variant=f"c.{n}A>G", group_id=f"g-{n}") for n in range(10)]
-    )
-    data = filter_and_paginate_variants(
-        entries, VariantIndexFilters(page=2, page_size=3)
-    )
+    entries = aggregate_variants([make_result(variant=f"c.{n}A>G", group_id=f"g-{n}") for n in range(10)])
+    data = filter_and_paginate_variants(entries, VariantIndexFilters(page=2, page_size=3))
     assert len(data.items) == 3
     assert data.total == 10
     assert data.page == 2
