@@ -174,6 +174,9 @@ class SourceLocation(BaseModel):
         "patients",
     ]
     context_ref: str
+    subject_id: str | None = None
+    subject_scope: str | None = None
+    subject_basis: Literal["quote", "paragraph_heading", "index_role"] | None = None
     text_snippet: str
     block_index: int = -1
     bbox: list[int] = Field(default_factory=list)

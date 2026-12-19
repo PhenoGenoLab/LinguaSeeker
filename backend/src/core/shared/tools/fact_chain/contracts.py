@@ -187,6 +187,7 @@ class Subject(BaseModel):
     status: SubjectStatus
     subject_id: str | None = None
     scope: SubjectScope = SubjectScope.UNKNOWN
+    basis: Literal["quote", "paragraph_heading", "index_role"] | None = None
 
     @model_validator(mode="after")
     def validate_subject(self, info: ValidationInfo) -> Subject:
@@ -309,10 +310,15 @@ class EnglishView(BaseModel):
     status: EnglishStatus
     english_text: str | None
     polarity: Polarity
-    subject: Subject
+    subject: Annotated[Subject, SkipValidation()]
     presentation_version: str | None
     model_id: str | None = None
     error: str | None = None
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def validate_source_subject(cls, value: object) -> Subject:
+        return SourceFact.allow_scoped_unknown_subject_on_read(value)
 
 
 class BilingualRow(BaseModel):

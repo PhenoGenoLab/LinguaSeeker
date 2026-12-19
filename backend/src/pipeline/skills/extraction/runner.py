@@ -22,6 +22,7 @@ from src.core.shared.tools.fact_chain.contracts import (
     DocumentWindow,
     Rejection,
     SourceDocument,
+    SourceFact,
     SourceHashMismatch,
     StageName,
     StageOutcome,
@@ -251,7 +252,12 @@ class ChainRunner(TranslationStage):
             return StageOutcome.FAILURE, f"provider or schema failure after retries: {error}"
 
         llm_candidates = list(fallback.candidates_by_window.get(window.window_id, ()))
-        merged = merge_candidates(rule_candidates, llm_candidates)
+        # v2 validates subject labels against quotes before deduplicating in _add_candidates.
+        if self.config.field_registry_version == "v2":
+            merged = [candidate.to_candidate_dict() for candidate in rule_candidates]
+            merged.extend(llm_candidates)
+        else:
+            merged = merge_candidates(rule_candidates, llm_candidates)
         added = self._add_candidates(run, document, window, merged)
         return StageOutcome.SUCCESS, f"{added} facts from {len(merged)} candidates"
 
@@ -290,10 +296,19 @@ class ChainRunner(TranslationStage):
         """Validate candidates into facts, recording one rejection per violation."""
         added = 0
         seen_ids = {fact.fact_id for fact in run.facts}
-        seen_values = {
-            (fact.field_id, comparison_needle(fact.raw_value), fact.subject.status.value, fact.subject.subject_id)
-            for fact in run.facts
-        }
+
+        def key(fact: SourceFact) -> tuple[str, str, str, str | None, str, int]:
+            v2 = self.config.field_registry_version == "v2"
+            return (
+                fact.field_id,
+                comparison_needle(fact.raw_value),
+                fact.subject.status.value,
+                fact.subject.subject_id,
+                fact.polarity.value if v2 else "",
+                fact.span_start if v2 and not fact.subject.subject_id else -1,
+            )
+
+        seen_values = {key(fact) for fact in run.facts}
         for candidate in candidates:
             try:
                 fact = candidate_to_fact(
@@ -323,12 +338,7 @@ class ChainRunner(TranslationStage):
                     detail="same source fact found in overlap",
                 )
                 continue
-            identity = (
-                fact.field_id,
-                comparison_needle(fact.raw_value),
-                fact.subject.status.value,
-                fact.subject.subject_id,
-            )
+            identity = key(fact)
             if identity in seen_values:
                 run.event(
                     StageName.EXTRACT,

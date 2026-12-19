@@ -186,6 +186,78 @@ def derive_fact_id(
     return "F-" + sha256_text(canonical_json(identity))[:16]
 
 
+# Identifiers are scoped to the document, never to an extraction window.
+_NUMBERED_SUBJECT = re.compile(
+    r"(?<![a-z])(?P<kind>patient|case|caso(?: clínico)?|paciente|症例|病例|患者|family|familia|家系|cohort|cohorte|队列|コホート)"
+    r"\s*(?:no\.?|#|第|[-:])?\s*(?P<number>[0-9]{1,4})(?![a-z0-9])"
+    r"(?!\s*(?:代|世代|岁|歳|年|月|天|日|例|名|人|años?|years?|months?|weeks?|days?|kg|cm|mg|%|[./-]\d))",
+    re.I,
+)
+_AMBIGUOUS_SUBJECT = re.compile(
+    r"(?:\b(?:mother|father|madre|padre|parents|siblings?)\b|父|母|同胞|兄弟|姐妹|姉妹|\d\s*(?:and|y|和|及|、|,|と|&)\s*\d)",
+    re.I,
+)
+
+
+_INDEX_CASE = re.compile(
+    r"先证者|先證者|発端者|\b(?:proband|probando|probanda)\b|该患儿|本患儿|该患者|本患者|本症例|本例|"
+    r"\b(?:our patient|nuestro paciente|nuestra paciente)\b",
+    re.I,
+)
+_MULTI_CASE = re.compile(
+    r"\b(?:cohort|cohorte|patients|cases|pacientes|casos|families|familias|probands)\b|"
+    r"队列|隊列|コホート|多例|多家系|双胎|双生|[2-9二三四五六七八九多十]\s*(?:个)?(?:例|名|家系)|"
+    r"\d{2,}\s*(?:例|名|家系)|症例[一二三]|病例[一二三]",
+    re.I,
+)
+
+
+def _source_subject(quote: str, scope: SubjectScope) -> str | None:
+    if scope in (SubjectScope.GENERAL_BACKGROUND, SubjectScope.EXTERNAL_CASE):
+        return None
+    text = unicodedata.normalize("NFKC", quote).casefold()
+    if _AMBIGUOUS_SUBJECT.search(text):
+        return None
+    ids = set()
+    pedigree = re.findall(r"(?<![a-z0-9])((?:ii|iii|iv|vi{0,3}|ix|x))[-:](\d{1,3})(?![a-z0-9])", text)
+    for generation, number in pedigree:
+        ids.add(f"pedigree-{generation.upper()}-{number}")
+    for match in _NUMBERED_SUBJECT.finditer(text):
+        kind = match["kind"]
+        if kind in ("family", "familia", "家系"):
+            prefix = "family"
+        elif kind in ("cohort", "cohorte", "队列", "コホート"):
+            prefix = "cohort"
+        else:
+            prefix = "patient"
+        if scope == SubjectScope.COHORT and prefix != "cohort":
+            return None
+        ids.add(f"{prefix}-{match['number']}")
+    if len(ids) != 1:
+        return None
+    selected = next(iter(ids))
+    if scope == SubjectScope.COHORT and not selected.startswith("cohort-"):
+        return None
+    return selected
+
+
+_CASE_HEADING = re.compile(r"(?:^|\n)[ \t]*(?:病例|症例|case|caso(?: clínico)?)\s*\d{1,4}\s*[.:：。]", re.I)
+_SECTION_BREAK = re.compile(r"\n\s*\n|\f|\n#|参考文献|discussion|参考資料|discusión|references", re.I)
+
+
+def _heading_subject(text: str, start: int, end: int, scope: SubjectScope) -> str | None:
+    # Work against document offsets, not window offsets: overlap must not change ownership.
+    heading = None
+    for match in _CASE_HEADING.finditer(text, max(0, start - 600), start):
+        heading = match.start()
+    if heading is None:
+        return None
+    paragraph = text[heading:end].lstrip(" \t\n")
+    if _SECTION_BREAK.search(paragraph):
+        return None
+    return _source_subject(paragraph, scope)
+
+
 def candidate_to_fact(
     candidate: object,
     *,
@@ -249,14 +321,6 @@ def candidate_to_fact(
         scope = SubjectScope(raw_scope)
     else:
         scope = SubjectScope.UNKNOWN
-    subject = Subject.model_validate(
-        {
-            "status": SubjectStatus(subject_status),
-            "subject_id": subject_id,
-            "scope": scope,
-        },
-        context={"allow_scoped_unknown": registry_version == "v2"},
-    )
 
     # A quote occurring twice in the window cannot be attributed to one location.
     # Compare in the same normalized form used for location so whitespace or
@@ -273,6 +337,34 @@ def candidate_to_fact(
     if comparison_needle(document.text[span[0] : span[1]]) != quote_needle:
         raise ChainContractError("span_quote_mismatch", f"{span[0]}:{span[1]}")
 
+    basis = None
+    if registry_version == "v2":
+        literal = document.text[span[0] : span[1]]
+        subject_id = _source_subject(literal, scope)
+        if subject_id:
+            basis = "quote"
+        elif scope in (SubjectScope.CURRENT_CASE, SubjectScope.UNKNOWN):
+            subject_id = _heading_subject(document.text, span[0], span[1], scope)
+            if subject_id:
+                basis = "paragraph_heading"
+        if (
+            not subject_id
+            and scope in (SubjectScope.CURRENT_CASE, SubjectScope.UNKNOWN)
+            and _INDEX_CASE.search(literal)
+            and not _AMBIGUOUS_SUBJECT.search(literal)
+            and not _NUMBERED_SUBJECT.search(document.text)
+            and not _MULTI_CASE.search(document.text)
+        ):
+            # One document-scoped role, never an invented case number.
+            subject_id = "index-case"
+            basis = "index_role"
+        subject_status = SubjectStatus.KNOWN.value if subject_id else SubjectStatus.UNKNOWN.value
+        if subject_id and subject_id.startswith("cohort-"):
+            scope = SubjectScope.COHORT
+    subject = Subject.model_validate(
+        dict(status=subject_status, subject_id=subject_id, scope=scope, basis=basis),
+        context={"allow_scoped_unknown": registry_version == "v2"},
+    )
     fact_id = derive_fact_id(
         document_id=document.document_id,
         source_hash=document.source_hash,

@@ -144,6 +144,77 @@ def test_v2_prompt_is_sent_and_versioned_by_content() -> None:
     assert "B.clinical_symptoms [presented]" in EXTRACT_PROMPT_V2
 
 
+@pytest.mark.parametrize(
+    ("prefix", "expected"),
+    [
+        ("Patient 2", "patient-2"),
+        ("Caso clínico 2", "patient-2"),
+        ("症例２", "patient-2"),
+        ("患者2", "patient-2"),
+        ("家系4", "family-4"),
+        ("Cohorte 3", "cohort-3"),
+        ("II-3", "pedigree-II-3"),
+        ("患者65岁", None),
+        ("家系 5 代 91 人中", None),
+        ("患者 17 例", None),
+        ("患者2及3", None),
+        ("Paciente 5 años", None),
+        ("患者1的母亲", None),
+        ("Patient 1 and Patient 2", None),
+        ("The patient", None),
+        ("先证者", "index-case"),
+        ("発端者", "index-case"),
+        ("Nuestro paciente", "index-case"),
+        ("先证者的母亲", None),
+        ("2例中该患者", None),
+        ("Cohort 3 and patient 2", None),
+    ],
+)
+def test_v2_subject_comes_from_quote_not_window(prefix, expected):
+    from src.core.tools.extraction.projection import project_dual_result
+
+    text = prefix + " had Stickler syndrome."
+    doc = SourceDocument(document_id="d", language="en", text=text, source_hash=sha256_text(text))
+    candidate = diagnosis_candidate()
+    candidate.update(quote=text, subject_id="w0000")
+    run = ChainRunner(FakeProvider([candidate]), config("v2")).run(doc)
+    assert run.facts[0].subject.subject_id == expected
+    assert run.english[0].subject == run.facts[0].subject
+    restored = type(run).model_validate_json(run.model_dump_json())
+    assert restored.english[0].subject == run.facts[0].subject
+    result = project_dual_result(run)
+    item = result.original_result.evidence_items[0]
+    assert item.source is not None and item.source.subject_id == expected and item.source.context_ref == "w0000"
+    assert item.source.model_dump(mode="json")["subject_id"] == expected
+
+
+@pytest.mark.parametrize(
+    ("separator", "expected"), [(" ", "patient-3"), ("\n\n", None), ("\f", None), (" Patient 4 was admitted. ", None)]
+)
+def test_heading_never_crosses_case_boundaries(separator, expected):
+    text = "Caso 3: varón." + separator + QUOTE
+    doc = SourceDocument(document_id="d", language="es", text=text, source_hash=sha256_text(text))
+    run = ChainRunner(FakeProvider([diagnosis_candidate()]), config("v2")).run(doc)
+    assert run.facts[0].subject.subject_id == expected
+    assert run.facts[0].subject.basis == ("paragraph_heading" if expected else None)
+
+
+def test_nearest_new_case_heading_replaces_previous_patient():
+    text = "Caso 1: mujer.\nCaso 2: varón. " + QUOTE
+    doc = SourceDocument(document_id="d", language="es", text=text, source_hash=sha256_text(text))
+    run = ChainRunner(FakeProvider([diagnosis_candidate()]), config("v2")).run(doc)
+    assert run.facts[0].subject.subject_id == "patient-2"
+    assert run.facts[0].subject.basis == "paragraph_heading"
+
+
+def test_v2_different_patients_survive_candidate_deduplication():
+    texts = ["Patient 1 had Stickler syndrome.", "Paciente 2 had Stickler syndrome."]
+    text = " ".join(texts)
+    doc = SourceDocument(document_id="d", language="en", text=text, source_hash=sha256_text(text))
+    run = ChainRunner(FakeProvider([dict(diagnosis_candidate(), quote=q) for q in texts]), config("v2")).run(doc)
+    assert {f.subject.subject_id for f in run.facts} == {"patient-1", "patient-2"}
+
+
 def test_v2_translation_uses_registry_modes_without_key_error() -> None:
     provider = FakeProvider()
     chain_config = config("v2")
