@@ -199,3 +199,12 @@ def test_chain_records_checkout_revision_for_local_runs(monkeypatch):
     root = Path(__file__).resolve().parents[2]
     expected = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     assert make_service().run(make_document()).agent_revision == expected
+
+
+def test_no_revision_claim_when_git_lookup_fails(monkeypatch):
+    def missing_git(*args, **kwargs):
+        raise OSError("Git unavailable")
+
+    monkeypatch.delenv("AGENT_REVISION", raising=False)
+    monkeypatch.setattr("src.pipeline.skills.extraction.runner.subprocess.check_output", missing_git)
+    assert make_service().run(make_document()).agent_revision is None

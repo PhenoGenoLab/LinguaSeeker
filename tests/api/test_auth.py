@@ -460,3 +460,14 @@ async def test_invalid_explicit_key_is_rejected_consistently(_mock_config_with_a
     ) as client:
         for path in ("/api/v1/auth/me", "/api/v1/pipeline/runs"):
             assert (await client.get(path, headers={"X-API-Key": uuid4().hex})).status_code == 401
+
+
+def test_production_signing_never_falls_back_to_public_key(_mock_config_with_api_key):
+    from src.api.auth import _get_signing_key
+
+    settings = _mock_config_with_api_key.return_value
+    settings.environment = "production"
+    assert settings.is_production
+    assert not _get_signing_key()
+    settings.session_signing_key = uuid4().hex
+    assert _get_signing_key() == settings.session_signing_key
