@@ -20,7 +20,7 @@
 # Examples:
 #   ./deploy/scripts/offline_deploy.sh config
 #   TAG=20261202 ./deploy/scripts/offline_deploy.sh image
-#   ./deploy/scripts/offline_deploy.sh hotfix backend/src/dao/postgresql/graph_repository.py
+#   ./deploy/scripts/offline_deploy.sh hotfix src/dao/postgresql/graph_repository.py
 # ==============================================================================
 set -euo pipefail
 
@@ -83,15 +83,17 @@ cmd_config() {
 
 # ── image (full offline delta build) ──────────────────────────────────────
 cmd_image() {
-    require_file backend/Dockerfile
+    require_file Dockerfile
     local f
     for f in "$@"; do
-        if [[ ! "$f" =~ ^backend/src/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+$ || "$f" == */.* ]]; then
-            echo "ERROR: scoped image paths must be source files under backend/src/: $f" >&2
+        if [[ ! "$f" =~ ^src/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+$ || "$f" == */.* ]]; then
+            echo "ERROR: scoped image paths must be source files under src/: $f" >&2
             return 2
         fi
         require_file "$f"
     done
+    # A delta keeps its base layers. An old checkout may include local config.
+    run bash "$SCRIPT_DIR/check_agent_image.sh" "$BASE_IMAGE"
     local dockerfile; dockerfile="$(mktemp)"
     {
         printf 'FROM %s\n' "$BASE_IMAGE"
@@ -101,13 +103,17 @@ cmd_image() {
             done
         else
             cat <<EOF
-COPY --chown=deploy:deploy backend/ /app/backend/
+COPY --chown=deploy:deploy app/ /app/app/
+COPY --chown=deploy:deploy src/ /app/src/
+COPY --chown=deploy:deploy docker-entrypoint.sh /app/docker-entrypoint.sh
+COPY --chown=deploy:deploy libs/config-loader/src/acmg_config_loader /opt/venv/lib/python3.12/site-packages/acmg_config_loader
 COPY --chown=deploy:deploy database/ /app/database/
 COPY --chown=deploy:deploy deploy/backend/config /app/deploy/backend/config
 COPY --chown=deploy:deploy scripts/ /app/scripts/
-RUN rm -rf /app/backend/src/dao/neo4j /app/backend/tests/dao/neo4j \\
- && chmod +x /app/backend/docker-entrypoint.sh
-WORKDIR /app/backend
+RUN chmod +x /app/docker-entrypoint.sh
+WORKDIR /app
+ENTRYPOINT ["/app/docker-entrypoint.sh"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--proxy-headers", "--forwarded-allow-ips", "127.0.0.1,172.16.0.0/12"]
 EOF
         fi
     } > "$dockerfile"
@@ -115,10 +121,11 @@ EOF
     run env DOCKER_BUILDKIT=1 docker build -f "$dockerfile" -t "$IMAGE:$TAG" "$REPO_ROOT"
     rm -f "$dockerfile"
     say "smoke-testing image"
-    run docker run --rm \
+    run bash "$SCRIPT_DIR/check_agent_image.sh" "$IMAGE:$TAG"
+    run docker run --rm --network none \
         -e ENVIRONMENT=production -e POSTGRES_PASSWORD=dummy -e REDIS_PASSWORD=dummy -e API_KEY=dummy \
         --entrypoint /bin/sh "$IMAGE:$TAG" -c \
-        'test -x /app/backend/docker-entrypoint.sh && cd /app/database && /opt/venv/bin/alembic -c alembic.ini heads | grep -q head && echo IMAGE_OK'
+        '/opt/venv/bin/alembic -c database/alembic.ini heads | grep -q head && echo IMAGE_OK'
     local archive="/tmp/lingua-backend-$TAG.tar.gz"
     say "saving image to $archive"
     run bash -o pipefail -c 'docker save "$1" | gzip -1 > "$2"' _ "$IMAGE:$TAG" "$archive"
@@ -129,14 +136,14 @@ EOF
 
 # ── hotfix (single-file incremental) ──────────────────────────────────────
 cmd_hotfix() {
-    [[ $# -gt 0 ]] || { echo "ERROR: pass changed files, e.g. hotfix backend/src/x.py" >&2; exit 2; }
+    [[ $# -gt 0 ]] || { echo "ERROR: pass changed files, e.g. hotfix src/x.py" >&2; exit 2; }
     local paths=()
     local f
     for f in "$@"; do
         require_file "$f"
         case "$f" in
-            backend/*|database/*|scripts/*|deploy/backend/config/*) paths+=("$f") ;;
-            *) echo "ERROR: unsupported path (must be backend/, database/, scripts/, deploy/backend/config/): $f" >&2; exit 2 ;;
+            app/*|src/*|libs/*|database/*|scripts/*|deploy/backend/config/*) paths+=("$f") ;;
+            *) echo "ERROR: unsupported path (must be app/, src/, libs/, database/, scripts/, deploy/backend/config/): $f" >&2; exit 2 ;;
         esac
     done
     say "staging ${#paths[@]} file(s) on server"
@@ -161,9 +168,10 @@ curl -fsS -m 30 -H \"X-API-Key: \$KEY\" 'http://127.0.0.1:56978/api/v1/graphrag/
 }
 
 usage() {
-    sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "$SCRIPT_DIR/offline_deploy.sh" | sed 's/^# \{0,1\}//'
 }
 
+cd "$REPO_ROOT"
 case "${1:-}" in
     config) shift; cmd_config "$@" ;;
     image)  shift; cmd_image "$@" ;;

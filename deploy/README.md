@@ -1,6 +1,6 @@
 # deploy
 
-> 本仓库只部署 Agent。前端由同级 LinguaSeeker_frontend 仓库构建并维护静态站点。
+> 本仓库只部署 Agent。前端由同级 `../frontend/` 仓库构建并维护静态站点。
 
 ## 目录
 
@@ -41,7 +41,7 @@ docker compose -f deploy/backend/staging/docker-compose.yml up -d
 docker compose -f deploy/backend/production/docker-compose.yml up -d
 ```
 
-示例注释中的 `deploy/frontend/dev/.env.local` 相对于前端仓库。生产 Compose 注释中的 `frontend/dist/` 指同级 `LinguaSeeker_frontend/dist/`。
+示例注释中的 `deploy/frontend/dev/.env.local` 相对于前端仓库。生产 Compose 注释中的 `../frontend/dist/` 指同级前端的构建产物。
 
 前端开发代理通过 `BACKEND_URL` 选择 Agent 地址。生产反向代理转发业务 API、任务 API 与健康检查，移除站点挂载前缀。
 
@@ -49,15 +49,17 @@ docker compose -f deploy/backend/production/docker-compose.yml up -d
 
 上传目标从本地仓库执行，经普通 SSH 到 `SSH_HOST`（默认 `npd`），不调用远端 Docker 或 `sudo`。镜像加载、容器重建由有 Docker 权限的生产操作者另行执行。
 
+首次切换到 Agent 根目录布局时，按[主机部署指南](../docs/active/2026-06-27-backend-host-deployment-guide.md)准备依赖归档，执行 `./deploy/scripts/build_push_backend_image.sh --no-push --tag agent-base`。后续增量构建可指定 `BASE_IMAGE=lingua-seeker-backend:local`。构建前会检查本地基础镜像的工作目录、入口和配置文件，旧版 `/app/backend` 镜像需要完整重建。
+
 ```bash
 # 1) 同步 compose / 生产 YAML（默认不覆盖 .env 与 vault，密钥以服务器为准）
 make deploy-config
 
-# 2) 本地构建并上传离线镜像（可用 FILES 仅覆盖指定 backend/src/ 源文件）
+# 2) 本地构建并上传离线镜像（可用 FILES 仅覆盖指定 src/ 源文件）
 make deploy-image TAG=20261202
 
 # 3) 或仅上传变更文件，不修改镜像或运行中的容器
-make deploy-hotfix FILES="backend/src/dao/postgresql/graph_repository.py"
+make deploy-hotfix FILES="src/dao/postgresql/graph_repository.py"
 
 # 4) 由生产操作者载入并启用镜像后，验收现网
 make deploy-verify
@@ -75,7 +77,7 @@ make deploy-verify
 | staging | `deploy/backend/staging/docker-compose.yml` | `deploy/backend/config/environments/staging.yaml` + `deploy/backend/config/vault/staging.yaml`；`deploy/backend/staging/.env` |
 | production | `deploy/backend/production/docker-compose.yml` | `deploy/backend/config/environments/production.yaml` + `deploy/backend/config/vault/production.yaml`；`deploy/backend/production/.env` |
 
-- 后端分层配置在 `deploy/backend/config/`；前端 Vite 环境模板在同级 `LinguaSeeker_frontend/deploy/frontend/{dev,staging,production}/env.example`。
+- 后端分层配置在 `deploy/backend/config/`；前端 Vite 环境模板在同级 `../frontend/deploy/frontend/{dev,staging,production}/env.example`。
 - compose 只读挂载 `deploy/backend/config/...` 到容器内 `/app/deploy/backend/config/...`，不再保留副本。
 - 本仓库忽略 `.env` 和 `deploy/backend/config/vault/*.yaml`。前端的 `.env.local` 由前端仓库单独忽略。
 - 数据库凭据以 `06_Docker/database/.env` 为准，必须与 `deploy/backend/config/vault/development.yaml` 一致；该 stack 用 external 卷引用旧的 `dev-infra_*` 数据卷，数据不迁移。
@@ -107,7 +109,7 @@ docker compose -p backend-host down    # 仅在预发布主机执行
 Internet
     |
     v
- nginx / 静态托管  ── /            → LinguaSeeker_frontend/dist（SPA）
+ nginx / 静态托管  ── /            → ../frontend/dist（SPA）
     |
     +── /api/v1, /api/v2, /health ─→ Backend (FastAPI :8000)
                                           |

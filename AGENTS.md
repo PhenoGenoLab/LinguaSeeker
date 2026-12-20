@@ -2,7 +2,7 @@
 
 项目规范文档 — 所有参与本项目的开发者与 AI Agent 必须遵守以下规则。
 
-本仓库负责 Agent。前端与评估分别在同级独立仓库 `LinguaSeeker_frontend` 和 `LinguaSeeker_eval`。以下前端开发、测试、配置规则适用于前端仓库，路径以该仓库根目录为准。跨仓库操作见 `docs/archive/plans/2026-12-19-repository-split.md`。
+本仓库位于 `01_ACMG_Lingua/agent/`。同级 `../frontend/` 和 `../eval/` 分别对应 `LinguaSeeker_frontend` 和 `LinguaSeeker_eval`，三个目录各自独立管理 Git。以下前端开发、测试、配置规则适用于前端仓库，路径以该仓库根目录为准。跨仓库操作见 `docs/archive/plans/2026-12-20-agent-root.md`。
 
 ---
 
@@ -16,12 +16,12 @@
   - **C/C++**: `cmake`
 - 禁止直接使用系统环境安装或管理任何项目依赖。
 - 所有依赖版本必须在对应配置文件中明确声明（`pyproject.toml` / `package.json`），锁文件为 `uv.lock` / `bun.lock`。
-- **Rust 原生扩展已独立成独立项目**:本仓库不 vendor、不构建、不测试 Rust crate,只通过 PyPI 的 `rust-io` wheel 消费(`rust_io.net` / `rust_io.files`)。`backend/libs/` 下只保留纯 Python 库(`config-loader`、`lit-acquisition` 源码);禁止把 crate 重新加回本仓库。
+- **Rust 原生扩展已独立成独立项目**:本仓库不 vendor、不构建、不测试 Rust crate,只通过 PyPI 的 `rust-io` wheel 消费(`rust_io.net` / `rust_io.files`)。`libs/` 下只保留纯 Python 库(`config-loader`、`lit-acquisition` 源码);禁止把 crate 重新加回本仓库。
 
 ### 2. 业务代码目录
 
 - 除主入口文件外，所有业务代码必须放入 **`src/`** 目录。
-- Backend 入口：`backend/app/main.py`；业务逻辑放 `backend/src/` 及其子目录。
+- Backend 入口：`app/main.py`；业务逻辑放 `src/` 及其子目录。
 - Frontend 入口：Vite + React 应用入口为 `src/main.tsx`；页面放 `src/pages/`；组件放 `src/components/`。
 
 ### 2.1 架构偏好 — 编排式垂直切片架构
@@ -30,7 +30,7 @@
 - 编排层只负责流程拓扑、全局状态、路由决策与节点可观测性；不得包含具体业务规则。
 - 垂直特性包负责完整业务闭环：对编排器暴露 `api.py`/Node 接口，内部使用 `core.py` 放纯业务逻辑，`providers.py` 封装 LLM/DB/Rust I/O/外部服务，`contracts.py` 或 `schema.py` 放强类型契约。
 - 全局状态使用 Pydantic 模型作为单一真相源；节点之间通过类型化状态增量通信，禁止裸 `dict` 作为稳定跨模块契约。
-- 本仓库 Backend 映射（单向依赖）：`backend/src/pipeline/graph/` 负责编排（topology、phases、routing）；`backend/src/pipeline/skills/` 实现各专业 agent（prompt、模型调用、控制流）；`backend/src/core/tools/` 放 skills 交给 agent 的具体工具。`backend/src/runs/` 是一次 run 的运行时（runner、dispatcher、状态持久化），`backend/src/core/` 只放配置、`foundation/`、`shared/`、`tools/`、`adapters/`，不含 agent 实现；`backend/src/utils/`、`backend/src/dao/`、Rust crates 是 Shared infrastructure。
+- 本仓库 Backend 映射（单向依赖）：`src/pipeline/graph/` 负责编排（topology、phases、routing）；`src/pipeline/skills/` 实现各专业 agent（prompt、模型调用、控制流）；`src/core/tools/` 放 skills 交给 agent 的具体工具。`src/runs/` 是一次 run 的运行时（runner、dispatcher、状态持久化），`src/core/` 只放配置、`foundation/`、`shared/`、`tools/`、`adapters/`，不含 agent 实现；`src/utils/`、`src/dao/`、Rust crates 是 Shared infrastructure。
 - Frontend 映射：`src/pages/` 负责页面级编排，`src/features/<feature>/` 与 `src/lib/hooks/` 承载垂直 UI 特性，`src/components/`（antd 衍生组件）、`src/lib/api/`、`src/lib/types/`、`src/stores/` 为共享基础设施。
 
 ### 3. 文档管理
@@ -42,9 +42,9 @@
 ### 4. 测试文件目录
 
 - 所有测试文件统一放入 **`tests/`**。
-- Backend 测试：`backend/tests/`
+- Backend 测试：`tests/`
 - Frontend 测试：`tests/`
-- Rust 扩展：不在本仓库构建，依赖 PyPI 的 `rust-io`；`backend/libs/config-loader/` 的测试在 `backend/libs/config-loader/tests/`
+- Rust 扩展：不在本仓库构建，依赖 PyPI 的 `rust-io`；`libs/config-loader/` 的测试在 `libs/config-loader/tests/`
 
 ### 5. 进度记录
 
@@ -332,12 +332,14 @@
 - `session_signing_key` 仅用于 HMAC-SHA256 签名 `ce_session` cookie。
 - 生产环境**禁止**依赖回退行为（`session_signing_key` 为空时自动使用 `api_key`）。
 - 新增环境时，必须在 `vault/<env>.yaml` 中同时配置两个独立密钥。
+- 认证依赖、会话校验与签名密钥选择由 `src/api/auth.py` 管理。路由处理函数必须通过 `Depends(require_api_key)` 注入类型为 `str | None` 的 `_api_key` 参数。
+- 登录、注销和当前用户接口位于 `src/api/v1/auth.py`。`ce_session` 由 Base64url 编码的载荷与签名组成，以点分隔。载荷中的 `exp` 为过期时间戳，默认会话时长为 8 小时。
 
 #### 29.2 SSRF 防护
 
 - 所有发起外部 HTTP 请求的代码**必须**在请求前和重定向后校验目标 URL，拒绝私有/保留 IP 地址。
-- 使用 `validate_url_safe()` 函数（DNS 解析 + 私有 IP 检查），已实现于 `backend/src/utils/security/ssrf.py`，调用点在 `backend/src/core/tools/parsing/orchestrator.py`（请求前 + 重定向后各一次）。
-  - 在线文献获取已委托给 `lit-acquisition` SDK（本地路径依赖 `../05_lit-acquisition`，editable），其 `net` 层内置同等的 SSRF 校验
+- 使用 `validate_url_safe()` 函数（DNS 解析 + 私有 IP 检查），已实现于 `src/utils/security/ssrf.py`，调用点在 `src/core/tools/parsing/orchestrator.py`（请求前 + 重定向后各一次）。
+  - 在线文献获取已委托给 `lit-acquisition` SDK（依赖版本由 `pyproject.toml` 和 `uv.lock` 锁定），其 `net` 层内置同等的 SSRF 校验
 - 新增外部 HTTP 请求代码时，**必须**复用上述函数或等效的 SSRF 校验逻辑。
 
 #### 29.3 推理服务安全边界
@@ -366,9 +368,9 @@ Lingua Seeker is a Multi-Agent infrastructure platform for medical genetics lite
 
 ### Architecture
 
-#### Backend (`backend/`)
+#### Agent (repository root)
 
-FastAPI async application. Business logic lives in `backend/src/` (not `app/`) and should prefer **Orchestrated Vertical Slice Architecture** for new modules: `src/pipeline/graph/` owns the LangGraph topology and phase adapters, `src/pipeline/skills/<agent>/` implements the agents (prompts, model calls, control flow), and `src/core/tools/<agent>/` holds the deterministic tools they call; `src/runs/` owns the outer runtime (run lifecycle: Pydantic graph state, runner, dispatcher, persistence, node telemetry); `src/core/` holds only foundation (`config`, `auth`), shared deterministic tools/DTOs and external protocol adapters; `src/dao/`, `src/utils/`, Rust crates, and shared clients provide infrastructure.
+FastAPI async application. Business logic lives in `src/` (not `app/`) and should prefer **Orchestrated Vertical Slice Architecture** for new modules: `src/pipeline/graph/` owns the LangGraph topology and phase adapters, `src/pipeline/skills/<agent>/` implements the agents (prompts, model calls, control flow), and `src/core/tools/<agent>/` holds the deterministic tools they call; `src/runs/` owns the outer runtime (run lifecycle: Pydantic graph state, runner, dispatcher, persistence, node telemetry); `src/core/` holds only foundation (`config`, `auth`), shared deterministic tools/DTOs and external protocol adapters; `src/dao/`, `src/utils/`, Rust crates, and shared clients provide infrastructure.
 
 ```
 src/
@@ -400,7 +402,7 @@ Configuration: `src/core/config.py` loads layered YAML from `deploy/backend/conf
 | `rust_io.files` | Local + S3 file I/O, dedup, parallel ops, archive (zip/tar/gzip), SHA-256 |
 
 `src/utils/rust_io.py` imports both submodules lazily and degrades to pure-Python
-fallbacks when the wheel is missing. Online literature acquisition is delegated to the external `lit-acquisition` SDK (local path dependency `../05_lit-acquisition`, editable; wired in `src/api/wiring.py`); its gateway calls `net_io.fetch_one()` for HTTP I/O when the Rust extension is importable and falls back to pure-Python `httpx` otherwise.
+fallbacks when the wheel is missing. Online literature acquisition is delegated to the external `lit-acquisition` SDK (version pinned in `pyproject.toml` and `uv.lock`; wired in `src/api/wiring.py`); its gateway calls `net_io.fetch_one()` for HTTP I/O when the Rust extension is importable and falls back to pure-Python `httpx` otherwise.
 
 #### External Inference Services (not in this repo)
 
@@ -436,7 +438,6 @@ Local development uses separate processes for the frontend (`:3000`) and Agent (
 All Python operations must go through `uv`. Never use system `pip`.
 
 ```bash
-cd backend
 
 # Install dependencies
 uv pip install -e ".[dev]"
@@ -466,7 +467,7 @@ uv lock
 Bun is both the package manager and runtime. No separate Node.js/nvm installation needed.
 
 ```bash
-cd ../LinguaSeeker_frontend
+cd ../frontend
 bun install --frozen-lockfile
 bun run dev          # Vite dev server
 bun run lint         # ESLint
@@ -481,7 +482,7 @@ bun run test         # Vitest
 The native extension is consumed as the published wheel: `rust-io>=0.3.0,<1.0.0`
 (PyPI), which provides `rust_io`, `rust_io.net` and `rust_io.files`. The repo no
 longer vendors the crates, so there is nothing to `cargo test` or `maturin
-develop` here; upgrade the pin in `backend/pyproject.toml` to pick up a release.
+develop` here; upgrade the pin in `pyproject.toml` to pick up a release.
 
 #### External Inference Services
 
@@ -501,7 +502,7 @@ Run `make dev-up` and `make dev-backend` in the Agent checkout. Start the fronte
 
 #### Literature Provider System
 
-Literature acquisition is delegated to the external `lit-acquisition` SDK (local path dependency `../05_lit-acquisition`, editable): gateway + provider backends (Crossref, OpenAlex, EuropePMC, PMC, DOAJ, J-STAGE, Unpaywall, Semantic Scholar, ...), multilingual query translation, LLM relevance gate, provider health tracking, and web-search adapters (Firecrawl/Tavily/SerpApi). Rust `net_io` handles HTTP I/O when importable; otherwise pure-Python `httpx`. SDK config (LLM keys, web-search keys, proxy) is bridged from backend YAML config in `src/api/wiring.py`.
+Literature acquisition is delegated to the external `lit-acquisition` SDK (version pinned in `pyproject.toml` and `uv.lock`): gateway + provider backends (Crossref, OpenAlex, EuropePMC, PMC, DOAJ, J-STAGE, Unpaywall, Semantic Scholar, ...), multilingual query translation, LLM relevance gate, provider health tracking, and web-search adapters (Firecrawl/Tavily/SerpApi). Rust `net_io` handles HTTP I/O when importable; otherwise pure-Python `httpx`. SDK config (LLM keys, web-search keys, proxy) is bridged from backend YAML config in `src/api/wiring.py`.
 
 #### Configuration
 
@@ -509,6 +510,6 @@ All config data lives in `deploy/backend/config/` or explicit environment variab
 
 #### Testing
 
-- Backend: `pytest` with `pytest-asyncio` for async tests. Tests mirror source structure under `backend/tests/`.
+- Backend: `pytest` with `pytest-asyncio` for async tests. Tests mirror source structure under `tests/`.
 - Frontend: tests under `tests/`.
 - Rust: `rust-io` comes from PyPI; verify with `python -c "import rust_io.net, rust_io.files"`.

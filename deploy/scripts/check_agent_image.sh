@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Check the image without its entrypoint or any deployment mounts.
+set -euo pipefail
+
+image="${1:?pass a local Agent image}"
+if ! docker run --rm --pull=never --network none --read-only --entrypoint /bin/sh "$image" -ec '
+    test "$PWD" = /app
+    test -f /app/app/main.py
+    test -d /app/src
+    test -x /app/docker-entrypoint.sh
+    test ! -e /app/backend
+    test ! -e /app/database/config/.env
+    for file in /app/deploy/backend/config/vault/*; do
+        case "$file" in
+            *.yaml.example) continue ;;
+        esac
+        test ! -e "$file"
+    done
+'; then
+    echo "ERROR: $image failed the Agent layout or configuration check." >&2
+    echo "Rebuild from the Agent root Dockerfile with deploy/scripts/build_push_backend_image.sh --no-push and use that BASE_IMAGE." >&2
+    exit 1
+fi

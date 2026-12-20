@@ -6,8 +6,7 @@ entity bindings, and normalized entities into the ``graph_nodes``/``graph_edges`
 idempotent: nodes and edges are merged by identity.
 
 Usage:
-    cd backend
-    uv run python ../database/migration/backfill_graph_literature.py [--run-id <uuid>]
+    uv run python database/migration/backfill_graph_literature.py [--run-id <uuid>]
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from loguru import logger
 from sqlalchemy import select

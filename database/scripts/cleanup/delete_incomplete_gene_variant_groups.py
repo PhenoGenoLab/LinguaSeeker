@@ -8,9 +8,8 @@ along with their canonical_evidence_items and evidence_entity_bindings.
 Also deletes items with empty group_id (no group identity at all).
 
 Usage:
-    cd backend
-    uv run python ../database/scripts/cleanup/delete_incomplete_gene_variant_groups.py
-    uv run python ../database/scripts/cleanup/delete_incomplete_gene_variant_groups.py --dry-run
+    uv run python database/scripts/cleanup/delete_incomplete_gene_variant_groups.py
+    uv run python database/scripts/cleanup/delete_incomplete_gene_variant_groups.py --dry-run
 """
 from __future__ import annotations
 
@@ -22,8 +21,7 @@ from pathlib import Path
 from loguru import logger
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BACKEND_ROOT = REPO_ROOT / "backend"
-sys.path.insert(0, str(BACKEND_ROOT))
+sys.path.insert(0, str(REPO_ROOT))
 
 from sqlalchemy import text  # noqa: E402
 

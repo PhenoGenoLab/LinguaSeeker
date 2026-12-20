@@ -15,11 +15,10 @@ kept separately for per-location hotspot aggregation.
 
 Usage (run from project root, backend env provides drain3)::
 
-    cd backend
-    uv run python ../scripts/analysis/analyze_logs.py
-    uv run python ../scripts/analysis/analyze_logs.py --logs ../logs --levels WARNING ERROR --top 40
-    uv run python ../scripts/analysis/analyze_logs.py --json reports/log-analysis-20260623.json
-    uv run python ../scripts/analysis/analyze_logs.py --since 2026-06-23
+    uv run python scripts/analysis/analyze_logs.py
+    uv run python scripts/analysis/analyze_logs.py --logs logs --levels WARNING ERROR --top 40
+    uv run python scripts/analysis/analyze_logs.py --json reports/log-analysis-20260623.json
+    uv run python scripts/analysis/analyze_logs.py --since 2026-06-23
 
 The script is read-only and works against ``logs/*.log`` and ``logs/*.log.gz``.
 """

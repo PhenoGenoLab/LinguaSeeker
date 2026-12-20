@@ -36,19 +36,17 @@ Images are built locally and pushed to Docker Hub. Do not use GitHub Actions for
 
 ```bash
 # From repo root — prepare docker-artifacts/, build, smoke-test, push
-cd backend
 uv sync --no-dev --frozen
-mkdir -p ../docker-artifacts
-tar czf ../docker-artifacts/site-packages.tar.gz \
+mkdir -p docker-artifacts
+tar czf docker-artifacts/site-packages.tar.gz \
   --exclude='__pycache__' --exclude='*.pyc' --dereference \
   -C .venv/lib/python3.12/site-packages .
 tmp=$(mktemp -d)
 cp -P .venv/bin/* "$tmp"/ 2>/dev/null || true
 rm -f "$tmp"/python* 2>/dev/null || true
 sed -i "s|$(pwd)/.venv/bin/python3|/opt/venv/bin/python3|g" "$tmp"/* 2>/dev/null || true
-tar czf ../docker-artifacts/venv-bin.tar.gz -C "$tmp" .
+tar czf docker-artifacts/venv-bin.tar.gz -C "$tmp" .
 rm -rf "$tmp"
-cd ..
 
 ./deploy/scripts/build_push_backend_image.sh --tag latest
 # optional: ./deploy/scripts/build_push_backend_image.sh --tag 20261111
@@ -238,7 +236,7 @@ setfacl -m u:1000:r deploy/backend/config/environments/production.yaml deploy/ba
 
 ## Architecture Notes
 
-- **Build context**: Repo root (`context: ../../../`), not `backend/`. The `.dockerignore` controls what enters the context.
+- **Build context**: The Agent repository root contains `Dockerfile`, `app/` and `src/`. The `.dockerignore` controls what enters the context.
 - **Image**: Single-stage, ~6 GB. Pre-built venv from CI artifacts (`docker-artifacts/`), no pip install at build time.
 - **Container user**: `deploy` (UID 1000). Never runs as root.
 - **Config priority**: defaults → environment YAML → vault YAML → env vars (highest).

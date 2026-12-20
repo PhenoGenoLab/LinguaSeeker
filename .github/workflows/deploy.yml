@@ -98,7 +98,7 @@ jobs:
             IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env up -d --remove-orphans
 
             # Migrate after the new container is healthy.
-            docker compose --env-file .env exec -T backend uv run alembic upgrade head
+            docker compose --env-file .env exec -T backend python -m alembic -c database/alembic.ini upgrade head
 
             docker image prune -f
         env:

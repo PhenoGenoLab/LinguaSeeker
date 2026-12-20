@@ -347,13 +347,13 @@ async def _export(args: argparse.Namespace, title_filter: set[str] | None) -> No
 
         schema = args.schema
 
-        print(f"Filter stats:")
+        print("Filter stats:")
         for k, v in stats.items():
             print(f"  {k}: {v}")
         print(f"Writing to {args.out} ...")
 
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(f"-- Lingua Seeker pipeline business data export\n")
+            fh.write("-- Lingua Seeker pipeline business data export\n")
             fh.write(f"-- Generated: {datetime.now(timezone.utc).isoformat()}\n")
             fh.write(f"-- Source DB: {args.dbname}  Schema: {schema}\n")
             fh.write(f"-- Filter mode: {stats.get('mode')}\n")

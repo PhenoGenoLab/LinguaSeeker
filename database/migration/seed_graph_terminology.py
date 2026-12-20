@@ -7,8 +7,7 @@ entities are merged by their ``external_id`` and relationships by their
 subject/object/type/source_db identity.
 
 Usage:
-    cd backend
-    uv run python ../database/migration/seed_graph_terminology.py
+    uv run python database/migration/seed_graph_terminology.py
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from loguru import logger
 from sqlalchemy import select, text

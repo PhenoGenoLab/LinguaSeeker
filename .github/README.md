@@ -9,7 +9,7 @@ This repository runs checks for the Agent. The sibling frontend and evaluation r
 | [config-validation.yml](workflows/config-validation.yml) | Deployment configuration changes | Validates staging and production Compose, the three backend environments, vault templates, and model names |
 | [deploy.yml](workflows/deploy.yml) | Manual dispatch | Deploys a prebuilt Agent image over SSH to the selected environment |
 
-The backend CI dependency group is exported from `backend/uv.lock`. The Rust extension is consumed as a published wheel. The development database lives in an external checkout, so the hosted configuration check skips its Compose include.
+The backend CI dependency group is exported from `uv.lock`. The Rust extension is consumed as a published wheel. The development database lives in an external checkout, so the hosted configuration check skips its Compose include.
 
 ## Backend releases
 

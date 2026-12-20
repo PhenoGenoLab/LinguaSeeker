@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Refresh business read models (literature_profiles and frontend_search_index).
 
-Run from the backend directory:
-    cd backend
-    uv run python ../database/migration/refresh_business_read_models.py
+Run from the Agent repository root:
+    uv run python database/migration/refresh_business_read_models.py
 
 Requires: running PostgreSQL with populated business tables.
 """
@@ -13,8 +12,8 @@ import asyncio
 import sys
 from pathlib import Path
 
-# Add backend to path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
+# Add the Agent root to the import path
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from sqlalchemy import text
 

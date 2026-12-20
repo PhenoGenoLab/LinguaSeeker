@@ -24,14 +24,14 @@ migrations/
 
 - **异步引擎**：使用 `create_async_engine` 配合 `asyncpg` 驱动和 `NullPool`
 - **Schema 感知**：迁移目标为可配置的 PostgreSQL schema（来自 `cfg.postgresql.schema_`），`search_path` 设置为 `<schema>,public`
-- **配置来源**：通过 `backend/src/core/config.py` 的 `get_config()` 读取数据库连接
-- **路径处理**：`env.py` 在运行时将 `backend/` 插入 `sys.path`，使 `src.*` 导入从仓库根目录解析
+- **配置来源**：通过 `src/core/config.py` 的 `get_config()` 读取数据库连接
+- **路径处理**：`env.py` 在运行时将 Agent 仓库根目录插入 `sys.path`，使 `src.*` 导入从仓库根目录解析
 - **离线模式**：生成 SQL 到 stdout，无需连接数据库
 
 ## 快速开始
 
 ```bash
-cd /data/[redacted-user]/Projects/01_ACMG_Lingua
+cd 01_ACMG_Lingua/agent
 
 # 应用所有待处理迁移
 uv run alembic -c database/alembic.ini upgrade head

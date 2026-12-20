@@ -14,11 +14,10 @@ from alembic import context
 from sqlalchemy import pool, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-# ── Ensure backend/src is importable from repo root ─────────────────────
-_repo_root = Path(__file__).resolve().parent.parent.parent
-_backend_dir = str(_repo_root / "backend")
-if _backend_dir not in sys.path:
-    sys.path.insert(0, _backend_dir)
+# ── Ensure src is importable from the Agent root ─────────────────────
+_repo_root = str(Path(__file__).resolve().parents[2])
+if _repo_root not in sys.path:
+    sys.path.insert(0, _repo_root)
 
 # ── Alembic Config object ───────────────────────────────────────────────
 config = context.config

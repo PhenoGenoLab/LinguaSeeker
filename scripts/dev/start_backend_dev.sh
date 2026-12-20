@@ -7,16 +7,16 @@
 # Optionally starts Postgres and Redis containers before the backend.
 #
 # Usage:
-#   ./scripts/start_backend_dev.sh                        # uvicorn only, default port 8000
-#   ./scripts/start_backend_dev.sh --port 8001            # custom port
-#   ./scripts/start_backend_dev.sh --with-infra           # start postgres + redis, then uvicorn
-#   ./scripts/start_backend_dev.sh --with-infra --port 8001
+#   ./scripts/dev/start_backend_dev.sh                        # uvicorn only, default port 8000
+#   ./scripts/dev/start_backend_dev.sh --port 8001            # custom port
+#   ./scripts/dev/start_backend_dev.sh --with-infra           # start postgres + redis, then uvicorn
+#   ./scripts/dev/start_backend_dev.sh --with-infra --port 8001
 #
 #   # Infra management only (no backend):
-#   ./scripts/start_backend_dev.sh --infra up -d          # start postgres + redis
-#   ./scripts/start_backend_dev.sh --infra down            # stop postgres + redis
-#   ./scripts/start_backend_dev.sh --infra logs -f         # follow infra logs
-#   ./scripts/start_backend_dev.sh --infra status           # show infra status
+#   ./scripts/dev/start_backend_dev.sh --infra up -d          # start postgres + redis
+#   ./scripts/dev/start_backend_dev.sh --infra down            # stop postgres + redis
+#   ./scripts/dev/start_backend_dev.sh --infra logs -f         # follow infra logs
+#   ./scripts/dev/start_backend_dev.sh --infra status           # show infra status
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
@@ -193,7 +193,7 @@ if [[ "$WITH_INFRA" == true ]]; then
 fi
 
 # ── Start backend dev server ───────────────────────────────────────────────
-cd "$PROJECT_ROOT/backend"
+cd "$PROJECT_ROOT"
 
 exec uv run uvicorn app.main:app \
     --host 127.0.0.1 \

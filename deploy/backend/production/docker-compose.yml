@@ -1,6 +1,6 @@
 # ============================================================================
 # Production — FastAPI backend only. The frontend is a static build
-# (frontend/dist/) served by the host nginx; this stack has no frontend.
+# (../frontend/dist/) served by the host nginx; this stack has no frontend.
 #
 # From the repo root:
 #   make prod-up

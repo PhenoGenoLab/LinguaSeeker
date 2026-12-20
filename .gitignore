@@ -74,6 +74,7 @@ opencode.jsonc
 
 # ── Worktrees ─────────────────────────────────────────────────────────────
 .worktrees/
+.dsh-pi/
 worktrees/
 e2e_output
 
@@ -92,10 +93,10 @@ e2e_output
 database/config/.env
 
 # ── Layered config secrets ────────────────────────────────────────────────
-backend/config/vault/*.yaml
-backend/config/vault/*.yml
-!backend/config/vault/*.example
-!backend/config/vault/README.md
+deploy/backend/config/vault/*.yaml
+deploy/backend/config/vault/*.yml
+!deploy/backend/config/vault/*.example
+!deploy/backend/config/vault/README.md
 **/vault/*.yaml
 **/vault/*.yml
 !**/vault/*.example
@@ -129,10 +130,9 @@ database/backups/
 **/database/qdrant/
 
 # ── Backend runtime data ──────────────────────────────────────────────────
-backend/output/*
-backend/data/*
-backend/data/pipeline/run-123/*
-backend/build-artifacts/
+/output/
+/downloads/
+/build-artifacts/
 
 # ── Project data (runtime artifacts, not source) ──────────────────────────
 data/pipeline/*
@@ -148,7 +148,6 @@ knowledges/
 /evaluation/
 /frontend/
 /deploy/frontend/
-/backend/benchmark/
 
 # ── Archive ───────────────────────────────────────────────────────────────
 **/archive/*
@@ -183,7 +182,7 @@ lingua_seeker.dump
 data/*
 
 # ── Generated API schema snapshot ────────────────────────────────────────
-backend/openapi.json
+/openapi.json
 
 # ── CodeGraph workspace index (per-machine, keep its nested .gitignore) ──
 .codegraph/

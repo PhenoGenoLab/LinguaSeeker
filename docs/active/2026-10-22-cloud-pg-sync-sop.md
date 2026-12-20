@@ -81,7 +81,7 @@ $PSQL -v ON_ERROR_STOP=1 -c "BEGIN; SET LOCAL session_replication_role = replica
 ### 3.1 dev：导出
 
 ```bash
-cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua
+cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua/agent
 PW=$(grep -A3 'postgres:' deploy/backend/config/vault/development.yaml | grep -m1 password | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')
 PGPASSWORD="$PW" pg_dump -h 127.0.0.1 -U lingua_seeker -d dev_lingua_seeker \
   --format=custom --compress=zstd:3 --schema=lingua_seeker \
@@ -137,7 +137,7 @@ owner 若不是 `lingua_seeker`，backend 会只读失败，必须
 ### 4.1 dev：export
 
 ```bash
-cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua
+cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua/agent
 PW=$(grep -A3 'postgres:' deploy/backend/config/vault/development.yaml | grep -m1 password | sed -E 's/.*password:\s*"?([^"]*)".*/\1/')
 PGPASSWORD="$PW" PGHOST=127.0.0.1 PGPORT=5432 PGUSER=lingua_seeker PGDATABASE=dev_lingua_seeker \
   bash database/migration/sync_dev_to_prod.sh export \
@@ -192,10 +192,10 @@ bash database/migration/sync_dev_to_prod.sh refresh-search-index | $PSQL
 ```bash
 ssh -L 15432:172.17.0.1:5432 root@<SERVER>
 # 另开终端
-cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua
+cd /data/yangzs/Projects/01_Platform/01_ACMG_Lingua/agent
 POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15432 POSTGRES_DB=lingua_seeker \
 POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_seeker \
-  bash -c 'cd backend && uv run python ../database/migration/refresh_business_read_models.py'
+  bash -c 'uv run python database/migration/refresh_business_read_models.py'
 ```
 
 ### 5.3 知识图谱（PostgreSQL 派生表）
@@ -205,7 +205,7 @@ POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_se
 ```bash
 POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=15432 POSTGRES_DB=lingua_seeker \
 POSTGRES_USER=lingua_seeker POSTGRES_PASSWORD='<prod>' POSTGRES_SCHEMA=lingua_seeker \
-  bash -c 'cd backend && uv run python ../database/migration/seed_graph_terminology.py'
+  bash -c 'uv run python database/migration/seed_graph_terminology.py'
 ```
 
 可选回填历史文献证据节点：`database/migration/backfill_graph_literature.py`。两个脚本均幂等。

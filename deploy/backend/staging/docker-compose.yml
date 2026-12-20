@@ -26,7 +26,7 @@
 #     --env-file deploy/backend/staging/.env \
 #     exec -u root backend chown -R deploy:deploy /app/data /app/downloads /app/output
 # ============================================================================
-# Frontend is a static build (LinguaSeeker_frontend/dist); this stack has no frontend.
+# Frontend is a static build (../frontend/dist); this stack has no frontend.
 name: staging
 
 services:

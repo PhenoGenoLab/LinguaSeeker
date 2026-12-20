@@ -39,14 +39,14 @@
 
 ### 3.2 迁移策略
 
-Alembic 迁移从 `backend/src/core/config.py` 读取连接信息和 schema，因此在所有环境中使用相同的 `alembic upgrade head` 命令即可：
+Alembic 迁移从 `src/core/config.py` 读取连接信息和 schema，因此在所有环境中使用相同的 `alembic upgrade head` 命令即可：
 
 ```bash
 # Dev
-cd backend && uv run alembic -c ../database/alembic.ini upgrade head
+uv run alembic -c database/alembic.ini upgrade head
 
 # Staging / Production (在容器内)
-docker compose exec -T backend uv run alembic -c ../database/alembic.ini upgrade head
+docker compose exec -T backend uv run alembic -c database/alembic.ini upgrade head
 ```
 
 ### 3.3 生产环境 Schema 迁移
@@ -85,7 +85,7 @@ Vite 自动按 mode 加载对应文件。非 `VITE_` 前缀变量（如 `API_KEY
 模型服务**不维护自己的配置文件**，通过 `acmg_config_loader` 共享 `deploy/backend/config/` 层：
 
 ```python
-# backend/src/core/config.py
+# src/core/config.py
 load_backend_config_into_env(REPO_ROOT / "deploy")
 ```
 

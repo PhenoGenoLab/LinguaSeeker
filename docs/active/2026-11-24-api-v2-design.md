@@ -21,7 +21,7 @@ DirectoryRunRequest(directory, recursive, filename_patterns, 抽取选项…)
    └─ batch_id 分组 N 个 PipelineGraphState（每文档一个 source_document_id）
 ```
 
-- 目录根：`backend/data/pipeline/inputs`（配置键 `pipeline.input_root` 后续加入）。
+- 目录根：`data/pipeline/inputs`（配置键 `pipeline.input_root` 后续加入）。
   只允许相对路径；解析后必须仍在根内，否则 400。
 - 需要新增持久化：`pipeline_runs.batch_id`（可空、带索引）与 `source_directory`。
   迁移脚本在路由实现阶段加入；同一目录重复提交按 `source_key` 去重（沿用现有机制）。
@@ -120,14 +120,14 @@ GET  /api/v2/agents/jobs/{job_id}/result    → <Agent>Result
 
 | 模块 | 路径 | 说明 |
 |---|---|---|
-| 契约 | `backend/src/api/v2/contracts.py` | 目录运行、agent job、各 agent 请求/结果联合类型 |
-| 目录扫描 | `backend/src/api/v2/directory.py` | 相对输入根解析、模式匹配、越界与数量上限校验 |
-| 运行路由 | `backend/src/api/v2/runs.py` | 创建批次、批次/单次状态、列表、阶段重跑 |
-| Agent 路由 | `backend/src/api/v2/agents.py` | 8 个 agent 入口 + job 状态/结果 |
-| 执行器 | `backend/src/api/v2/executors.py` | 复用既有 acquisition/parsing/fact_chain/standardization/graph_retrieval/review 服务 |
-| 队列 | `backend/src/dao/postgresql/agent_jobs.py` | `agent_jobs` 原子领取（`FOR UPDATE SKIP LOCKED`） |
-| Worker | `backend/src/runs/agent_worker.py` | 常驻轮询、成功/失败落库、指数退避 |
-| 挂载 | `backend/app/main.py` | `/api/v2` 路由 + lifespan 内启动/停止 worker |
+| 契约 | `src/api/v2/contracts.py` | 目录运行、agent job、各 agent 请求/结果联合类型 |
+| 目录扫描 | `src/api/v2/directory.py` | 相对输入根解析、模式匹配、越界与数量上限校验 |
+| 运行路由 | `src/api/v2/runs.py` | 创建批次、批次/单次状态、列表、阶段重跑 |
+| Agent 路由 | `src/api/v2/agents.py` | 8 个 agent 入口 + job 状态/结果 |
+| 执行器 | `src/api/v2/executors.py` | 复用既有 acquisition/parsing/fact_chain/standardization/graph_retrieval/review 服务 |
+| 队列 | `src/dao/postgresql/agent_jobs.py` | `agent_jobs` 原子领取（`FOR UPDATE SKIP LOCKED`） |
+| Worker | `src/runs/agent_worker.py` | 常驻轮询、成功/失败落库、指数退避 |
+| 挂载 | `app/main.py` | `/api/v2` 路由 + lifespan 内启动/停止 worker |
 
 实现约束（当前版本）：
 
@@ -136,7 +136,7 @@ GET  /api/v2/agents/jobs/{job_id}/result    → <Agent>Result
 - `graph_retrieval` 的 `retrieve` 模式返回 `GraphRagService.retrieve_context_for_target` 的格式化上下文；`nodes`/`edges` 仅 `qa` 模式返回。
 - `review/search` 读取最近 200 条分组证据后在应用层做文本/文档/分组过滤与分页。
 - `standardization` 仅给 `document_id` 时，从该文档最近一次运行状态的 `fact_chain_output.extraction_result_path` 解析结果文件。
-- 输入根由 `PIPELINE_INPUT_ROOT` 控制，默认 `backend/data/pipeline/inputs`。
+- 输入根由 `PIPELINE_INPUT_ROOT` 控制，默认 `data/pipeline/inputs`。
 
 ## 8. 外部服务改走 MCP（文献、MinerU）
 
@@ -154,4 +154,4 @@ MCP 工具返回 JSON 对象：
 - 文献：`{"documents": [{"path", "title?", "sha256?", "pmid?", "doi?"}], "warnings": []}`，入参 `action`/`query`/`identifiers`/`limit`/`language`/`relevance_gate`/`literature_types`/`download_dir`。
 - MinerU：`{"documents": [{"source_path", "md_path", "metadata_path", "images_dir?", "pages?"}], "failed": []}`，入参 `files`/`output_dir`。
 
-实现位于 `backend/src/core/adapters/mcp/{server,literature,mineru}.py`；测试见 `backend/tests/core/test_mcp_adapters.py`。
+实现位于 `src/core/adapters/mcp/{server,literature,mineru}.py`；测试见 `tests/core/test_mcp_adapters.py`。

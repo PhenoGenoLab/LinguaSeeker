@@ -34,7 +34,7 @@ Options:
 Required build artifacts:
   docker-artifacts/site-packages.tar.gz
   docker-artifacts/venv-bin.tar.gz
-  docker-artifacts/runtime-overlay.tar.gz (auto-created from backend/.venv if absent)
+  docker-artifacts/runtime-overlay.tar.gz (auto-created from .venv if absent)
 
 Notes:
   Build and push from a local machine. There is no cloud image-build workflow.
@@ -123,20 +123,21 @@ push_with_retries() {
     done
 }
 
+cd "$REPO_ROOT"
 require_command docker
-require_file backend/Dockerfile
+require_file Dockerfile
 require_file docker-artifacts/site-packages.tar.gz
 require_file docker-artifacts/venv-bin.tar.gz
 
 if [[ ! -f docker-artifacts/runtime-overlay.tar.gz ]]; then
-    echo "Creating docker-artifacts/runtime-overlay.tar.gz from backend/.venv..."
-    if [[ ! -d backend/.venv/lib/python3.12/site-packages ]]; then
-        echo "ERROR: backend/.venv is missing; run 'uv sync' in backend/ first." >&2
+    echo "Creating docker-artifacts/runtime-overlay.tar.gz from .venv..."
+    if [[ ! -d .venv/lib/python3.12/site-packages ]]; then
+        echo "ERROR: .venv is missing; run 'uv sync' at the repository root first." >&2
         exit 1
     fi
     tar czf docker-artifacts/runtime-overlay.tar.gz \
         --exclude='__pycache__' --exclude='*.pyc' \
-        -C backend/.venv/lib/python3.12/site-packages .
+        -C .venv/lib/python3.12/site-packages .
 fi
 
 if ! docker info >/dev/null 2>&1; then
@@ -149,16 +150,15 @@ echo "Local tag:     $LOCAL_TAG"
 echo "Repo root:     $REPO_ROOT"
 echo ""
 
-cd "$REPO_ROOT"
-
 DOCKER_BUILDKIT=1 docker build \
-    -f backend/Dockerfile \
+    -f Dockerfile \
     -t "$LOCAL_TAG" \
     -t "$REMOTE_REF" \
     .
 
+bash "$SCRIPT_DIR/check_agent_image.sh" "$REMOTE_REF"
 if [[ "$SMOKE_TEST" -eq 1 ]]; then
-    docker run --rm --entrypoint /bin/sh "$REMOTE_REF" -c \
+    docker run --rm --network none --entrypoint /bin/sh "$REMOTE_REF" -c \
         'test ! -e /app/docker-artifacts && /opt/venv/bin/python -c "import uvicorn, torch; print(\"runtime-ok\")"'
 fi
 

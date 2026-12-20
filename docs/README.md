@@ -7,6 +7,7 @@
 ```text
 docs/
 ├── active/                  # 在推进或作为当前依据的文档（下列索引 6 篇）
+├── agents/                  # Agent 结构、运行入口与脚本
 ├── planned/                 # 待实施计划（0 篇）
 ├── codereview/              # 活跃代码审查
 ├── diagrams/                # Mermaid 流程图（phase1–phase4）
@@ -79,7 +80,7 @@ docs/
 
 ## 活跃文档
 
-前端使用指南由同级 `LinguaSeeker_frontend` 维护。研究设计与评估文档由授权访问的 `LinguaSeeker_eval` 维护。参见[仓库拆分与本地迁移](archive/plans/2026-12-19-repository-split.md)。
+前端使用指南位于同级 `../frontend/`，评估文档位于需授权访问的 `../eval/`。参见[本地目录和运行入口](archive/plans/2026-12-20-agent-root.md)和[仓库拆分记录](archive/plans/2026-12-19-repository-split.md)。
 
 ### 平台与运维
 
@@ -127,12 +128,12 @@ docs/
 
 ## 模块 README 索引
 
-每个 `backend/` 模块都有自己的开发者指南：
+先看 [Agent 项目结构](agents/README.md)和[脚本指南](agents/scripts.md)。常用模块如下。
 
-- **[backend/app/](../backend/app/README.md)** — FastAPI 应用入口
-- **[backend/src/runs/](../backend/src/runs/README.md)** — 一次 run 的运行时外壳
-- **[backend/src/api/](../backend/src/api/README.md)** — HTTP 边界、依赖注入
-- **[backend/src/core/](../backend/src/core/README.md)** — 配置、共享工具、适配器
-- **backend/src/pipeline/** — 编排（`graph/`）与 skills（`skills/`），无独立 README
-- **[backend/src/dao/](../backend/src/dao/README.md)** — 持久化层
-- **[backend/libs/](../backend/libs/README.md)** — 本地共享库
+- **[app/](../app/README.md)** — FastAPI 应用入口
+- **[src/runs/](../src/runs/README.md)** — 一次 run 的运行时外壳
+- **[src/api/](../src/api/README.md)** — HTTP 边界、依赖注入
+- **[src/core/](../src/core/README.md)** — 配置、共享工具、适配器
+- **src/pipeline/** — 编排（`graph/`）与 skills（`skills/`），无独立 README
+- **[src/dao/](../src/dao/README.md)** — 持久化层
+- **[libs/](../libs/README.md)** — 本地共享库

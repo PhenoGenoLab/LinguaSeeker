@@ -143,7 +143,7 @@ build_clinvar_core_tsv(
 ## 导入 PostgreSQL
 
 ```bash
-cd /data/[redacted-user]/Projects/01_ACMG_Lingua
+cd 01_ACMG_Lingua/agent
 
 # 导入所有来源
 uv run python database/scripts/import/import_terminology.py \

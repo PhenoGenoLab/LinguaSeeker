@@ -4,7 +4,7 @@
 
 ## 概述
 
-本目录管理 Lingua Seeker 的数据库基础设施，包括 Alembic 异步迁移系统、PostgreSQL/Redis/Qdrant 的容器环境配置（知识图谱已迁到 PostgreSQL）、以及生物医学参考术语数据。数据库配置通过 `backend/src/core/config.py` 的 pydantic-settings 加载，迁移脚本使用 SQLAlchemy 2.0 异步引擎。
+本目录管理 Lingua Seeker 的数据库基础设施，包括 Alembic 异步迁移系统、PostgreSQL/Redis/Qdrant 的容器环境配置（知识图谱已迁到 PostgreSQL）、以及生物医学参考术语数据。数据库配置通过 `src/core/config.py` 的 pydantic-settings 加载，迁移脚本使用 SQLAlchemy 2.0 异步引擎。
 
 ## 目录结构
 
@@ -33,7 +33,7 @@ database/
 
 - **异步引擎**：使用 `create_async_engine` 配合 `asyncpg` 驱动和 `NullPool`
 - **Schema 感知**：迁移目标为可配置的 PostgreSQL schema（来自 `cfg.postgresql.schema_`），非 `public`
-- **配置来源**：通过 `get_config()` 从 `backend/src/core/config.py` 读取数据库连接
+- **配置来源**：通过 `get_config()` 从 `src/core/config.py` 读取数据库连接
 - **离线模式**：生成 SQL 到 stdout，无需连接数据库，适合代码审查
 
 ### 迁移历史
@@ -61,10 +61,10 @@ database/
 database/config/.env ──► podman-compose.yml（容器环境变量）
                          注入 PostgreSQL、Redis、Qdrant
 
-backend/.env / .env.local ──► backend/src/core/config.py（pydantic-settings）
+deploy/backend/config/ + env ──► src/core/config.py（pydantic-settings）
                               │
                               ├──► database/migrations/env.py（迁移时的 Alembic）
-                              └──► backend/src/dao/postgresql/connection.py（运行时引擎）
+                              └──► src/dao/postgresql/connection.py（运行时引擎）
 ```
 
 ## 使用方法
@@ -89,9 +89,8 @@ uv run alembic -c database/alembic.ini current
 ## 测试
 
 ```bash
-cd backend
-uv run pytest tests/dao/test_alembic_migration.py -v    # 迁移结构测试
-uv run pytest tests/dao/test_models.py -v                # ORM 模型测试
+uv run pytest tests/dao/postgresql/test_alembic_migration.py -v    # 迁移结构测试
+uv run pytest tests/dao/postgresql/test_models.py -v                # ORM 模型测试
 uv run pytest tests/core/test_database_config.py -v      # DSN 配置测试
 uv run pytest tests/dao/ -v                              # 完整 DAO 套件
 ```

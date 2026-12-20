@@ -4,22 +4,22 @@
 
 ## 仓库边界
 
-此仓库维护 Agent、HTTP API、持久化和后端部署。前端与评估套件各自维护代码、依赖锁、测试和发布，三个目录互为同级，无 Git 子模块。
+`01_ACMG_Lingua/` 是本地工作区，三个子目录各有独立的 Git 历史、依赖和测试。请在对应目录执行 Git 命令。三个仓库之间没有子模块。
 
-| 仓库 | 使用方式 |
-|---|---|
-| `LinguaSeeker` | 运行本仓库的 `backend/`，对外提供 `/api/v1/`、`/api/v2/` 和 `/health` |
-| `LinguaSeeker_frontend` | 在前端仓库根目录通过 Bun 启动，用 `BACKEND_URL` 指向 Agent |
-| `LinguaSeeker_eval`（需授权） | 独立运行离线评估。需要 Agent 的命令通过 `scripts/with-agent-env.sh` 加载已检出的后端 |
+| 本地目录 | GitHub 仓库 | 入口 |
+|---|---|---|
+| `agent/` | `PhenoGenoLab/LinguaSeeker` | `app/main.py` 提供 `/api/v1/`、`/api/v2/` 和 `/health` |
+| `frontend/` | `PhenoGenoLab/LinguaSeeker_frontend` | 在仓库根目录执行 `bun run dev`，通过 `BACKEND_URL` 指向 Agent |
+| `eval/` | `PhenoGenoLab/LinguaSeeker_eval`（需授权） | 独立运行评估，联调通过 `scripts/with-agent-env.sh` 加载 Agent |
 
-从本仓库的父目录按需检出。开发分支为 `dev`。
+已在 `01_ACMG_Lingua/agent/` 检出本仓库时，可从 `01_ACMG_Lingua/` 按需检出另外两个仓库。
 
 ```bash
-git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_frontend.git
-git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_eval.git
+git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_frontend.git frontend
+git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_eval.git eval
 ```
 
-已有的 Agent 目录可保留原名称。自定义目录时，在 Eval 环境设置绝对路径 `LINGUASEEKER_AGENT_ROOT`。Agent 启动和测试均无需检出另外两个仓库。发布时分别记录各仓库的版本与接口兼容性。
+Agent 本身可独立启动和测试。若使用其他检出目录，在 Eval 环境设置 `LINGUASEEKER_AGENT_ROOT` 指向 Agent 仓库根目录。详见[目录迁移说明](docs/archive/plans/2026-12-20-agent-root.md)。
 
 ## 技术栈
 
@@ -35,21 +35,20 @@ git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_eval.git
 
 ```
 .
-├── backend/                        # FastAPI 应用
-│   ├── app/                        # 入口点（main.py）
-│   ├── src/                        # 业务逻辑（编排垂直切片架构）
-│   │   ├── pipeline/
-│   │   │   ├── graph/              #   LangGraph 拓扑 + 阶段适配器（拓扑、acquisition、parsing、fact_chain、standardization、lifecycle）
-│   │   │   └── skills/             #   垂直 agent 包：acquisition、parsing、extraction、translation、review、standardization、graph_retrieval、runtime
-│   │   ├── runs/                   # 一次 run 的生命周期（runner、dispatcher、状态持久化）
-│   │   ├── api/                    # FastAPI 路由：v1（业务）、v2（目录 run / 批处理 agent job）
-│   │   ├── core/                   # 配置 + 基础层（foundation、shared 契约与确定性工具、tools、adapters）
-│   │   ├── ports/                  # 外部服务端口定义
-│   │   ├── dao/                    # 数据访问（PostgreSQL、Redis）
-│   │   └── utils/                  # 共享工具
-│   ├── libs/                       # 本地库（config-loader、lit-acquisition 源码）
-│   ├── tests/                      # 后端测试
-│   └── pyproject.toml              # Python 项目（uv 管理，uv.lock 锁定）
+├── app/                        # 入口点（main.py）
+├── src/                        # 业务逻辑（编排垂直切片架构）
+│   ├── pipeline/
+│   │   ├── graph/              #   LangGraph 拓扑 + 阶段适配器（拓扑、acquisition、parsing、fact_chain、standardization、lifecycle）
+│   │   └── skills/             #   垂直 agent 包：acquisition、parsing、extraction、translation、review、standardization、graph_retrieval、runtime
+│   ├── runs/                   # 一次 run 的生命周期（runner、dispatcher、状态持久化）
+│   ├── api/                    # FastAPI 路由：v1（业务）、v2（目录 run / 批处理 agent job）
+│   ├── core/                   # 配置 + 基础层（foundation、shared 契约与确定性工具、tools、adapters）
+│   ├── ports/                  # 外部服务端口定义
+│   ├── dao/                    # 数据访问（PostgreSQL、Redis）
+│   └── utils/                  # 共享工具
+├── libs/                       # 本地库（config-loader、lit-acquisition 源码）
+├── tests/                      # 后端测试
+├── pyproject.toml              # Python 项目（uv 管理，uv.lock 锁定）
 ├── database/                       # Alembic 迁移 + 术语数据
 │   ├── migrations/versions/        # SQL 迁移脚本
 │   ├── seeds/                      # 种子数据
@@ -80,16 +79,15 @@ git clone --branch dev git@github.com:PhenoGenoLab/LinguaSeeker_eval.git
 ### 本地开发
 
 ```bash
+# 在 agent/ 仓库根目录运行
 # 1) 启动开发基础设施（Postgres 18 + Redis 8）
 ./scripts/dev/start_backend_dev.sh --infra up -d
 
 # 2) 后端（:8000）
-cd backend
 uv sync --locked
 uv run uvicorn app.main:app --reload
 
 # 或从仓库根目录一步启动基础设施和后端
-cd ..
 ./scripts/dev/start_backend_dev.sh --with-infra
 ```
 
@@ -107,9 +105,9 @@ cd ..
 
 | 命令 | 描述 |
 |------|------|
-| `cd backend && uv run ruff check` | 后端代码检查 |
-| `cd backend && uv run pytest` | 运行所有后端测试 |
-| `cd backend && uv run python -c "import rust_io.net, rust_io.files"` | 检查 Rust 扩展可用 |
+| `uv run ruff check` | 后端代码检查 |
+| `uv run pytest` | 运行所有后端测试 |
+| `uv run python -c "import rust_io.net, rust_io.files"` | 检查 Rust 扩展可用 |
 
 CI（`.github/workflows/ci.yml`）执行后端 Ruff + Mypy + 确定性单测。
 

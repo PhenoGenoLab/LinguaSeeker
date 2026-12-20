@@ -4,9 +4,8 @@ Removes normalized_entities with standardization_status='unmapped' for genes
 and variants, along with their evidence_entity_bindings.
 
 Usage:
-    cd backend
-    uv run python ../scripts/delete_unmapped_entities.py
-    uv run python ../scripts/delete_unmapped_entities.py --dry-run
+    uv run python database/scripts/cleanup/delete_unmapped_entities.py
+    uv run python database/scripts/cleanup/delete_unmapped_entities.py --dry-run
 """
 from __future__ import annotations
 
@@ -18,8 +17,7 @@ from pathlib import Path
 from loguru import logger
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-BACKEND_ROOT = REPO_ROOT / "backend"
-sys.path.insert(0, str(BACKEND_ROOT))
+sys.path.insert(0, str(REPO_ROOT))
 
 from src.core.config import get_config  # noqa: E402
 from src.dao.postgresql.connection import (  # noqa: E402

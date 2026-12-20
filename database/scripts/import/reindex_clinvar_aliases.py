@@ -19,10 +19,9 @@ Both steps are idempotent:
     aliases).
   * Re-running the cleanup deletes zero rows once no ``X``-form stop aliases remain.
 
-Run from the backend directory so application config loads::
+Run from the Agent repository root so application config loads::
 
-    cd backend
-    uv run python ../scripts/reindex_clinvar_aliases.py --version 2026-05-26
+    uv run python database/scripts/import/reindex_clinvar_aliases.py --version 2026-05-26
 """
 from __future__ import annotations
 

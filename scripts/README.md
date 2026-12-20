@@ -1,6 +1,6 @@
 # Scripts
 
-> 项目级脚本已按所属范围拆分到对应模块，本目录只保留跨模块的开发/管线/分析工具。
+> 项目级脚本已按所属范围拆分到对应模块，本目录包含跨模块的开发、管线和分析工具，以及[阶段运行与术语脚本](../docs/agents/scripts.md)。
 
 ## 位置索引
 
@@ -34,7 +34,7 @@ uv run python scripts/pipeline/run_document_batch.py --help
 
 ## 说明
 
-- Python 脚本通过 `uv` 使用 backend 虚拟环境；shell 脚本自行解析仓库根目录。
+- Python 脚本通过 `uv` 使用 Agent 仓库根目录的虚拟环境；shell 脚本自行解析仓库根目录。
 - 迁移脚本从 `deploy/backend/config/` + `ENVIRONMENT` 读取目标环境。
-- `run_filtered_batch.sh` 优先使用 `INPUT_DIR`。默认读取同级 `LinguaSeeker_eval/benchmark/runners/downloads/filtered`。自定义评估数据根时将 `LINGUASEEKER_EVAL_BENCHMARK_ROOT` 设为绝对路径。分片和评估数据库命令在 Eval 内执行。
+- `run_filtered_batch.sh` 优先使用 `INPUT_DIR`。默认读取同级 `../eval/benchmark/runners/downloads/filtered`。自定义评估数据根时将 `LINGUASEEKER_EVAL_BENCHMARK_ROOT` 设为绝对路径。分片和评估数据库命令在 Eval 内执行。
 - 原先的 `scripts/archive/` 一次性脚本已删除，可从 git 历史找回。

@@ -13,7 +13,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-EVAL_DATA="${LINGUASEEKER_EVAL_BENCHMARK_ROOT:-$PROJECT_ROOT/../LinguaSeeker_eval/benchmark}"
+EVAL_ROOT="$PROJECT_ROOT/../eval"
+if [[ ! -d "$EVAL_ROOT" && -d "$PROJECT_ROOT/../LinguaSeeker_eval" ]]; then
+    EVAL_ROOT="$PROJECT_ROOT/../LinguaSeeker_eval"
+fi
+EVAL_DATA="${LINGUASEEKER_EVAL_BENCHMARK_ROOT:-$EVAL_ROOT/benchmark}"
 INPUT_DIR="${INPUT_DIR:-$EVAL_DATA/runners/downloads/filtered}"
 if [[ ! -d "$INPUT_DIR" ]]; then
     echo "Filtered PDFs missing. Set INPUT_DIR or LINGUASEEKER_EVAL_BENCHMARK_ROOT." >&2
@@ -120,7 +124,7 @@ export REASONING_LLM_REASONING_EFFORT="low"
 export API_KEY="${FRONTEND_API_KEY}"
 
 # 启动后端（后台运行）
-cd "$PROJECT_ROOT/backend"
+cd "$PROJECT_ROOT"
 BACKEND_PID_FILE="${PROJECT_ROOT}/data/batch_backend.pid"
 
 if [ -f "$BACKEND_PID_FILE" ]; then
@@ -162,9 +166,7 @@ done
 echo "[2/2] Starting batch processing..."
 echo ""
 
-cd "$PROJECT_ROOT"
-
-uv --project backend run python scripts/pipeline/run_document_batch.py \
+uv run python scripts/pipeline/run_document_batch.py \
     --input-dir "$INPUT_DIR" \
     --base-url http://127.0.0.1:8000 \
     --api-key "${FRONTEND_API_KEY}" \

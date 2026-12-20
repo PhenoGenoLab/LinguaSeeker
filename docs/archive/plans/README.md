@@ -111,3 +111,4 @@
 | 2026-12-12 | [Fact Chain 确定性改造执行计划](2026-12-12-fact-chain-deterministic-reform-plan.md) | implemented | —
 | 2026-12-14 | [Fact Chain v2 字段对齐、中文金标覆盖增强与灰度上线记录](2026-12-14-fact-chain-v2-catalog-alignment.md) | completed | 保留 23 个 v2 字段并将 12 个新增字段对齐 Phase 4 catalog；默认切 v2，`FACT_CHAIN_FIELD_REGISTRY=v1` 可回滚。 |
 | 2026-12-19 | [Agent、前端与评估仓库拆分](2026-12-19-repository-split.md) | completed | 记录三仓库边界、联调入口和本地路径迁移。 |
+| 2026-12-20 | [本地三仓库布局与 Agent 入口](2026-12-20-agent-root.md) | completed | Python 入口、部署和同级联调路径。 |

@@ -16,5 +16,5 @@
 name: database
 
 include:
-  - path: ../../../../../06_Docker/database/docker-compose.yml
-    env_file: ../../../../../06_Docker/database/.env
+  - path: ../../../../../../06_Docker/database/docker-compose.yml
+    env_file: ../../../../../../06_Docker/database/.env

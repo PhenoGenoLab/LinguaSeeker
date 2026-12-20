@@ -302,7 +302,7 @@ NORMALIZED_P2
   echo "             bash database/migration/sync_dev_to_prod.sh refresh-search-index \\"
   echo "                 | docker exec -i <prod-postgres> psql -U lingua_seeker -d lingua_seeker"
   echo "        2. literature_profiles (per-document Python refresh):"
-  echo "             cd backend && uv run python ../database/migration/refresh_business_read_models.py"
+  echo "             uv run python database/migration/refresh_business_read_models.py"
   echo "           (requires Python env + access to prod DB)"
 }
 

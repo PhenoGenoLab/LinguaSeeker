@@ -1,9 +1,4 @@
-# Root-level .dockerignore — applies when build context is the repo root
-# (backend image uses context=. via deploy/production).
-#
-# Keep the context tiny: COPY in backend/Dockerfile only pulls `backend/`,
-# `deploy/backend/config`, `database/`, and `scripts/`; the daemon still tars
-# the WHOLE context first.
+# Build from the Agent repository root. Keep credentials and local artifacts off the image.
 
 # VCS / IDE
 .git
@@ -28,26 +23,25 @@ frontend
 evaluation
 benchmark
 
-# Backend artefacts (already covered by backend/.dockerignore — restated
-# here so the root tar drops them up-front instead of streaming GBs).
-backend/.venv
-backend/__pycache__
-backend/.pytest_cache
-backend/.ruff_cache
-backend/.mypy_cache
-backend/logs
-backend/downloads
-backend/output
-backend/data
-backend/docker-artifacts
-backend/benchmark
-backend/.test-build
-backend/.cache_ggshield
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.env
+**/.env.*
+**/.venv
+**/*.crt
+**/*.key
+**/*.pem
+.dsh-pi
+.test-build
+artifacts
+exports
+tests
 
 # Deploy tree: the backend image only needs deploy/backend/config (vault stays host-side);
 # keep old checkout environment files off the image.
 deploy/frontend
-deploy/backend/config/vault/*.yaml
+deploy/backend/config/vault/*
 !deploy/backend/config/vault/*.yaml.example
 
 # Runtime + working directories that have no place in a build image
@@ -79,17 +73,11 @@ command.log
 lesson.md
 
 # Rust build artefacts — multi-GB target/ dirs MUST stay out of context
-backend/libs/*/target
 **/target
 **/Cargo.lock.bak
 
-# Whitelist pre-built backend artefacts (uv binary + rust_io wheel)
-!backend/build-artifacts
-
-# Pre-built backend venv artefacts — only needed by backend/Dockerfile
-docker-artifacts
-!docker-artifacts/*
-
-# Tarball backups (site-packages.tar.gz.bak-*) — never used by the Dockerfile,
-# pure multi-GB context bloat.
-docker-artifacts/*.bak-*
+# Only ship dependency archives used by the root Dockerfile.
+docker-artifacts/*
+!docker-artifacts/site-packages.tar.gz
+!docker-artifacts/runtime-overlay.tar.gz
+!docker-artifacts/venv-bin.tar.gz

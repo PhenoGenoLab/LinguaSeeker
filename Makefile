@@ -85,11 +85,11 @@ deploy-config: ## Upload production compose/config (never .env or vault)
 deploy-image: ## Build and upload an offline image (TAG=..., BASE_IMAGE=..., optional FILES=...)
 	./deploy/scripts/offline_deploy.sh image $(FILES)
 
-deploy-hotfix: ## Upload changed files only: make deploy-hotfix FILES="backend/src/x.py ..."
+deploy-hotfix: ## Upload changed files only: make deploy-hotfix FILES="src/x.py ..."
 	./deploy/scripts/offline_deploy.sh hotfix $(FILES)
 
 deploy-verify: ## Check local/public health and the MECP2 graph endpoint
 	./deploy/scripts/offline_deploy.sh verify
 
 acquisition-model-check: ## Probe the configured acquisition model before accepting runs
-	PYTHONPATH=backend uv run --project backend python scripts/pipeline/check_acquisition_model.py
+	PYTHONPATH=. uv run python scripts/pipeline/check_acquisition_model.py

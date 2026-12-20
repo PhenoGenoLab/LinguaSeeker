@@ -2,7 +2,7 @@
 """Submit a local document folder to the pipeline API with resumable polling.
 
 Usage:
-    uv --project backend run python scripts/pipeline/run_document_batch.py \
+    uv run python scripts/pipeline/run_document_batch.py \
         --input-dir /data/lingua_batch_1602/documents \
         --base-url http://127.0.0.1:8000 \
         --api-key "$API_KEY" \
