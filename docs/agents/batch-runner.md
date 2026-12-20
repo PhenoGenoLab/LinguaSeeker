@@ -62,11 +62,13 @@ INPUT_DIR=/authorized/local/pdfs bash scripts/pipeline/run_filtered_batch.sh --d
 ## 测试
 
 ```bash
-uv run --locked pytest -q tests/runs/test_document_batch.py tests/runs/test_batch_ownership.py
+uv run --locked pytest -q tests/runs/test_document_batch.py tests/runs/test_batch_ownership.py tests/runs/test_batch_process_supervision.py
 ```
 
 合成用例覆盖内容与配置变化、单写者、损坏尾行、错属响应、缓存和预览。
 测试清理不再删除 `data/pipeline`，新增测试必须用临时目录。
+进程回放使用启动器原有的监督函数，正常及失败退出时均确认真实 uv 子进程收到终止，
+同时确认无关进程继续运行。它不启动实际 Agent 服务，也不验证模型调用。
 
 全量离线验收使用仓库内的测试钩子，固定解析合成用例所需的公共地址，
 拒绝真实 DNS 和外发连接。该钩子只用于测试，不应用于服务启动。
