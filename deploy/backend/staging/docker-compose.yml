@@ -34,11 +34,13 @@ services:
     image: ${BACKEND_IMAGE:-docker.io/lanshi47/lingua-seeker-backend}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "${BACKEND_BIND:-0.0.0.0}:${BACKEND_PORT:-8000}:8000"
+      - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8000}:8000"
     environment:
       ENVIRONMENT: staging
       CORS_ORIGINS: ${CORS_ORIGINS}
-      API_KEY: ${API_KEY}
+      # Forward explicit values without overriding mounted vault entries when absent.
+      API_KEY:
+      SESSION_SIGNING_KEY:
       # -- Database (staging) --
       # All database services are external containers.
       POSTGRES_HOST: ${POSTGRES_HOST:?POSTGRES_HOST must point to the external database container}

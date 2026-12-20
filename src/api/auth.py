@@ -24,8 +24,10 @@ SESSION_DURATION_SEC = 8 * 3600  # 8 hours
 
 
 def _get_signing_key() -> str:
-    """Return the session signing key, falling back to api_key."""
+    """Use the API key fallback only outside production."""
     cfg = get_config()
+    if cfg.is_production:
+        return cfg.session_signing_key
     return cfg.session_signing_key or cfg.api_key
 
 
@@ -147,8 +149,14 @@ async def get_current_account(
     """Return the current account context, defaulting to the public account."""
     cfg = get_config()
 
-    if api_key is not None:
-        if cfg.api_key and hmac.compare_digest(api_key, cfg.api_key):
+    if api_key is not None and cfg.api_key and not hmac.compare_digest(api_key, cfg.api_key):
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+    # A trusted proxy can attach its public key to a personal browser request.
+    token = request.cookies.get(SESSION_COOKIE)
+    claims = _decode_session(token, _get_signing_key()) if token else None
+    if claims is None:
+        if api_key is not None and cfg.api_key:
             return AuthContext(
                 authenticated=True,
                 account_type="public",
@@ -157,12 +165,6 @@ async def get_current_account(
                 display_name="Public account",
                 method="api_key",
             )
-        if cfg.api_key:
-            raise HTTPException(status_code=401, detail="Invalid API key")
-
-    token = request.cookies.get(SESSION_COOKIE)
-    claims = _decode_session(token, _get_signing_key()) if token else None
-    if claims is None:
         return PUBLIC_AUTH_CONTEXT
 
     if claims.user_id is None:

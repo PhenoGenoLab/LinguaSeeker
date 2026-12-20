@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from src.api.auth import (
     SESSION_COOKIE,
     SESSION_DURATION_SEC,
-    _decode_session,
+    get_current_account,
     _get_signing_key,
     sign_session_token,
 )
@@ -130,22 +130,14 @@ async def me(
     user_store: UserStore = Depends(get_user_store),
 ) -> AuthMeResponse:
     """Return the current session account, defaulting to public."""
-    signing_key = _get_signing_key()
-    token = request.cookies.get(SESSION_COOKIE)
-
-    claims = _decode_session(token, signing_key) if token else None
-    if claims is None:
-        return _public_account_response(authenticated=False)
-
-    if claims.user_id is None:
-        return _public_account_response(authenticated=True, username=claims.username)
-
     try:
-        user = await user_store.get_by_id(claims.user_id)
+        account = await get_current_account(request, user_store, request.headers.get("X-API-Key"))
     except (RuntimeError, PersistenceUnavailableError):
         return _public_account_response(authenticated=False)
-
-    if user is None or user.status != "active":
-        return _public_account_response(authenticated=False)
-
-    return _user_account_response(user)
+    return AuthMeResponse(
+        authenticated=account.authenticated,
+        account_type=account.account_type,
+        user_id=account.user_id,
+        username=account.username,
+        display_name=account.display_name,
+    )

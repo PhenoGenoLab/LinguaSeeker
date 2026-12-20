@@ -1,5 +1,9 @@
 """Tests for inference service config in Settings."""
 
+from uuid import uuid4
+
+import pytest
+
 from src.core.config import Settings
 
 
@@ -19,6 +23,7 @@ def test_pipeline_runtime_defaults_enabled_for_production_like(monkeypatch) -> N
     monkeypatch.delenv("PIPELINE_CACHE_ENABLED", raising=False)
     monkeypatch.delenv("PIPELINE_DEDUP_ENABLED", raising=False)
 
+    monkeypatch.setenv("SESSION_SIGNING_KEY", uuid4().hex)
     settings = Settings(environment="production", api_key="secret", redis_password="redis-secret")
 
     assert settings.pipeline.cache_enabled is True
@@ -30,6 +35,7 @@ def test_pipeline_runtime_explicit_overrides_win(monkeypatch) -> None:
     monkeypatch.delenv("PIPELINE_CACHE_ENABLED", raising=False)
     monkeypatch.delenv("PIPELINE_DEDUP_ENABLED", raising=False)
 
+    monkeypatch.setenv("SESSION_SIGNING_KEY", uuid4().hex)
     settings = Settings(
         environment="production",
         api_key="secret",
@@ -146,8 +152,6 @@ def test_evidence_extraction_config_context_reads_from_llm_and_reasoning() -> No
 
 def test_production_requires_api_key() -> None:
     """Settings raises ValueError when ENVIRONMENT=production and API_KEY is empty."""
-    import pytest
-
     with pytest.raises(ValueError, match="API_KEY"):
         Settings(environment="production", api_key="")
 
@@ -155,6 +159,7 @@ def test_production_requires_api_key() -> None:
 def test_production_accepts_api_key(monkeypatch) -> None:
     """Settings accepts production with a valid API_KEY and required secrets."""
     monkeypatch.setenv("REDIS_PASSWORD", "secret-redis")
+    monkeypatch.setenv("SESSION_SIGNING_KEY", uuid4().hex)
     settings = Settings(environment="production", api_key="secret")
 
     assert settings.is_production is True
@@ -205,3 +210,19 @@ def test_llm_output_tokens_must_fit_window() -> None:
         raise AssertionError("Expected ValueError for oversized fast output budget")
     except ValueError as exc:
         assert "FAST_LLM budget" in str(exc)
+
+
+def test_production_requires_distinct_session_signature(monkeypatch):
+    first = uuid4().hex
+    monkeypatch.setenv("REDIS_PASSWORD", uuid4().hex)
+    monkeypatch.setenv("API_KEY", first)
+    monkeypatch.delenv("SESSION_SIGNING_KEY", raising=False)
+    with pytest.raises(ValueError, match="SESSION_SIGNING_KEY"):
+        Settings(environment="production")
+    for value in ("", "   ", first, " " + first + " "):
+        monkeypatch.setenv("SESSION_SIGNING_KEY", value)
+        with pytest.raises(ValueError, match="SESSION_SIGNING_KEY"):
+            Settings(environment="production")
+    second = uuid4().hex
+    monkeypatch.setenv("SESSION_SIGNING_KEY", second)
+    assert Settings(environment="production").session_signing_key == second

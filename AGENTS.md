@@ -311,7 +311,7 @@
 #### 28.3 模型标识符一致性
 
 - 所有环境中的模型名称必须保持一致：
-  - Embedding：`Qwen/Qwen3-Embedding-0.6B`
+  - Embedding：`BAAI/bge-m3`
   - Rerank：`BAAI/bge-reranker-v2-m3`
 - 添加或更改模型时，必须同时更新 `deploy/backend/config/defaults/main.yaml`；模型容器本身由独立项目管理。
 

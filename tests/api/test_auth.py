@@ -7,7 +7,7 @@ import hmac
 import json
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -401,3 +401,62 @@ async def test_login_creates_user_for_new_username(_mock_config_with_api_key):
         assert claims is not None
         assert claims.user_id == user_id
         assert claims.username == "clinician"
+
+
+@pytest.mark.asyncio
+async def test_personal_session_owns_queries_and_submissions_with_proxy_header(_mock_config_with_api_key):
+    from app.main import create_app
+    from src.api.deps import get_user_store
+    from src.ports.users import UserRecord
+
+    app = create_app()
+    store = AsyncMock()
+    store.get_by_username.return_value = None
+    store.create.side_effect = lambda **fields: UserRecord(user_id=uuid4(), status="active", **fields)
+    app.dependency_overrides[get_user_store] = lambda: store
+    runner = AsyncMock(processing_cache_enabled=False, duplicate_run_prevention_enabled=False)
+    runner.list_runs.return_value = ([], 0)
+    with (
+        patch("src.api.v1.pipeline.get_job_queue", return_value=runner),
+        patch("src.api.v1.pipeline.get_pipeline_runner", return_value=runner),
+    ):
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            created = await client.post(
+                "/api/v1/auth/login", json={"username": "fixture-user", "password": uuid4().hex}
+            )
+            assert created.status_code == 200
+            owner = created.json()["account"]["user_id"]
+            store.get_by_id.return_value = UserRecord(
+                user_id=UUID(owner), username="fixture-user", display_name="Fixture", status="active", password_hash=""
+            )
+            valid = {"X-API-Key": _mock_config_with_api_key.return_value.api_key}
+            for headers in ({}, valid):
+                me = await client.get("/api/v1/auth/me", headers=headers)
+                assert me.json()["user_id"] == owner
+                runs = await client.get("/api/v1/pipeline/runs", headers=headers)
+                assert runs.status_code == 200
+                assert runner.list_runs.await_args.kwargs["owner_user_id"] == owner
+                response = await client.post(
+                    "/api/v1/pipeline/run",
+                    headers=headers,
+                    json={"source_type": "local", "filename": "fixture.md", "pre_parsed_markdown": "fixture"},
+                )
+                assert response.status_code == 202
+                queued = runner.enqueue.await_args.kwargs
+                assert str(queued["owner_user_id"]) == queued["request_data"]["owner_user_id"] == owner
+            client.cookies.clear()
+            assert (await client.get("/api/v1/pipeline/runs", headers=valid)).status_code == 200
+            assert runner.list_runs.await_args.kwargs["owner_user_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_invalid_explicit_key_is_rejected_consistently(_mock_config_with_api_key):
+    from app.main import create_app
+    from src.api.auth import sign_session_token
+
+    token = sign_session_token(_mock_config_with_api_key.return_value.api_key)
+    async with AsyncClient(
+        transport=ASGITransport(app=create_app()), base_url="http://test", cookies={"ce_session": token}
+    ) as client:
+        for path in ("/api/v1/auth/me", "/api/v1/pipeline/runs"):
+            assert (await client.get(path, headers={"X-API-Key": uuid4().hex})).status_code == 401

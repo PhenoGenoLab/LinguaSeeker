@@ -420,7 +420,7 @@ class Settings(BaseSettings):
     # Off by default: a v1 registry still expects phenotypes from the model.
     fact_chain_rule_short_circuit: bool = False
     api_key: str = ""  # X-API-Key for route auth; empty = disabled (insecure)
-    session_signing_key: str = ""  # HMAC secret for ce_session cookies; falls back to api_key if empty
+    session_signing_key: str = ""  # Only non-production sessions may fall back to api_key
 
     # ── Preferred fast LLM flat fields (FAST_LLM_*) ────────────────────
 
@@ -852,6 +852,11 @@ class Settings(BaseSettings):
 
         if self.is_production and not self.api_key.strip():
             raise ValueError("API_KEY must be set when ENVIRONMENT=production")
+
+        if self.is_production and (
+            not self.session_signing_key.strip() or self.session_signing_key.strip() == self.api_key.strip()
+        ):
+            raise ValueError("SESSION_SIGNING_KEY must be set and distinct from API_KEY in production")
 
         if self.is_production and not self.redis.password.strip():
             raise ValueError("REDIS_PASSWORD must be set when ENVIRONMENT=production")
