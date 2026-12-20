@@ -28,3 +28,4 @@
 | 2026-11-12 | [C04 扩展集成人工审查](2026-11-12-c04-clean-integration.md) | — |
 | 2026-11-12 | [C04 DISPLAY-NORM-IMPL-R1 人工审查](2026-11-12-native-display-norm-impl-r1.md) | — |
 | 2026-11-17 | [Phase 3 原文事实链切流审查（source_fact_chain）](2026-11-17-source-fact-chain-cutover-review.md) | — |
+| 2026-12-20 | [Agent 仓库边界修复](2026-12-20-repository-boundaries.md) | 本地工程验收，待人工合并审查 |

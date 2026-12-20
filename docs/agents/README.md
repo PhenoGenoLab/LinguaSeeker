@@ -123,3 +123,7 @@ uv run python scripts/pipeline_shadow_compare.py legacy/chain_run.json agent/cha
 | 日志 | loguru |
 | 本地扩展 | rust-io (files-io, net-io) |
 | 配置 | acmg-config-loader, PyYAML, pydantic-settings |
+
+## 批处理
+
+[本地批处理与产物边界](batch-runner.md)说明输入、恢复状态、运行归属与进程生命周期。

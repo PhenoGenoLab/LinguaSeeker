@@ -1,243 +1,91 @@
-# Backend Host Compose Deployment Guide
+# Agent 主机发布指南
 
-Standard deployment procedure for `deploy/backend/production/` — runs FastAPI + PostgreSQL + Redis on a single host.
+**Status:** reference
+**Created:** 2026-06-27
+**Updated:** 2026-12-20
 
-## Prerequisites
+三个仓库独立。Agent Compose 只启动应用，PostgreSQL、Redis、模型服务和
+前端站点有各自的运行环境。当前应用布局为仓库根目录的 `app/`、`src/`
+及 `database/`。旧部署说明已[归档](../archive/plans/2026-06-27-backend-host-deployment-guide.md)。
 
-| Requirement | Minimum |
-|-------------|---------|
-| OS | Linux (Debian/Ubuntu recommended) |
-| Docker | 24+ with BuildKit |
-| Docker Compose | v2 |
-| Disk | 15 GB free (image ~6 GB, DB + logs) |
-| GPU host | Separate machine running inference services (Embedding :8002, Rerank :8003) |
+## 准备与配置
 
-## Directory Layout
+发布操作应在已审查的提交上进行。先备份运行目录与数据库，并核对实际镜像、
+环境和主机。构建机器需要已锁定的依赖和 `docker-artifacts/` 中的运行时归档。
+服务器需要能执行本文命令的 Bash、Git 和 Docker Compose。
 
-```
-deploy/backend/production/
-├── docker-compose.yml
-├── .env                          # secrets & environment vars (git-ignored)
-├── .env.example                  # template
-├── logs/                         # backend log output
-├── data/                         # runtime data
-├── downloads/                    # downloaded files
-└── output/                       # generated reports
-```
+| 环境 | 工作流目标分支 | 主机配置 | 本地产物 |
+|---|---|---|---|
+| production | master | `deploy/backend/production/.env` 与 `config/vault/production.yaml` | Compose 目录下的 data、logs、downloads、output |
+| staging | dev | `deploy/backend/staging/.env` 与 `config/vault/staging.yaml` | backend_data 等命名卷 |
 
-结构配置在 `deploy/backend/config/environments/production.yaml`，vault 在
-`deploy/backend/config/vault/production.yaml`；compose 只读挂载这两处。
+表中的 vault 路径相对于 `deploy/backend/`。应用层读取
+`defaults/main.yaml`、`environments/<env>.yaml`、只读挂载的
+`vault/<env>.yaml`，进程环境覆盖文件。真实凭据只留主机，不入 Git 或镜像。
 
-## Step-by-Step Deployment
+两个 Compose 环境均可从运行环境或主机 vault 获得独立的认证与会话签名配置。
+production 拒绝空白或相同的两个值，禁止依赖开发回退。
+若环境变量显式设为空，应用会按显式空值处理并拒绝启动，
+应移除覆盖并修正主机配置。数据库密码仍需按 Compose 的必填项提供。
 
-### 1. Build and push the Docker image (on local machine)
+Compose 默认回环监听。现有 `.env.example` 带有公开绑定示例，
+复制模板后明确设置 `BACKEND_BIND=127.0.0.1` 或获准的内网地址。
+本轮未修改任何实际主机环境文件。只读配置须能被容器 UID 1000 读取，
+运行目录或命名卷须能被该 UID 写入。模型标识继续使用 `BAAI/bge-m3`
+和 `BAAI/bge-reranker-v2-m3`。
 
-Images are built locally and pushed to Docker Hub. Do not use GitHub Actions for image builds.
+## 构建与版本
 
-```bash
-# From repo root — prepare docker-artifacts/, build, smoke-test, push
-uv sync --no-dev --frozen
-mkdir -p docker-artifacts
-tar czf docker-artifacts/site-packages.tar.gz \
-  --exclude='__pycache__' --exclude='*.pyc' --dereference \
-  -C .venv/lib/python3.12/site-packages .
-tmp=$(mktemp -d)
-cp -P .venv/bin/* "$tmp"/ 2>/dev/null || true
-rm -f "$tmp"/python* 2>/dev/null || true
-sed -i "s|$(pwd)/.venv/bin/python3|/opt/venv/bin/python3|g" "$tmp"/* 2>/dev/null || true
-tar czf docker-artifacts/venv-bin.tar.gz -C "$tmp" .
-rm -rf "$tmp"
-
-./deploy/scripts/build_push_backend_image.sh --tag latest
-# optional: ./deploy/scripts/build_push_backend_image.sh --tag 20261111
-```
-
-Default remote image: `docker.io/lanshi47/lingua-seeker-backend:<tag>`.
-
-### 2. Pull image on the server
+`deploy/scripts/build_push_backend_image.sh` 从仓库根 Dockerfile 构建，
+先检查运行时归档，再检查镜像布局。发布镜像必须来自已提交的干净工作区。
+脚本写入 OCI revision 标签和容器中的 `AGENT_REVISION`。
+`--no-push` 可用于本地构建检查，脏工作区的本地镜像不会声明提交版本。
 
 ```bash
-# On server (public Docker Hub repo needs no login)
-cd /path/to/project/deploy/backend/production
-IMAGE_TAG=latest docker compose --env-file .env pull
+./deploy/scripts/build_push_backend_image.sh --tag reviewed-release --no-push
 ```
 
-### 3. Prepare config files (on server)
+去掉 `--no-push` 会向配置的镜像仓库发布，需要相应授权。
+运行时归档另有自己的来源，提交标签不能替代依赖归档审查。
+离线增量镜像混合多个版本，`offline_deploy.sh` 会清空继承的产生版本。
+它不能作为本流程中声明完整目标提交的候选镜像。
+
+## 发布顺序
+
+GitHub 手动工作流 production 读取 master，staging 读取 dev。
+工作流从 fetch 得到的提交读取 `deploy_agent.sh`，按以下顺序执行。
+
+1. 核对提交格式、应用布局、迁移配置、Compose 与环境 YAML。
+2. 拒绝已跟踪文件的未提交修改，查找主机环境文件与 vault。
+3. 用目标 Compose 解析实际镜像，拉取后取不可变摘要。
+4. 对该摘要检查 OCI 标签、容器版本、入口、迁移文件与凭据排除。
+5. 切换到该提交，再按需迁移旧 production 配置和目录。
+6. 按已检查的摘要启动，等待健康检查，再在运行容器执行 Alembic。
+7. 保留原镜像供排查，本流程不清理镜像。
+
+旧 master 缺少当前发布脚本时，工作流会在切换或搬移之前退出。
+必须先按人工合并流程部署新布局。本说明不代表 master 已更新。
+直接在主机执行以下入口会实施实际发布，需同等授权。
 
 ```bash
-cd /path/to/project
-
-# Compose-level env (secrets + endpoints)
-cp deploy/backend/production/.env.example deploy/backend/production/.env
-vi deploy/backend/production/.env
-
-# Layered app config: deploy/backend/config/environments/production.yaml is tracked.
-# Only the host-side vault file is created here:
-cp deploy/backend/config/vault/production.yaml.example deploy/backend/config/vault/production.yaml
-chmod 600 deploy/backend/config/vault/production.yaml
-vi deploy/backend/config/vault/production.yaml
+bash deploy/scripts/deploy_agent.sh "$REVIEWED_COMMIT" staging "$REVIEWED_IMAGE_TAG"
 ```
 
-### 4. Set file permissions
+旧 production 目录为 `deploy/compose/backend-host` 或 `deploy/production`。
+只在新位置不存在时搬移文件，不合并数据目录。重复执行保留新位置。
+staging 使用命名卷，不能把 production 目录迁移方式直接应用到它。
+自动流程不会处理数据库回滚或应用不兼容的降级，失败后按备份与日志处置。
 
-The container runs as user `deploy` (UID 1000). All host-mounted paths must be readable by this user.
+## 离线验证与排查
 
 ```bash
-cd /path/to/project/deploy/backend/production
-
-# Config files — UID 1000 needs read access
-setfacl -m u:1000:r ../config/environments/production.yaml ../config/vault/production.yaml
-
-# Volume directories — UID 1000 needs read+write
-chown 1000:1000 logs data downloads output
+uv run --locked pytest -q tests/runs/test_deploy_boundaries.py tests/core/test_environment_boundary.py
 ```
 
-> **Why `setfacl` instead of `chown`?** Config files are owned by root and mounted read-only. `setfacl` grants read access to UID 1000 without changing ownership. Volume directories need `chown` because the container writes to them.
+主机演练用临时 Git 仓库和 Docker 替身，覆盖两环境、
+缺文件、脏工作区、版本不符、摘要缺失和启动失败。
+它不会拉取真实业务镜像或启动业务服务。
 
-### 5. Start the stack
-
-```bash
-docker compose -f deploy/backend/production/docker-compose.yml \
-  --env-file deploy/backend/production/.env \
-  up -d --build
-```
-
-This starts the backend container. Postgres and Redis are external containers (see `POSTGRES_HOST` / `REDIS_HOST` in `.env`); the backend waits for them to be reachable before serving.
-
-### 6. Run database migrations
-
-The database starts empty. Run Alembic migrations to create the schema:
-
-```bash
-# Pre-create the alembic_version table with wide column (VARCHAR(128))
-# to avoid truncation errors on long revision IDs.
-docker exec -it backend-host-postgres-1 \
-  psql -U lingua_seeker -d lingua_seeker -c "
-    CREATE SCHEMA IF NOT EXISTS lingua;
-    CREATE TABLE IF NOT EXISTS lingua.alembic_version (
-      version_num VARCHAR(128) NOT NULL
-    );
-  "
-
-# Copy migration scripts into the container
-docker cp database backend-host-backend-1:/database
-
-# Run migrations
-docker exec -it backend-host-backend-1 \
-  /opt/venv/bin/alembic -c /database/alembic.ini upgrade head
-```
-
-> **Why pre-create `alembic_version`?** Alembic defaults to `VARCHAR(32)` for the version column, but some revision IDs exceed 32 characters. Pre-creating with `VARCHAR(128)` prevents `StringDataRightTruncationError`.
-
-### 7. Verify
-
-```bash
-# Check container status
-docker compose -f deploy/backend/production/docker-compose.yml \
-  --env-file deploy/backend/production/.env ps
-
-# Check backend logs
-docker compose -f deploy/backend/production/docker-compose.yml \
-  --env-file deploy/backend/production/.env logs backend --tail 30
-
-# Health check
-curl http://127.0.0.1:8000/health
-```
-
-Expected log output:
-```
-Starting Lingua Seeker backend (env=production)
-Pipeline orchestrator initialized
-Job dispatcher started
-Startup connectivity check passed
-Application startup complete.
-```
-
-## Common Operations
-
-### Restart backend only
-
-```bash
-docker compose -f deploy/backend/production/docker-compose.yml \
-  --env-file deploy/backend/production/.env restart backend
-```
-
-### View live logs
-
-```bash
-docker compose -f deploy/backend/production/docker-compose.yml \
-  --env-file deploy/backend/production/.env logs -f backend
-```
-
-### Rebuild after code changes
-
-```bash
-docker compose -f deploy/backend/production/docker-compose.yml \
-  --env-file deploy/backend/production/.env up -d --build
-```
-
-### Run new migrations after code update
-
-```bash
-# Re-copy migration scripts (they may have changed)
-docker cp database backend-host-backend-1:/database
-
-# Run migrations
-docker exec -it backend-host-backend-1 \
-  /opt/venv/bin/alembic -c /database/alembic.ini upgrade head
-```
-
-### Connect to PostgreSQL
-
-```bash
-docker exec -it backend-host-postgres-1 \
-  psql -U lingua_seeker -d lingua_seeker
-```
-
-## Troubleshooting
-
-### Container fails to start: `Permission denied`
-
-| Mount path | Cause | Fix |
-|------------|-------|-----|
-| `/app/deploy/backend/config/vault/production.yaml` | File owned by root, container runs as UID 1000 | `setfacl -m u:1000:r deploy/backend/config/vault/production.yaml` |
-| `/logs/...` | Volume directory owned by root | `chown 1000:1000 logs data downloads output` |
-
-### Docker build fails: `COPY docker-artifacts/... not found`
-
-The `.dockerignore` must whitelist `docker-artifacts/`:
-
-```
-docker-artifacts
-!docker-artifacts/*
-```
-
-### Docker build fails: `/opt/venv/bin/python: not found`
-
-The venv-bin tarball overwrites Python symlinks with host-specific paths. The Dockerfile includes a symlink restoration step — if it's missing, add:
-
-```dockerfile
-RUN ln -sf /usr/local/bin/python3 /opt/venv/bin/python3 \
- && ln -sf python3 /opt/venv/bin/python \
- && ln -sf /usr/local/bin/python3 /opt/venv/bin/python3.12
-```
-
-### Migration fails: `value too long for type character varying(32)`
-
-Pre-create the `alembic_version` table with a wider column before running Alembic (see Step 6).
-
-### Container crash-loops after config file re-copy
-
-Re-set permissions — `docker cp` and `cp` reset file ownership to root:
-
-```bash
-setfacl -m u:1000:r deploy/backend/config/environments/production.yaml deploy/backend/config/vault/production.yaml
-```
-
-## Architecture Notes
-
-- **Build context**: The Agent repository root contains `Dockerfile`, `app/` and `src/`. The `.dockerignore` controls what enters the context.
-- **Image**: Single-stage, ~6 GB. Pre-built venv from CI artifacts (`docker-artifacts/`), no pip install at build time.
-- **Container user**: `deploy` (UID 1000). Never runs as root.
-- **Config priority**: defaults → environment YAML → vault YAML → env vars (highest).
-- **Inference services**: External Docker containers (Embedding/Rerank), not managed by this compose file.
+镜像不符时检查目标提交、构建标签和依赖归档，禁止通过重贴版本标签跳过校验。
+启动失败时先看 Compose 健康检查与应用日志。数据库迁移仅在等待成功后开始。
+本地测试无法证明线上挂载权限、网络、推理资源或数据库迁移兼容性。

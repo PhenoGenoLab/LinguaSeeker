@@ -128,6 +128,9 @@ docs/
 
 ## 模块 README 索引
 
+新增脚本说明见[本地批处理与产物边界](agents/batch-runner.md)。
+本轮实现与验收范围见[Agent 仓库边界修复](archive/codereview/2026-12-20-repository-boundaries.md)。
+
 先看 [Agent 项目结构](agents/README.md)和[脚本指南](agents/scripts.md)。常用模块如下。
 
 - **[app/](../app/README.md)** — FastAPI 应用入口
