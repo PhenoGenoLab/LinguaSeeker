@@ -41,6 +41,12 @@ class Client:
         )
 
 
+@pytest.mark.parametrize("run,document", [(None, "document"), ("../run", "document"), ("run", ""), ("run", "../doc")])
+def test_submission_rejects_missing_or_path_like_identifiers(run, document):
+    with pytest.raises(ValueError, match="Invalid submission identity"):
+        batch.SubmitResult(run, document, "queued", f"/api/v1/pipeline/runs/{run}/status")
+
+
 @pytest.fixture
 def config(tmp_path, monkeypatch):
     folder = tmp_path / "first"
