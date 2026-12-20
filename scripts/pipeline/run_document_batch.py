@@ -19,10 +19,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import fcntl
+import hashlib
 import json
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, TypedDict
@@ -66,6 +68,7 @@ class StateEvent(TypedDict, total=False):
 
     ts: str
     document: str
+    request_sha256: str
     filename: str
     status: str
     processing_run_id: str
@@ -82,6 +85,7 @@ class DocumentJob:
 
     key: str
     path: Path
+    request_sha256: str = ""
 
 
 @dataclass(frozen=True)
@@ -124,12 +128,13 @@ class StateStore:
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._latest: dict[str, StateEvent] = {}
+        self._latest: dict[tuple[str, str], StateEvent] = {}
+        self._needs_separator = False
         self._load()
 
-    def latest_for(self, document_key: str) -> StateEvent | None:
+    def latest_for(self, job: DocumentJob) -> StateEvent | None:
         """Return the latest event for a document key."""
-        return self._latest.get(document_key)
+        return self._latest.get((job.key, job.request_sha256))
 
     def append(self, event: StateEvent) -> None:
         """Append one state event and update the latest-event cache."""
@@ -137,16 +142,20 @@ class StateStore:
         event["ts"] = _utc_now()
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with self._path.open("a", encoding="utf-8") as fh:
+            if self._needs_separator:
+                fh.write("\n")
+                self._needs_separator = False
             fh.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
         document_key = event.get("document")
         if document_key:
-            self._latest[document_key] = event
+            self._latest[(document_key, event.get("request_sha256", ""))] = event
 
     def _load(self) -> None:
         if not self._path.exists():
             return
         with self._path.open(encoding="utf-8") as fh:
             for line_no, line in enumerate(fh, start=1):
+                self._needs_separator = not line.endswith("\n")
                 line = line.strip()
                 if not line:
                     continue
@@ -155,9 +164,11 @@ class StateStore:
                 except json.JSONDecodeError as exc:
                     logger.warning("Ignoring malformed state line {} in {}: {}", line_no, self._path, exc)
                     continue
+                if not isinstance(event, dict):
+                    continue
                 document_key = event.get("document")
                 if document_key:
-                    self._latest[document_key] = event
+                    self._latest[(document_key, event.get("request_sha256", ""))] = event
 
 
 class SubmitThrottle:
@@ -273,12 +284,34 @@ def build_payload(job: DocumentJob, config: BatchConfig, target: ExtractionTarge
         "extraction_track_mode": config.extraction_track_mode,
     }
     if job.path.suffix.lower() in {".md", ".markdown"}:
-        payload["pre_parsed_markdown"] = job.path.read_text(encoding="utf-8")
+        payload["pre_parsed_markdown"] = job.path.read_bytes().decode("utf-8")
     else:
         payload["content_base64"] = base64.b64encode(job.path.read_bytes()).decode("ascii")
     if target is not None:
         payload["target"] = target
     return payload
+
+
+def request_identity(config: BatchConfig, payload: PipelinePayload) -> str:
+    """Fingerprint exactly what will be submitted, without storing inputs or credentials."""
+    settings = {
+        name: os.environ.get(name)
+        for name in (
+            "ENVIRONMENT",
+            "FAST_LLM_MODEL",
+            "REASONING_LLM_MODEL",
+            "TRANSLATION_LLM_REMOTE_MODEL",
+            "REASONING_LLM_REASONING_EFFORT",
+            "FAST_LLM_BASE_URL",
+            "REASONING_LLM_BASE_URL",
+            "FACT_CHAIN_FIELD_REGISTRY",
+            "FACT_CHAIN_RULE_SHORT_CIRCUIT",
+            "AGENT_REVISION",
+        )
+    }
+    identity = [str(config.input_dir.resolve()), config.base_url, settings, payload]
+    encoded = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()
 
 
 async def submit_run(
@@ -335,6 +368,7 @@ async def poll_until_terminal(
             store.append(
                 {
                     "document": job.key,
+                    "request_sha256": job.request_sha256,
                     "filename": job.path.name,
                     "status": status,
                     "processing_run_id": submission.processing_run_id,
@@ -356,6 +390,7 @@ async def poll_until_terminal(
     store.append(
         {
             "document": job.key,
+            "request_sha256": job.request_sha256,
             "filename": job.path.name,
             "status": "timeout",
             "processing_run_id": submission.processing_run_id,
@@ -376,7 +411,9 @@ async def process_document(
     job: DocumentJob,
 ) -> str:
     """Submit or resume one document."""
-    latest = store.latest_for(job.key)
+    payload = build_payload(job, config, target_for_job(job, targets))
+    job = replace(job, request_sha256=request_identity(config, payload))
+    latest = store.latest_for(job)
     if latest and not config.force:
         latest_status = str(latest.get("status", ""))
         if latest_status in SUCCESS_STATUSES:
@@ -397,8 +434,6 @@ async def process_document(
             )
             return await poll_until_terminal(client, config, store, job, submission)
 
-    target = target_for_job(job, targets)
-    payload = build_payload(job, config, target)
     await throttle.wait()
     try:
         submission = await submit_run(client, config, payload)
@@ -408,6 +443,7 @@ async def process_document(
         store.append(
             {
                 "document": job.key,
+                "request_sha256": job.request_sha256,
                 "filename": job.path.name,
                 "status": "submit_error",
                 "error_message": f"HTTP {exc.response.status_code}: {detail}",
@@ -419,6 +455,7 @@ async def process_document(
         store.append(
             {
                 "document": job.key,
+                "request_sha256": job.request_sha256,
                 "filename": job.path.name,
                 "status": "submit_error",
                 "error_message": str(exc),
@@ -430,6 +467,7 @@ async def process_document(
     store.append(
         {
             "document": job.key,
+            "request_sha256": job.request_sha256,
             "filename": job.path.name,
             "status": submission.status,
             "processing_run_id": submission.processing_run_id,
@@ -450,7 +488,6 @@ async def run_batch(config: BatchConfig) -> None:
 
     jobs = discover_documents(config.input_dir, config.extensions, config.limit)
     targets = load_target_manifest(config.target_manifest)
-    store = StateStore(config.state_path)
     logger.info("Discovered {} documents under {}", len(jobs), config.input_dir)
     logger.info("State file: {}", config.state_path)
     if targets:
@@ -461,6 +498,18 @@ async def run_batch(config: BatchConfig) -> None:
         logger.info("Dry run complete; {} documents matched.", len(jobs))
         return
 
+    config.state_path.parent.mkdir(parents=True, exist_ok=True)
+    with config.state_path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        await _run_jobs(config, jobs, targets, StateStore(config.state_path))
+
+
+async def _run_jobs(
+    config: BatchConfig,
+    jobs: list[DocumentJob],
+    targets: dict[str, ExtractionTargetPayload],
+    store: StateStore,
+) -> None:
     queue: asyncio.Queue[DocumentJob] = asyncio.Queue()
     for job in jobs:
         queue.put_nowait(job)
@@ -470,6 +519,7 @@ async def run_batch(config: BatchConfig) -> None:
     headers = {"X-API-Key": config.api_key} if config.api_key else {}
 
     async with httpx.AsyncClient(headers=headers) as client:
+
         async def worker(worker_id: int) -> None:
             while True:
                 job = await queue.get()
@@ -482,6 +532,7 @@ async def run_batch(config: BatchConfig) -> None:
                     store.append(
                         {
                             "document": job.key,
+                            "request_sha256": job.request_sha256,
                             "filename": job.path.name,
                             "status": "submit_error",
                             "error_message": str(exc),

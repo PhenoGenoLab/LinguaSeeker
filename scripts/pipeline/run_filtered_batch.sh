@@ -23,6 +23,18 @@ if [[ ! -d "$INPUT_DIR" ]]; then
     echo "Filtered PDFs missing. Set INPUT_DIR or LINGUASEEKER_EVAL_BENCHMARK_ROOT." >&2
     exit 2
 fi
+umask 077
+if [[ " $* " == *" --dry-run "* ]]; then
+    find "$INPUT_DIR" -type f -iname "*.pdf" -print
+    exit 0
+fi
+
+mkdir -p "$PROJECT_ROOT/data"
+exec 9>"$PROJECT_ROOT/data/filtered_batch.lock"
+if ! flock -n 9; then
+    echo "A filtered batch is already running." >&2
+    exit 1
+fi
 STATE_FILE="${PROJECT_ROOT}/data/filtered_batch_state.jsonl"
 LOG_FILE="${PROJECT_ROOT}/logs/filtered_batch_$(date +%Y%m%d_%H%M%S).log"
 
@@ -60,12 +72,8 @@ EXTRACTION_PROFILE="none"
 EXTRACTION_MODE="broad"
 
 # ── 解析参数 ──────────────────────────────────────────────────────────────
-DRY_RUN=""
 for arg in "$@"; do
     case "$arg" in
-        --dry-run)
-            DRY_RUN="--dry-run"
-            ;;
         --concurrency=*)
             CONCURRENCY="${arg#*=}"
             ;;
@@ -77,7 +85,7 @@ for arg in "$@"; do
 done
 
 # ── 前置检查 ──────────────────────────────────────────────────────────────
-PDF_COUNT=$(find "$INPUT_DIR" -name "*.pdf" -type f | wc -l)
+PDF_COUNT=$(find "$INPUT_DIR" -iname "*.pdf" -type f | wc -l)
 echo "============================================"
 echo "  批量处理 filtered 文献"
 echo "============================================"
@@ -120,37 +128,45 @@ export TRANSLATION_LLM_REMOTE_MODEL="${FAST_MODEL}"
 # Lower reasoning effort to prevent thinking-chain from consuming the entire
 # 4096 output-token budget before the JSON extraction payload is emitted.
 export REASONING_LLM_REASONING_EFFORT="low"
-# 前端↔后端认证密钥（必须与 run_document_batch.py 的 --api-key 一致）
+# 批处理通过环境变量与后端共享认证配置。
 export API_KEY="${FRONTEND_API_KEY}"
 
 # 启动后端（后台运行）
 cd "$PROJECT_ROOT"
-BACKEND_PID_FILE="${PROJECT_ROOT}/data/batch_backend.pid"
-
-if [ -f "$BACKEND_PID_FILE" ]; then
-    OLD_PID=$(cat "$BACKEND_PID_FILE")
-    if kill -0 "$OLD_PID" 2>/dev/null; then
-        echo "  Stopping existing backend (PID: $OLD_PID)..."
-        kill "$OLD_PID" 2>/dev/null || true
-        sleep 2
-    fi
-fi
-
+# Refuse an occupied port instead of stopping a process owned by another run.
+uv run --no-project python -c 'import socket
+with socket.socket() as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind(("127.0.0.1", 8000))'
 echo "  Starting backend server..."
 nohup uv run uvicorn app.main:app \
-    --host 0.0.0.0 \
+    --host 127.0.0.1 \
     --port 8000 \
     --workers 1 \
-    > "${PROJECT_ROOT}/logs/batch_backend.log" 2>&1 &
-
+    9>&- > "${PROJECT_ROOT}/logs/batch_backend.log" 2>&1 &
 BACKEND_PID=$!
-echo "$BACKEND_PID" > "$BACKEND_PID_FILE"
+
+backend_running() {
+    jobs -pr | grep -Fxq "$BACKEND_PID"
+}
+
+stop_batch_backend() {
+    if backend_running; then
+        kill "$BACKEND_PID"
+        wait "$BACKEND_PID" || :
+    fi
+}
+trap stop_batch_backend EXIT
 echo "  Backend started (PID: $BACKEND_PID)"
 
 # 等待后端启动
 echo "  Waiting for backend to be ready..."
 for i in $(seq 1 30); do
-    if curl -s http://localhost:8000/health > /dev/null 2>&1; then
+    if ! backend_running; then
+        echo "ERROR: batch backend exited before startup." >&2
+        exit 1
+    fi
+    if curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8000/api/v1/health > /dev/null 2>&1 && backend_running; then
         echo "  Backend is ready."
         break
     fi
@@ -169,7 +185,6 @@ echo ""
 uv run python scripts/pipeline/run_document_batch.py \
     --input-dir "$INPUT_DIR" \
     --base-url http://127.0.0.1:8000 \
-    --api-key "${FRONTEND_API_KEY}" \
     --state "$STATE_FILE" \
     --log-file "$LOG_FILE" \
     --concurrency "$CONCURRENCY" \
@@ -178,35 +193,16 @@ uv run python scripts/pipeline/run_document_batch.py \
     --extraction-profile "$EXTRACTION_PROFILE" \
     --extraction-mode "$EXTRACTION_MODE" \
     --extensions ".pdf" \
-    --retry-failed \
-    $DRY_RUN
+    --retry-failed
 
-BATCH_EXIT_CODE=$?
-
-# ── 清理 ──────────────────────────────────────────────────────────────────
-echo ""
-echo "============================================"
-if [ $BATCH_EXIT_CODE -eq 0 ]; then
-    echo "  Batch processing completed successfully!"
-else
-    echo "  Batch processing finished with exit code: $BATCH_EXIT_CODE"
-fi
-echo "  State file: $STATE_FILE"
-echo "  Log file:   $LOG_FILE"
-echo "============================================"
-
-# 询问是否停止后端
-echo ""
-read -p "Stop the backend server? [y/N] " -n 1 -r
-echo
-if [[ $REPLY =~ ^[Yy]$ ]]; then
-    if [ -f "$BACKEND_PID_FILE" ]; then
-        kill "$(cat "$BACKEND_PID_FILE")" 2>/dev/null || true
-        rm -f "$BACKEND_PID_FILE"
-        echo "Backend stopped."
+echo "Batch processing completed successfully."
+echo "State file: $STATE_FILE"
+echo "Log file:   $LOG_FILE"
+if [[ -t 0 ]] && backend_running; then
+    read -r -p "Stop the backend server? [y/N] " -n 1
+    echo
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        trap - EXIT
+        echo "Backend still running (PID: $BACKEND_PID)"
     fi
-else
-    echo "Backend still running (PID: $(cat "$BACKEND_PID_FILE" 2>/dev/null || echo 'unknown'))"
 fi
-
-exit $BATCH_EXIT_CODE

@@ -1,0 +1,148 @@
+"""Synthetic, offline batch-state and process ownership regressions."""
+
+from dataclasses import replace
+import json
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+from scripts.pipeline import run_document_batch as batch
+
+
+class Client:
+    """A queue that completes one document per submission."""
+
+    def __init__(self):
+        self.calls = 0
+        self.polls = 0
+
+    async def post(self, url, json, **kwargs):
+        self.calls += 1
+        run = str(self.calls)
+        self.reply = {
+            "processing_run_id": run,
+            "source_document_id": "document",
+            "status": "queued",
+            "status_url": f"/api/v1/pipeline/runs/{run}/status",
+        }
+        return SimpleNamespace(status_code=202, raise_for_status=lambda: None, json=lambda: self.reply)
+
+    async def get(self, url, **kwargs):
+        self.polls += 1
+        assert url.endswith(self.reply["status_url"])
+        return SimpleNamespace(
+            status_code=200,
+            raise_for_status=lambda: None,
+            json=lambda: {**self.reply, "pipeline_status": "completed"},
+        )
+
+
+@pytest.fixture
+def config(tmp_path, monkeypatch):
+    folder = tmp_path / "first"
+    folder.mkdir()
+    (folder / "same.pdf").write_bytes(b"%PDF-test")
+    state = tmp_path / "state.jsonl"
+    monkeypatch.setattr(sys, "argv", ["batch", "--input-dir", str(folder), "--state", str(state)])
+    monkeypatch.setenv("API_KEY", uuid4().hex)
+    return replace(batch.parse_args(), poll_interval=0.0)
+
+
+async def process(client, config, targets=None):
+    job = batch.discover_documents(config.input_dir, config.extensions, None)[0]
+    return await batch.process_document(
+        client, config, batch.StateStore(config.state_path), batch.SubmitThrottle(0), targets or {}, job
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["bytes", "folder", "target", "endpoint", "mode", "model", "review", "profile"])
+async def test_state_binds_content_batch_and_configuration(config, change, monkeypatch):
+    client = Client()
+    assert await process(client, config) == "completed"
+    assert await process(client, config) == "completed"
+    assert client.calls == 1
+    targets = {}
+    if change == "bytes":
+        (config.input_dir / "same.pdf").write_bytes(b"%PDF-next")
+    elif change == "folder":
+        folder = config.input_dir.parent / "second"
+        folder.mkdir()
+        (folder / "same.pdf").write_bytes(b"%PDF-test")
+        config = replace(config, input_dir=folder)
+    elif change == "target":
+        targets = {"same.pdf": {"gene_symbol": "EXAMPLE", "disease_name": "fixture"}}
+    elif change == "endpoint":
+        config = replace(config, base_url="http://127.0.0.1:8010")
+    elif change == "model":
+        monkeypatch.setenv("FAST_LLM_MODEL", "another")
+    elif change == "review":
+        config = replace(config, review_reject_policy="another")
+    elif change == "profile":
+        config = replace(config, extraction_profile="another")
+    else:
+        config = replace(config, extraction_mode="another")
+    assert await process(client, config, targets) == "completed"
+    assert client.calls == 2
+    assert await process(client, config, targets) == "completed"
+    assert client.calls == 2
+    events = config.state_path.read_text()
+    assert config.api_key not in events
+    assert str(config.input_dir) not in events
+
+
+@pytest.mark.asyncio
+async def test_legacy_success_is_not_a_resume_key_and_pending_work_is_resumed(config):
+    client = Client()
+    config.state_path.write_text('{"document":"same.pdf","status":"completed"}\n')
+    assert await process(client, config) == "completed"
+    assert client.calls == 1
+    records = config.state_path.read_text().splitlines()
+    assert json.loads(records[-2])["status"] == "queued"
+    config.state_path.write_text("\n".join(records[:-1]) + "\n")
+    assert await process(client, config) == "completed"
+    assert client.polls == 2 and client.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_corrupt_tail_does_not_hide_the_first_new_record(config):
+    client = Client()
+    config.state_path.write_text('{"document":"truncated')
+    assert await process(client, config) == "completed"
+    lines = config.state_path.read_text().splitlines()
+    assert json.loads(lines[-2])["status"] == "queued"
+
+
+@pytest.mark.asyncio
+async def test_running_batch_holds_exclusive_state_lock(config, monkeypatch):
+    import fcntl
+
+    config.state_path.touch()
+    with config.state_path.open("a") as holder:
+        fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        monkeypatch.setattr(batch.httpx, "AsyncClient", lambda **kwargs: pytest.fail("competing batch started"))
+        with pytest.raises(BlockingIOError):
+            await batch.run_batch(config)
+
+
+def test_filtered_preview_needs_no_server_or_vault(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    script = root / "scripts/pipeline/run_filtered_batch.sh"
+    fixture = tmp_path / "scripts/pipeline"
+    fixture.mkdir(parents=True)
+    (tmp_path / "demo.pdf").write_bytes(b"%PDF")
+    (fixture / script.name).write_bytes(script.read_bytes())
+    result = subprocess.run(
+        ["bash", str(fixture / script.name), "--dry-run"],
+        env={"PATH": "/usr/bin:/bin", "INPUT_DIR": str(tmp_path)},
+        text=True,
+        capture_output=True,
+        timeout=5,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "demo.pdf" in result.stdout
+    assert not (tmp_path / "data").exists()
