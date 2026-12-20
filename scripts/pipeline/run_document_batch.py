@@ -174,8 +174,12 @@ class StateStore:
                 if not isinstance(event, dict):
                     continue
                 document_key = event.get("document")
+                request_sha256 = event.get("request_sha256", "")
+                if not isinstance(document_key, str) or not isinstance(request_sha256, str):
+                    logger.warning("Ignoring malformed state identity at line {} in {}", line_no, self._path)
+                    continue
                 if document_key:
-                    self._latest[(document_key, event.get("request_sha256", ""))] = event
+                    self._latest[(document_key, request_sha256)] = event
 
 
 class SubmitThrottle:

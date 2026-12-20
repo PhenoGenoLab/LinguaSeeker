@@ -124,6 +124,23 @@ async def test_corrupt_tail_does_not_hide_the_first_new_record(config):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        {"document": ["same.pdf"], "request_sha256": ""},
+        {"document": "same.pdf", "request_sha256": ["invalid"]},
+    ],
+)
+async def test_malformed_state_identity_does_not_hide_a_valid_completed_record(config, malformed):
+    client = Client()
+    assert await process(client, config) == "completed"
+    prior = json.dumps(malformed).encode() + b"\n" + config.state_path.read_bytes()
+    config.state_path.write_bytes(prior)
+    assert await process(client, config) == "completed"
+    assert client.calls == 1 and config.state_path.read_bytes() == prior
+
+
+@pytest.mark.asyncio
 async def test_running_batch_holds_exclusive_state_lock(config, monkeypatch):
     import fcntl
 
