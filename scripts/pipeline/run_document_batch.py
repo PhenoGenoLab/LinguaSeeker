@@ -5,7 +5,6 @@ Usage:
     uv run python scripts/pipeline/run_document_batch.py \
         --input-dir /data/lingua_batch_1602/documents \
         --base-url http://127.0.0.1:8000 \
-        --api-key "$API_KEY" \
         --state /data/lingua_batch_1602/state.jsonl \
         --concurrency 1
 
@@ -23,6 +22,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
@@ -96,6 +96,13 @@ class SubmitResult:
     source_document_id: str
     status: str
     status_url: str
+
+    def __post_init__(self) -> None:
+        ids = (self.processing_run_id, self.source_document_id)
+        if not all(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]+", value) for value in ids):
+            raise ValueError("Invalid submission identity")
+        if self.status_url != f"/api/v1/pipeline/runs/{self.processing_run_id}/status":
+            raise ValueError("Status URL does not match submission identity")
 
 
 @dataclass(frozen=True)
@@ -332,8 +339,8 @@ async def submit_run(
     response.raise_for_status()
     data = response.json()
     return SubmitResult(
-        processing_run_id=str(data["processing_run_id"]),
-        source_document_id=str(data.get("source_document_id", "")),
+        processing_run_id=data.get("processing_run_id", ""),
+        source_document_id=data.get("source_document_id", ""),
         status=str(data.get("status", "accepted")),
         status_url=str(data["status_url"]),
     )
@@ -364,6 +371,13 @@ async def poll_until_terminal(
             continue
 
         status = str(data.get("pipeline_status", "unknown"))
+        document = data.get("source_document_id")
+        # A queued job can be cancelled before its document state exists.
+        awaiting_document = status in {"queued", "failed"} and document == ""
+        if data.get("processing_run_id") != submission.processing_run_id or (
+            document != submission.source_document_id and not awaiting_document
+        ):
+            raise ValueError("Pipeline status does not match submission identity")
         if status != last_status or status in TERMINAL_STATUSES:
             store.append(
                 {
@@ -469,7 +483,8 @@ async def process_document(
             "document": job.key,
             "request_sha256": job.request_sha256,
             "filename": job.path.name,
-            "status": submission.status,
+            # A cache hit still needs its status response checked before reuse.
+            "status": "queued" if submission.status in SUCCESS_STATUSES else submission.status,
             "processing_run_id": submission.processing_run_id,
             "source_document_id": submission.source_document_id,
             "status_url": submission.status_url,

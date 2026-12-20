@@ -146,3 +146,78 @@ def test_filtered_preview_needs_no_server_or_vault(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "demo.pdf" in result.stdout
     assert not (tmp_path / "data").exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mismatch", ["url", "processing_run_id", "source_document_id", "missing_id"])
+async def test_mismatched_status_cannot_mark_this_request_completed(config, mismatch):
+    class OtherRun(Client):
+        async def post(self, url, json, **kwargs):
+            response = await super().post(url, json, **kwargs)
+            if mismatch == "url":
+                self.reply["status_url"] = "/api/v1/pipeline/runs/other/status"
+            return response
+
+        async def get(self, url, **kwargs):
+            response = await super().get(url, **kwargs)
+            data = response.json()
+            if mismatch == "missing_id":
+                del data["source_document_id"]
+            else:
+                data[mismatch] = "different"
+            response.json = lambda: data
+            return response
+
+    bad = OtherRun()
+    with pytest.raises(ValueError, match="identity"):
+        await process(bad, config)
+    if mismatch == "url":
+        assert bad.polls == 0
+    if config.state_path.exists():
+        assert all(json.loads(row)["status"] != "completed" for row in config.state_path.read_text().splitlines())
+
+
+@pytest.mark.asyncio
+async def test_batch_preserves_markdown_bytes_and_waits_for_queued_document(config, monkeypatch):
+    class Queue(Client):
+        async def post(self, url, json, **kwargs):
+            assert json["pre_parsed_markdown"] == "demo\r\n"
+            return await super().post(url, json, **kwargs)
+
+        async def get(self, url, **kwargs):
+            response = await super().get(url, **kwargs)
+            if self.polls == 1:
+                response.json = lambda: {**self.reply, "source_document_id": "", "pipeline_status": "queued"}
+            return response
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            pass
+
+    client = Queue()
+    monkeypatch.setattr(batch.httpx, "AsyncClient", lambda **kwargs: client)
+    (config.input_dir / "demo.md").write_bytes(b"demo\r\n")
+    config.state_path.write_text("[]\n")
+    await batch.run_batch(replace(config, extensions=(".md",)))
+    assert client.polls == 2 and client.calls == 1
+    assert json.loads(config.state_path.read_text().splitlines()[-1])["status"] == "completed"
+
+
+@pytest.mark.asyncio
+async def test_cache_hit_remains_pending_until_ownership_is_confirmed(config):
+    class Cached(Client):
+        async def post(self, url, json, **kwargs):
+            response = await super().post(url, json, **kwargs)
+            self.reply["status"] = "cached"
+            return response
+
+        async def get(self, url, **kwargs):
+            response = await super().get(url, **kwargs)
+            response.json = lambda: {**self.reply, "source_document_id": "other", "pipeline_status": "completed"}
+            return response
+
+    with pytest.raises(ValueError, match="identity"):
+        await process(Cached(), config)
+    assert json.loads(config.state_path.read_text())["status"] == "queued"
