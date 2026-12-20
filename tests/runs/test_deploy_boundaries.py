@@ -62,7 +62,8 @@ echo "$*" >> "$TRACE"
 case " $* " in
     *' config --images '*)
         if [[ " $* " == *' -f - '* ]]; then cat >/dev/null; fi
-        echo "fixture:$IMAGE_TAG" ;;
+        echo "fixture:$IMAGE_TAG"
+        if [[ " $* " != *' -f - '* ]]; then exit "${RECHECK_EXIT:-0}"; fi ;;
     *' image inspect '*RepoDigests*) echo "$DIGEST" ;;
     *' image inspect '*) echo "$IMAGE_REV" ;;
     *' run '*) exit "$CHECK_EXIT" ;;
@@ -176,3 +177,51 @@ def test_build_records_producer_and_delta_does_not_inherit_old_revision():
     delta = (ROOT / "deploy/scripts/offline_deploy.sh").read_text()
     assert 'ENV AGENT_REVISION=""' in delta
     assert 'LABEL org.opencontainers.image.revision=""' in delta
+
+
+def test_failed_compose_recheck_never_starts_the_image(host):
+    result, trace = deploy(host, "staging", RECHECK_EXIT="95")
+    assert trace.count("config --images backend") == 2
+    assert result.returncode == 95, result.stderr
+    assert " up " not in trace and "upgrade head" not in trace
+
+
+@pytest.mark.parametrize("state", ["clean", "dirty", "invalid-index"])
+def test_only_verified_git_state_can_label_an_agent_build(host, state):
+    source, _, _, _ = host
+    build = "deploy/scripts/build_push_backend_image.sh"
+    shutil.copyfile(ROOT / build, source / build)
+    (source / "Dockerfile").touch()
+    artifacts = source / "docker-artifacts"
+    artifacts.mkdir()
+    for name in ("site-packages", "venv-bin", "runtime-overlay"):
+        (artifacts / f"{name}.tar.gz").touch()
+    git(source, "add", ".")
+    git(source, "commit", "-qm", "synthetic build")
+    revision = git(source, "rev-parse", "HEAD")
+    trace = source.parent / "build-trace"
+    env = {
+        "PATH": f"{source.parent}:/usr/bin:/bin",
+        "HOME": str(source.parent),
+        "TRACE": str(trace),
+        "IMAGE_REV": revision,
+        "CHECK_EXIT": "0",
+    }
+    if state == "dirty":
+        (source / "Dockerfile").write_text("modified")
+    if state == "invalid-index":
+        index = source.parent / "invalid-index"
+        index.write_text("invalid")
+        env["GIT_INDEX_FILE"] = str(index)
+    result = subprocess.run(
+        ["bash", build, "--no-push", "--no-smoke-test"], cwd=source, env=env, text=True, capture_output=True, timeout=15
+    )
+    calls = trace.read_text()
+    if state == "invalid-index":
+        assert result.returncode != 0, result.stderr
+        assert "build " not in calls
+    else:
+        assert result.returncode == 0, result.stderr
+        expected = revision if state == "clean" else ""
+        assert f"--build-arg AGENT_REVISION={expected} " in calls
+    assert "push " not in calls

@@ -152,9 +152,13 @@ echo ""
 
 # Only a clean build context may claim to reproduce a Git revision.
 revision=""
-if [[ -d .git || -f .git ]] && [[ -z "$(git status --porcelain --untracked-files=normal)" ]]; then
-    revision=$(git rev-parse --verify HEAD)
-elif (( PUSH_IMAGE )); then
+if [[ -d .git || -f .git ]]; then
+    state=$(git status --porcelain --untracked-files=normal)
+    if [[ -z "$state" ]]; then
+        revision=$(git rev-parse --verify HEAD)
+    fi
+fi
+if [[ -z "$revision" ]] && (( PUSH_IMAGE )); then
     echo "ERROR: commit the build inputs before publishing a versioned Agent image." >&2
     exit 1
 fi

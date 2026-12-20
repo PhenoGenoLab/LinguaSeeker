@@ -58,7 +58,8 @@ if [[ $environment == production ]]; then
 fi
 cd "$deploy"
 compose=(docker compose --env-file .env -f docker-compose.yml)
-[[ $("${compose[@]}" config --images backend) == "$image" ]] || exit 1
+configured_image=$("${compose[@]}" config --images backend)
+[[ "$configured_image" == "$image" ]] || exit 1
 printf 'services:\n  backend:\n    image: %s\n' "$digest" |
     "${compose[@]}" -f - up -d --pull never --wait --remove-orphans
 "${compose[@]}" exec -T backend python -m alembic -c database/alembic.ini upgrade head
