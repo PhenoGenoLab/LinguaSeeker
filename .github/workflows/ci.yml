@@ -143,8 +143,8 @@ jobs:
             --index-url https://pypi.org/simple/ \
             -r /tmp/ci-requirements.txt
 
-      - name: Check layered configuration and Compose credential isolation
-        run: .venv/bin/python -m pytest tests/core/test_config.py tests/core/test_environment_boundary.py -q
+      - name: Check authentication, layered configuration and Compose credentials
+        run: .venv/bin/python -m pytest tests/api/test_auth.py tests/core/test_config.py tests/core/test_environment_boundary.py -q
 
       # Coverage scope: the deterministic suite exercises these modules. The
       # extraction/translation implementation moved into the same directories,
