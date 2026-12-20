@@ -15,7 +15,7 @@
 #
 # The deploy script assumes the repo is already checked out on the host
 # under DEPLOY_ROOT (default: /opt/lingua-seeker). It does NOT rsync code
-# — it just `docker compose pull && up -d`.
+# and verifies the fetched layout and image before changing the host checkout.
 
 name: deploy
 
@@ -61,45 +61,12 @@ jobs:
             [[ "$ENV" == "staging" ]] && BRANCH="dev"
             cd "$DEPLOY_ROOT"
             git fetch --depth=1 origin "$BRANCH"
-            git checkout -f "origin/$BRANCH"
-
-            # One-time, idempotent migration from older layouts.
-            NEW="$DEPLOY_ROOT/deploy/backend/production"
-            if [[ "$ENV" == "production" ]]; then
-              for OLD in "$DEPLOY_ROOT/deploy/compose/backend-host" "$DEPLOY_ROOT/deploy/production"; do
-                [[ -d "$OLD" ]] || continue
-                if [[ -f "$OLD/.env" && ! -f "$NEW/.env" ]]; then
-                  mv "$OLD/.env" "$NEW/.env"
-                fi
-                for d in data logs downloads output; do
-                  if [[ -d "$OLD/$d" && ! -e "$NEW/$d" ]]; then
-                    mv "$OLD/$d" "$NEW/$d"
-                  fi
-                done
-              done
-              mkdir -p "$DEPLOY_ROOT/deploy/backend/config/vault"
-              for OLD_VAULT in \
-                "$DEPLOY_ROOT/deploy/compose/backend-host/config/vault/production.yaml" \
-                "$DEPLOY_ROOT/deploy/production/config/vault/production.yaml" \
-                "$DEPLOY_ROOT/deploy/config/vault/production.yaml"; do
-                if [[ -f "$OLD_VAULT" && ! -f "$DEPLOY_ROOT/deploy/backend/config/vault/production.yaml" ]]; then
-                  mv "$OLD_VAULT" "$DEPLOY_ROOT/deploy/backend/config/vault/production.yaml"
-                fi
-              done
+            REV=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+            if ! git cat-file -e "$REV:deploy/scripts/deploy_agent.sh"; then
+              echo "Target $BRANCH lacks the reviewed Agent deployment layout. No checkout or migration performed." >&2
+              exit 1
             fi
-
-            cd "$DEPLOY_ROOT/deploy/backend/$ENV"
-            # The .env file lives on the host (not in the repo) — it has
-            # secrets like DB password. Don't overwrite it.
-            test -f .env || { echo "missing .env on host: $DEPLOY_ROOT/deploy/backend/$ENV/.env" >&2; exit 1; }
-            test -f "../config/vault/${ENV}.yaml" || { echo "missing ../config/vault/${ENV}.yaml on host: $DEPLOY_ROOT/deploy/backend" >&2; exit 1; }
-
-            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env pull
-            IMAGE_TAG="$IMAGE_TAG" docker compose --env-file .env up -d --remove-orphans
-
-            # Migrate after the new container is healthy.
-            docker compose --env-file .env exec -T backend python -m alembic -c database/alembic.ini upgrade head
-
-            docker image prune -f
+            SCRIPT=$(git show "$REV:deploy/scripts/deploy_agent.sh")
+            bash -c "$SCRIPT" deploy_agent.sh "$REV" "$ENV" "$IMAGE_TAG"
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}

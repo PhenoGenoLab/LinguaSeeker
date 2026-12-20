@@ -97,6 +97,8 @@ cmd_image() {
     local dockerfile; dockerfile="$(mktemp)"
     {
         printf 'FROM %s\n' "$BASE_IMAGE"
+        # A delta contains files from multiple revisions.
+        printf '%s\n' 'ENV AGENT_REVISION=""' 'LABEL org.opencontainers.image.revision=""'
         if [[ $# -gt 0 ]]; then
             for f in "$@"; do
                 printf 'COPY --chown=deploy:deploy ["%s", "/app/%s"]\n' "$f" "$f"

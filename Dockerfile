@@ -197,6 +197,10 @@ RUN mkdir -p /app/data /app/downloads /app/output /app/logs \
  && chown -R deploy:deploy /app/data /app/downloads /app/output /app/logs \
  && chmod +x /app/docker-entrypoint.sh
 
+ARG AGENT_REVISION
+LABEL org.opencontainers.image.revision="${AGENT_REVISION}"
+ENV AGENT_REVISION="${AGENT_REVISION}"
+
 USER deploy
 
 EXPOSE 8000

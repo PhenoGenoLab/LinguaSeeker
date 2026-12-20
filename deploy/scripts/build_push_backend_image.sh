@@ -150,13 +150,22 @@ echo "Local tag:     $LOCAL_TAG"
 echo "Repo root:     $REPO_ROOT"
 echo ""
 
+# Only a clean build context may claim to reproduce a Git revision.
+revision=""
+if [[ -d .git || -f .git ]] && [[ -z "$(git status --porcelain --untracked-files=normal)" ]]; then
+    revision=$(git rev-parse --verify HEAD)
+elif (( PUSH_IMAGE )); then
+    echo "ERROR: commit the build inputs before publishing a versioned Agent image." >&2
+    exit 1
+fi
 DOCKER_BUILDKIT=1 docker build \
+    --build-arg AGENT_REVISION="$revision" \
     -f Dockerfile \
     -t "$LOCAL_TAG" \
     -t "$REMOTE_REF" \
     .
 
-bash "$SCRIPT_DIR/check_agent_image.sh" "$REMOTE_REF"
+bash "$SCRIPT_DIR/check_agent_image.sh" "$REMOTE_REF" "$revision"
 if [[ "$SMOKE_TEST" -eq 1 ]]; then
     docker run --rm --network none --entrypoint /bin/sh "$REMOTE_REF" -c \
         'test ! -e /app/docker-artifacts && /opt/venv/bin/python -c "import uvicorn, torch; print(\"runtime-ok\")"'
