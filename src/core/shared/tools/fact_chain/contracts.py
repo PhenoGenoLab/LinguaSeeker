@@ -435,6 +435,7 @@ class ChainRun(BaseModel):
     source_hash: str
     language: str
     config: ChainConfig
+    agent_revision: str | None = None
     # ``None`` means the run predates version tracking and must be rebuilt.
     prompt_versions: PromptVersions | None = None
     windows: list[WindowPlanEntry] = Field(default_factory=list)

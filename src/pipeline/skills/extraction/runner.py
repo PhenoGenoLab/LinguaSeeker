@@ -10,6 +10,9 @@ and model access goes through the ``Provider`` protocol.
 from __future__ import annotations
 
 import json
+import os
+import re
+import subprocess
 from functools import partial
 from typing import Any
 
@@ -56,6 +59,23 @@ from src.pipeline.skills.extraction.prompts import (
 from src.pipeline.runtime.llm import Provider, ProviderError
 from src.pipeline.runtime.stage_sop import StageAbort
 from src.pipeline.skills.translation.stage import TranslationStage
+from src.utils.paths import REPO_ROOT
+
+
+def _agent_revision() -> str | None:
+    """Use the image build revision or the local checkout, never the caller's repository."""
+    revision = os.environ.get("AGENT_REVISION", "").strip()
+    if not revision and (REPO_ROOT / ".git").exists():
+        try:
+            revision = subprocess.check_output(
+                ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            ).strip()
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return revision if re.fullmatch(r"[0-9a-f]{40}", revision) else None
 
 
 class BudgetExhausted(StageAbort):
@@ -94,6 +114,7 @@ class ChainRunner(TranslationStage):
     def run(self, document: SourceDocument, *, manifest_hash: str | None = None) -> ChainRun:
         run = ChainRun(
             document_id=document.document_id,
+            agent_revision=_agent_revision(),
             source_hash=document.source_hash,
             language=document.language,
             config=self.config,

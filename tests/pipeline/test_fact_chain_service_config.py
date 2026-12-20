@@ -176,3 +176,26 @@ def test_prompt_versions_change_with_the_registry() -> None:
 
     assert v1.extract != v2.extract
     assert v1.presentation != v2.presentation
+
+
+def test_chain_records_producing_revision_without_relabelling_legacy_runs(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_REVISION", "a" * 40)
+    service = make_service()
+    run = service.run(make_document())
+    monkeypatch.setenv("AGENT_REVISION", "b" * 40)
+    service.write_outputs(run, tmp_path)
+    saved = json.loads((tmp_path / "chain_run.json").read_bytes())
+    assert saved.pop("agent_revision") == "a" * 40
+    legacy = ChainRun.model_validate(saved)
+    service.write_outputs(legacy, tmp_path)
+    assert json.loads((tmp_path / "chain_run.json").read_bytes())["agent_revision"] is None
+
+
+def test_chain_records_checkout_revision_for_local_runs(monkeypatch):
+    import subprocess
+    from pathlib import Path
+
+    monkeypatch.delenv("AGENT_REVISION", raising=False)
+    root = Path(__file__).resolve().parents[2]
+    expected = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    assert make_service().run(make_document()).agent_revision == expected
