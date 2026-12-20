@@ -138,8 +138,9 @@ async def test_parsing_adapter_raises_retryable_on_mineru_timeout(sample_state: 
 
 
 @pytest.mark.asyncio
-async def test_parsing_adapter_writes_pre_parsed_markdown(tmp_path):
+async def test_parsing_adapter_writes_pre_parsed_markdown(tmp_path, monkeypatch):
     """Phase 2 adapter writes pre-parsed markdown as output.md + metadata.json."""
+    monkeypatch.setattr("src.pipeline.graph.phases.parsing.PIPELINE_DATA_ROOT", tmp_path)
     markdown = "# Rett Syndrome Study\n\nMECP2 c.473C>T pathogenic variant in proband."
     state = PipelineGraphState(
         processing_run_id="run-pre-parsed",
@@ -161,6 +162,7 @@ async def test_parsing_adapter_writes_pre_parsed_markdown(tmp_path):
 
     assert result.parsing_output is not None
     assert result.parsing_output.md_path.endswith("output.md")
+    assert Path(result.parsing_output.md_path).is_relative_to(tmp_path)
     assert result.parsing_status.status == PhaseStatus.COMPLETED
     assert result.parsing_status.summary is not None
     assert result.parsing_status.summary["pages"] == 1

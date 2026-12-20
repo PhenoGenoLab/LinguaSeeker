@@ -42,3 +42,24 @@ def test_existing_batch_lock_stops_before_accessing_a_vault_or_starting_a_server
     assert result.returncode != 0
     assert "already running" in result.stderr
     assert not (tmp_path / "logs").exists()
+
+
+def test_test_session_never_deletes_existing_agent_artifacts(tmp_path):
+    import os
+    import sys
+
+    marker = tmp_path / "data/pipeline/previous/fact_chain/doc/extraction_result.json"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("preserved")
+    (tmp_path / "conftest.py").write_bytes((ROOT / "tests/conftest.py").read_bytes())
+    (tmp_path / "test_fixture.py").write_text("def test_fixture(): assert 2 + 2 == 4\n")
+    subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "test_fixture.py"],
+        cwd=tmp_path,
+        env=dict(os.environ, PYTHONPATH=os.pathsep.join((str(ROOT), os.environ.get("PYTHONPATH", "")))),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert marker.read_text() == "preserved"

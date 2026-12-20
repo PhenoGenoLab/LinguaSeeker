@@ -51,8 +51,9 @@ async def test_acquisition_skipped_with_pre_parsed_markdown(state):
 
 
 @pytest.mark.asyncio
-async def test_parsing_writes_pre_parsed_markdown_without_mineru(state):
+async def test_parsing_writes_pre_parsed_markdown_without_mineru(state, tmp_path, monkeypatch):
     """ParsingAdapter consumes the markdown directly, skipping MinerU."""
+    monkeypatch.setattr("src.pipeline.graph.phases.parsing.PIPELINE_DATA_ROOT", tmp_path)
     mock_parse = MagicMock()
     mock_parse.parse_local_files_and_save = AsyncMock()
 
@@ -64,6 +65,7 @@ async def test_parsing_writes_pre_parsed_markdown_without_mineru(state):
     assert result.parsing_status.status == PhaseStatus.COMPLETED
     assert result.parsing_output is not None
     assert result.parsing_output.md_path.endswith("output.md")
+    assert Path(result.parsing_output.md_path).is_relative_to(tmp_path)
 
     written = Path(result.parsing_output.md_path).read_text(encoding="utf-8")
     assert "MECP2 c.473C>T" in written
