@@ -51,7 +51,9 @@ INPUT_DIR=/authorized/local/pdfs bash scripts/pipeline/run_filtered_batch.sh --d
 
 新增影响请求的选项时，同时更新 payload 和状态摘要测试。
 远程服务地址不变却更换内部配置时，另起状态文件，不能假设客户端可发现服务内部变化。
-摘要不证明远端实际模型。Agent 的 `chain_run.json` 会记录新运行的产生提交，
+摘要不证明远端实际模型。Agent 的 `chain_run.json` 会记录新运行的产生提交。
+镜像使用构建时的 `AGENT_REVISION`，本地运行只在 Git 检出干净时读取 HEAD。
+暂存、未暂存或未跟踪的改动都会使本地产生版本留空，忽略的运行物不影响判断。
 旧产物重写时保留空版本，不标为当前版本。
 
 请求按队列限并发，用提交节流控制服务压力。状态是追加日志，

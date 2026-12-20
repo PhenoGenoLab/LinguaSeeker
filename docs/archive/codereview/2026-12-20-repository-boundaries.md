@@ -2,7 +2,7 @@
 
 **Status:** completed
 **Created:** 2026-12-20
-**Completed:** 2026-12-20
+**Completed:** 2026-12-21
 
 本记录归档本地实现与工程验收。改动保留在隔离分支
 `fix/repository-boundaries`，人工审查、合并、推送与部署均另行进行。
@@ -16,7 +16,7 @@
 | 生产配置 | 生产环境必须有独立会话签名配置，空值、空白和与认证配置同值均拒绝。三环境模型标识与分层配置一致。见 `tests/core/test_environment_boundary.py` 和 `test_config.py`。 |
 | 批处理恢复 | 状态绑定原始输入、请求、目录、目标和相关设置。独占状态锁，拒绝错属响应与无效运行 ID，忽略类型损坏的历史状态并保留字节。见 `tests/runs/test_document_batch.py`。 |
 | 进程与数据 | 预览不启动服务或读取 vault。只管理本次启动的进程，端口占用时停止启动。运行状态与 PID 从当前 Git 树移除。测试使用临时目录，不清理已有产物。见 `tests/runs/test_batch_ownership.py`。 |
-| 产生版本 | 新事实链保存 Agent 产生提交，无法确认时留空。旧产物重写不补成当前版本。见 `tests/pipeline/test_fact_chain_service_config.py`。 |
+| 产生版本 | 新事实链保存镜像构建版本或干净本地检出的 Agent 提交，脏工作树与无法确认时留空。普通检出和 worktree 均覆盖暂存、未暂存、未跟踪及忽略状态。旧产物重写不补成当前版本。见 `tests/pipeline/test_fact_chain_service_config.py`。 |
 | 发布 | 切换检出目录和搬移主机数据前检查目标布局及镜像。启动已校验的不可变摘要，健康检查通过后执行迁移。见 `tests/runs/test_deploy_boundaries.py`。 |
 
 当前维护入口为[批处理指南](../../agents/batch-runner.md)与

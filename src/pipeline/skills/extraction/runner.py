@@ -63,10 +63,18 @@ from src.utils.paths import REPO_ROOT
 
 
 def _agent_revision() -> str | None:
-    """Use the image build revision or the local checkout, never the caller's repository."""
+    """Use the image revision or a clean local checkout, never the caller's repository."""
     revision = os.environ.get("AGENT_REVISION", "").strip()
     if not revision and (REPO_ROOT / ".git").exists():
         try:
+            changed = subprocess.check_output(
+                ["git", "-C", str(REPO_ROOT), "status", "--porcelain", "--untracked-files=normal"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+            if changed:
+                return None
             revision = subprocess.check_output(
                 ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"],
                 text=True,

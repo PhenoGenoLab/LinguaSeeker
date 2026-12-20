@@ -191,14 +191,42 @@ def test_chain_records_producing_revision_without_relabelling_legacy_runs(tmp_pa
     assert json.loads((tmp_path / "chain_run.json").read_bytes())["agent_revision"] is None
 
 
-def test_chain_records_checkout_revision_for_local_runs(monkeypatch):
+@pytest.mark.parametrize("layout", ["checkout", "worktree"])
+@pytest.mark.parametrize("change", ["clean", "unstaged", "staged", "untracked", "ignored"])
+def test_chain_records_checkout_revision_for_local_runs(tmp_path, monkeypatch, layout, change):
     import subprocess
-    from pathlib import Path
+
+    def git(root, *args):
+        return subprocess.check_output(
+            ["git", "-C", str(root), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", *args],
+            text=True,
+        ).strip()
 
     monkeypatch.delenv("AGENT_REVISION", raising=False)
-    root = Path(__file__).resolve().parents[2]
-    expected = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
-    assert make_service().run(make_document()).agent_revision == expected
+    repository = tmp_path / "source"
+    repository.mkdir()
+    git(repository, "init", "-q", "-b", "fixture")
+    (repository / "producer.py").write_text("initial = True\n")
+    (repository / ".gitignore").write_text("runtime/\n")
+    git(repository, "add", ".")
+    git(repository, "commit", "-qm", "synthetic producer")
+    if layout == "worktree":
+        root = tmp_path / "worktree"
+        git(repository, "worktree", "add", "--detach", str(root), "HEAD")
+    else:
+        root = repository
+    expected = git(root, "rev-parse", "HEAD")
+    if change in {"unstaged", "staged"}:
+        (root / "producer.py").write_text("initial = False\n")
+        if change == "staged":
+            git(root, "add", "producer.py")
+    if change == "untracked":
+        (root / "new_provider.py").write_text("provider = 'synthetic'\n")
+    if change == "ignored":
+        (root / "runtime").mkdir()
+        (root / "runtime/output").write_text("synthetic\n")
+    monkeypatch.setattr("src.pipeline.skills.extraction.runner.REPO_ROOT", root)
+    assert make_service().run(make_document()).agent_revision == (expected if change in {"clean", "ignored"} else None)
 
 
 def test_no_revision_claim_when_git_lookup_fails(monkeypatch):
