@@ -12,34 +12,18 @@ import time
 from typing import Any, Protocol
 
 from loguru import logger
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import ValidationError
 
 from src.core.shared.contracts.skill_io import SkillError, SkillFailureKind, SkillRequest, SkillResult
-from src.pipeline.skills.extraction.prompts import EXTRACT_PROMPT, extraction_prompt_version
-from src.pipeline.runtime.llm import ProviderError
-from src.core.shared.tools.fact_chain.contracts import ChainContractError, canonical_json
+from src.core.shared.tools.fact_chain.contracts import (
+    ChainContractError,
+    ExtractReply,
+    ExtractedFact,
+    canonical_json,
+)
 from src.core.shared.tools.fact_chain.core import is_atomic, locate_quote, validate_reply_schema
-
-
-class ExtractedFact(BaseModel):
-    """One extraction candidate; the schema is the agent's structured output."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    field_id: str
-    raw_value: str
-    polarity: str
-    subject_status: str
-    subject_id: str | None
-    quote: str
-
-
-class ExtractReply(BaseModel):
-    """Structured reply the extract agent must produce."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    facts: list[ExtractedFact]
+from src.pipeline.runtime.llm import ProviderError
+from src.pipeline.skills.extraction.prompts import EXTRACT_PROMPT, extraction_prompt_version
 
 
 def window_tools(window_text: str) -> list[Callable[..., str]]:

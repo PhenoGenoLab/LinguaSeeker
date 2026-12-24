@@ -2,28 +2,10 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
-
+from src.core.shared.tools.fact_chain.contracts import TranslateReply, TranslationItem
 from src.pipeline.runtime.skill_card import skill_dir as _skill_dir
 from src.pipeline.runtime.structured_skill import StructuredStageSkill
 from src.pipeline.skills.translation.prompts import TRANSLATE_PROMPT
-
-
-class TranslationItem(BaseModel):
-    """One presentation-field translation. Not a new fact."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    fact_id: str
-    english_text: str
-
-
-class TranslateReply(BaseModel):
-    """Structured reply the translate agent must produce."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    translations: list[TranslationItem]
 
 
 class TranslateSkill(StructuredStageSkill):

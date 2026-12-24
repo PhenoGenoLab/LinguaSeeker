@@ -152,6 +152,28 @@ Pitfalls: never rewrite the source value (facts must match the frozen text);
 never emit a fact whose quote is not a verbatim sentence; keep `span` exact so
 `value_span` stays locatable.
 
+## Schema Contract Registry
+
+`src/core/shared/tools/fact_chain/contracts.py` is the single source for schema
+contracts used by the source fact chain:
+
+- stage reply models (`ExtractReply`, `VerifyReply`, `TranslateReply`) and their
+  versioned JSON Schema hashes;
+- the `v1`/`v2` field registries and presentation modes;
+- the pinned GA4GH Phenopacket v2 contract (`PHENOPACKET_SCHEMA_VERSION`,
+  `PHENOPACKET_PACKAGE_VERSION`, official descriptor `PHENOPACKET_SCHEMA_SHA256`)
+  and every fact-chain field mapping to a validated official field path, ontology
+  or enum.
+
+`SCHEMA_CONTRACTS` exposes all entries (`stage:*`, `field_registry:*`,
+`phenopacket:v2`). `validate_phenopacket_field_mappings()` validates complete
+field coverage, enum values and paths through the official `Phenopacket`
+descriptor. `PHENOPACKET_TOP_LEVEL_FIELDS` pins the 10 official top-level fields,
+and `validate_phenopacket_payload()` rejects unknown top-level fields, requires
+`id`/`metaData` with a v2 schema version, and parses the payload through the
+official protobuf schema. Regression tests live in
+`tests/core/source_fact_chain/test_schema_registry.py`.
+
 ## Performance Notes
 
 Rules are linear regex passes per window; the HGNC index is a dict lookup. The
