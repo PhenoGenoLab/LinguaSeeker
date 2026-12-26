@@ -77,6 +77,7 @@ def create_chat_model(
     max_tokens: int = 8192,
     timeout: float = 180,
     reasoning_effort: str | None = None,
+    thinking_enable: bool | None = None,
     max_retries: int = 0,
 ) -> ChatModelBase:
     """Build an AgentScope chat model from explicit connection settings."""
@@ -87,6 +88,7 @@ def create_chat_model(
         max_tokens=max_tokens,
         temperature=temperature,
         reasoning_effort=reasoning_effort or None,
+        thinking_enable=thinking_enable,
     )
     credentials = [OpenAICredential(api_key=key, base_url=base_url) for key in keys]
     return RotatingOpenAIChatModel(
@@ -99,7 +101,12 @@ def create_chat_model(
     )
 
 
-def build_chat_model(cfg: Any, *, tier: str = "fast") -> ChatModelBase:
+def build_chat_model(
+    cfg: Any,
+    *,
+    tier: str = "fast",
+    thinking_enable: bool | None = None,
+) -> ChatModelBase:
     """Build an AgentScope chat model for one tier (fast or reasoning)."""
     provider = cfg.llm if tier == "fast" else cfg.reasoning
     return create_chat_model(
@@ -110,6 +117,7 @@ def build_chat_model(cfg: Any, *, tier: str = "fast") -> ChatModelBase:
         max_tokens=getattr(provider, "max_tokens", 8192),
         timeout=getattr(provider, "timeout", 180),
         reasoning_effort=getattr(provider, "reasoning_effort", None) or None,
+        thinking_enable=thinking_enable,
         max_retries=getattr(provider, "max_retries", 0),
     )
 

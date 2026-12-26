@@ -144,7 +144,7 @@ def _build_tool_agent(
     return Agent(
         name=name,
         system_prompt=system_prompt,
-        model=build_chat_model(cfg, tier="fast"),
+        model=build_chat_model(cfg, tier="fast", thinking_enable=False),
         model_config=ModelConfig(max_retries=max_retries),
         react_config=bounded_react_config(),
         state=unattended_state(),

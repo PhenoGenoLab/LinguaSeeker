@@ -71,7 +71,16 @@ async def lifespan(app: FastAPI):
     # these up automatically, which breaks TLS handshakes to MinerU CDN and
     # other services.  Our application-level proxy routing (NetworkConfig)
     # handles selective proxying instead.
-    for var in ("ALL_PROXY", "all_proxy", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"):
+    for var in (
+        "ALL_PROXY",
+        "all_proxy",
+        "HTTPS_PROXY",
+        "https_proxy",
+        "HTTP_PROXY",
+        "http_proxy",
+        "NO_PROXY",
+        "no_proxy",
+    ):
         os.environ.pop(var, None)
 
     cfg = get_config()

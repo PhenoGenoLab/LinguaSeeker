@@ -8,7 +8,7 @@ from typing import Dict, Tuple
 from loguru import logger
 
 from src.core.tools.translation.contracts import ContentBlock
-from src.core.tools.translation.translate.language_detector import _CJK_RE
+from src.core.tools.translation.translate.language_detector import _CJK_RE, _looks_english, detect_language
 from src.core.tools.translation.translate.validator.redacted import mark_redacted_values
 
 _BLOCK_SEP = "\n\n«BLK»\n\n"
@@ -18,10 +18,24 @@ _KW_MERGE_SEP = "；"
 
 
 def is_predominantly_english(text: str) -> bool:
-    """Check if text is predominantly English (low CJK ratio)."""
-    cjk_count = len(_CJK_RE.findall(text))
-    total = len(text.strip()) or 1
-    return cjk_count / total < 0.05
+    """Check if text is already English and can pass through untranslated.
+
+    A low CJK ratio alone is not enough: French, German, Russian and other
+    Latin/Cyrillic-language blocks also have no CJK characters. Require the
+    language detector to identify English as well.
+    """
+    stripped = text.strip()
+    if not stripped:
+        return False
+    cjk_count = len(_CJK_RE.findall(stripped))
+    if cjk_count / len(stripped) >= 0.05:
+        return False
+    detected = detect_language(stripped)
+    if detected == "en":
+        return True
+    # Short technical ASCII blocks can be misdetected; only fall back when the
+    # detector has no opinion rather than contradicting a non-English result.
+    return detected == "unknown" and stripped.isascii() and _looks_english(stripped)
 
 
 def is_short_keyword(text: str) -> bool:

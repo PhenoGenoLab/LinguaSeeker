@@ -95,7 +95,7 @@ class ExtractSkill:
         if self._model is None:
             from src.pipeline.runtime.agentscope_llm import build_chat_model
 
-            self._model = build_chat_model(self._cfg, tier=self._tier)
+            self._model = build_chat_model(self._cfg, tier=self._tier, thinking_enable=False)
         from src.pipeline.runtime.skill_card import skill_dir
         from src.pipeline.runtime.stage_agent import allowed_tool, bounded_react_config, unattended_state
 
